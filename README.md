@@ -15,7 +15,6 @@ Rust on the player's machine and runs without Wine and without an emulator.
 <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804">
 </p>
 
-![The window of the launcher](docs/window.png)
 
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
