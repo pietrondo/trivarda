@@ -15,6 +15,9 @@ It can also be given on the command line:
 s3-launcher detect "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate" it
 ```
 
+In the window of the launcher the language is chosen with the box at the
+top right, and it is remembered.
+
 The Italian text is not a translation of the whole program yet: only the
 words the launcher prints are there.
 

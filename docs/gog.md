@@ -26,6 +26,9 @@ The launcher checks the copy it finds and says whether it is the build the
 recompiler knows. A build it does not know is translated anyway, but the
 translation may be wrong.
 
+The copy is looked for in the usual places of GOG and on every drive of
+the machine, because GOG installs the game wherever the player made it.
+
 ## The languages
 
 GOG sells the English, the German and the Polish texts of the game, each

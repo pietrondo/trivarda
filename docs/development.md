@@ -2,7 +2,7 @@
 
 ## Building
 
-Rust 1.80 or later and a C compiler, because Capstone is built from
+Rust 1.81 or later and a C compiler, because Capstone is built from
 source:
 
 ```
@@ -15,16 +15,37 @@ Windows).
 
 ## Working with a copy of the game
 
-The launcher looks for the game in the usual places of GOG. The folder can
-also be given:
+Started without arguments, the launcher opens its window: the player
+chooses the folder of the game, checks the copy, translates it, builds it
+and starts it. The folder is looked for in the usual places of GOG and on
+every drive of the machine, and it can also be given:
 
 ```
 s3-launcher detect "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
-s3-launcher setup  "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
-s3-launcher run   "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
+s3-launcher prepare "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
+s3-launcher run    "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
 ```
 
 The setup step writes the translated game and a report in the data folder.
+
+## The Rust toolchain
+
+The translated game is Rust source, so it is compiled on the machine of
+the player. When that machine has no Rust, the launcher installs the
+toolchain there, with rustup, from the official servers of the Rust
+project:
+
+- nothing is bundled with the launcher: the toolchain is never shipped;
+- Rust is MIT or Apache-2.0 and rustup is MIT: no right is asked and no
+  licence has to be accepted;
+- rustup installs in the profile of the user, never with rights of the
+  administrator;
+- on Windows the GNU toolchain is taken, because it carries its own
+  linker and needs no Visual Studio, whose licence is a EULA.
+
+In the setup screen of RecompLauncher there is a tick for it, off until
+the player turns it on. From the command line the flag is
+`--install-rust`.
 
 ## The parts of the code
 
@@ -37,9 +58,19 @@ The setup step writes the translated game and a report in the data folder.
 | `crates/s3-recomp/src/analyze.rs` | The walk of the code and the basic blocks |
 | `crates/s3-recomp/src/codegen.rs` | The writing of the Rust |
 | `crates/s3-launcher/src/copy.rs` | The finding and the checking of the copy |
+| `crates/s3-launcher/src/gui.rs` | The window of the launcher |
 | `crates/s3-launcher/src/setup.rs` | The setup step |
+| `crates/s3-launcher/src/toolchain.rs` | The Rust toolchain, when the machine has none |
 | `crates/s3-launcher/src/config.rs` | The settings |
 | `crates/s3-launcher/src/i18n.rs` | The words of the launcher |
+| `crates/s3-launcher/src/home.rs` | The home page for the browser |
+
+## The releases
+
+The workflow `.github/workflows/release.yml` builds the packages when a
+tag `v*` is pushed: a zip for Windows, a tarball and an AppImage for
+Linux. The file `recomplauncher.json` goes at the top of every archive,
+next to the program, as RecompLauncher reads it there.
 
 ## The tests
 

@@ -11,7 +11,7 @@ The parts:
 
 | Part | Where | What it does |
 |---|---|---|
-| The launcher | `crates/s3-launcher` | Finds the copy of the game, checks it, translates it, builds it, starts it |
+| The launcher | `crates/s3-launcher` | Its window finds the copy of the game, checks it, translates it, builds it, starts it |
 | The recompiler | `crates/s3-recomp` | Reads the PE file, walks the code and writes Rust |
 | The runtime | `crates/s3-runtime` | Holds the guest state and answers the Win32 calls |
 
@@ -90,5 +90,7 @@ the game is in this repository and nothing of it is in a release, so the
 project never distributes the game's code. See [LEGAL.md](../LEGAL.md).
 
 The price is that the player needs a Rust toolchain to build the
-translated game. The launcher needs it for the setup step and says so when
-it is missing.
+translated game. When the machine has none, the launcher installs it there
+with rustup, from the official servers of the Rust project, and says what
+it is doing while it works. Nothing of the toolchain is in the release:
+see [development.md](development.md).

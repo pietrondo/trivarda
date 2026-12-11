@@ -6,6 +6,7 @@ changes, the text where it stands is replaced, never added to with a date.
 | Page | What is in it |
 |---|---|
 | [architecture.md](architecture.md) | how the translation works, piece by piece |
+| [graphics.md](graphics.md) | the picture of the game, the widescreen and what the other recomps do |
 | [gog.md](gog.md) | the GOG release: its files, its versions, its languages |
 | [languages.md](languages.md) | the languages of the launcher and of the game |
 | [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |
@@ -13,4 +14,5 @@ changes, the text where it stands is replaced, never added to with a date.
 | [roadmap.md](roadmap.md) | what is open, what is done |
 
 The rules for the work are in [AGENTS.md](../AGENTS.md) at the root. The
-[README](../README.md) is for players.
+[README](../README.md) is for players: it says how to start the window of
+the launcher and where it writes.

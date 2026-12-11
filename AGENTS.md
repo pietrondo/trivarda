@@ -39,9 +39,10 @@ answers to the owner are in Italian.
 ```
 cargo build --release
 cargo test
+s3-launcher                                            the window of the launcher
 s3-launcher detect "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
-s3-launcher setup  "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
-s3-launcher run   "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
+s3-launcher prepare "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
+s3-launcher run    "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate"
 bd list
 ```
 

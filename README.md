@@ -15,6 +15,8 @@ Rust on the player's machine and runs without Wine and without an emulator.
 <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804">
 </p>
 
+![The window of the launcher](docs/window.png)
+
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
 > Ultimate Collection* from GOG. The packages hold the launcher and the
@@ -120,6 +122,8 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/README.md](docs/README.md): what the parts are
 - [docs/architecture.md](docs/architecture.md): how the translation works
 - [docs/gog.md](docs/gog.md): the GOG release, its files and its versions
+- [docs/graphics.md](docs/graphics.md): the picture of the game, and what
+  can be done with it
 - [docs/languages.md](docs/languages.md): the languages of the game
 - [docs/recomplauncher.md](docs/recomplauncher.md): the launcher file
 - [docs/roadmap.md](docs/roadmap.md): what is open
