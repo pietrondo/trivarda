@@ -55,6 +55,12 @@ statements, and the Rust compiler does the rest. The steps:
    answered by `s3-runtime::win32`, with the arguments taken from the
    guest stack the way stdcall does it.
 
+5. **Read and write the files of the game**. The game reads from its own
+   folder, which the launcher opens as the working directory of the
+   translated game. What the game writes goes into the data folder of the
+   launcher, which it gets in the environment variable `RECOMP_DATA_DIR`.
+   The copy of the player is only ever read.
+
 ## What is not translated yet
 
 An instruction the translator does not know becomes a call to

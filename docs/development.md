@@ -72,7 +72,9 @@ bd close <id>
 ```
 
 The issues of this project are in `.beads/issues.jsonl`, the copy that
-travels with the repository. The database itself stays on the machine of
+travels with the repository. They live at the moment in the shared tracker
+of the owner, with the `pietr-` prefix his other projects use; a clone of
+this repository starts its own tracker with the `s3` prefix. The database itself stays on the machine of
 the owner and is never committed.
 
 ## The secrets

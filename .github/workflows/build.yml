@@ -19,8 +19,8 @@ jobs:
         run: cargo build --release --locked
       - name: Test
         run: cargo test --locked
-      - name: The manifest of RecompLauncher is valid
-        run: python -m json.tool recomplauncher.json > NUL
+      - name: The manifest of RecompLauncher is valid JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('recomplauncher.json','utf8'))"
 
   secrets:
     runs-on: ubuntu-latest

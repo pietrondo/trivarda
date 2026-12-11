@@ -22,8 +22,11 @@ that is being worked on comes first.
 - [ ] The window and the drawing. The game draws with DirectDraw, which
       has to be written again for the runtime.
 - [ ] The sounds and the music.
-- [ ] The files of the game: the pictures in `GFX`, the maps and the data
-      in `S3` and `S3QOTA`.
+- [x] The files of the game: the runtime opens them, reads them and
+      writes them, with the folder of the game as the reads and the data
+      folder as the writes.
+- [ ] The formats of the files of the game: the pictures in `GFX`, the maps
+      and the data in `S3` and `S3QOTA`.
 - [ ] The campaigns of *The Settlers III* and of *Quest of the Amazons* from
       the beginning to the end.
 - [ ] The map editor.
@@ -58,7 +61,23 @@ measured on 11 December 2026.
 | Functions found | 158 |
 | Basic blocks | 1691 |
 | Instructions | 11943 |
-| Instructions not translated yet | 1121 |
+| Instructions not translated yet | 95 |
 
 The numbers change with every change of the translator. The report of the
 last run is in `build/report.md` in the data folder of the player.
+
+## Where the game stops today
+
+The translated game starts, runs the code of the entry point and stops
+with the name of what is missing:
+
+```
+thread 'main' panicked at src/win32.rs:58:28:
+missing import KERNEL32.dll!GetVersion
+```
+
+That is the rule of the project: what is not known stops the game loudly
+and says what it was, so the list of what is missing grows with evidence
+and not with guesses. The imports the runtime answers are in
+`crates/s3-runtime/src/win32.rs`; the ones the game needs and the runtime
+does not have yet are in the list of the open work.

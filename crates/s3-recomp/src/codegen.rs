@@ -65,20 +65,20 @@ fn parse_reg(name: &str) -> Option<(String, u8, bool)> {
 
 fn condition(mnemonic: &str) -> Option<&'static str> {
     Some(match mnemonic {
-        "je" | "jz" => "cpu.flags.zf",
-        "jne" | "jnz" => "!cpu.flags.zf",
-        "jl" | "jnge" => "cpu.flags.sf != cpu.flags.of",
-        "jle" | "jng" => "cpu.flags.zf || cpu.flags.sf != cpu.flags.of",
-        "jg" | "jnle" => "!cpu.flags.zf && cpu.flags.sf == cpu.flags.of",
-        "jge" | "jnl" => "cpu.flags.sf == cpu.flags.of",
-        "js" => "cpu.flags.sf",
-        "jns" => "!cpu.flags.sf",
-        "ja" | "jnbe" => "!cpu.flags.cf && !cpu.flags.zf",
-        "jae" | "jnb" | "jnc" => "!cpu.flags.cf",
-        "jb" | "jnae" | "jc" => "cpu.flags.cf",
-        "jbe" | "jna" => "cpu.flags.cf || cpu.flags.zf",
-        "jpe" => "cpu.flags.pf",
-        "jpo" => "!cpu.flags.pf",
+        "je" | "jz" | "sete" | "setz" => "cpu.flags.zf",
+        "jne" | "jnz" | "setne" | "setnz" => "!cpu.flags.zf",
+        "jl" | "jnge" | "setl" | "setnge" => "cpu.flags.sf != cpu.flags.of",
+        "jle" | "jng" | "setle" | "setng" => "cpu.flags.zf || cpu.flags.sf != cpu.flags.of",
+        "jg" | "jnle" | "setg" | "setnle" => "!cpu.flags.zf && cpu.flags.sf == cpu.flags.of",
+        "jge" | "jnl" | "setge" | "setnl" => "cpu.flags.sf == cpu.flags.of",
+        "js" | "sets" => "cpu.flags.sf",
+        "jns" | "setns" => "!cpu.flags.sf",
+        "ja" | "jnbe" | "seta" | "setnbe" => "!cpu.flags.cf && !cpu.flags.zf",
+        "jae" | "jnb" | "jnc" | "setae" | "setnb" | "setnc" => "!cpu.flags.cf",
+        "jb" | "jnae" | "jc" | "setb" | "setnae" | "setc" => "cpu.flags.cf",
+        "jbe" | "jna" | "setbe" | "setna" => "cpu.flags.cf || cpu.flags.zf",
+        "jpe" | "setpe" => "cpu.flags.pf",
+        "jpo" | "setpo" => "!cpu.flags.pf",
         _ => return None,
     })
 }
@@ -162,6 +162,16 @@ impl MemRef {
             Some(reg) => format!("Some({reg})"),
             None => "None".to_string(),
         }
+    }
+}
+
+/// The accumulator, the value the store and the compare of the processor
+/// work with.
+fn accumulator(size: u8) -> String {
+    match size {
+        1 => "cpu.r8(Reg::Eax) as u32".to_string(),
+        2 => "cpu.r16(Reg::Eax) as u32".to_string(),
+        _ => "cpu.r(Reg::Eax)".to_string(),
     }
 }
 
@@ -327,6 +337,13 @@ impl<'a> Emitter<'a> {
         if let Some(rest) = mnemonic.strip_prefix("repne ") {
             return self.emit_string(rest, ops, true);
         }
+        if matches!(
+            mnemonic,
+            "movsb" | "movsw" | "movsd" | "stosb" | "stosw" | "stosd" | "scasb" | "scasw"
+                | "scasd"
+        ) {
+            return self.emit_string(mnemonic, ops, false);
+        }
 
         match mnemonic {
             "mov" | "movzx" => {
@@ -479,6 +496,15 @@ impl<'a> Emitter<'a> {
                 code.push(self.write_dest(&dest, "__v"));
                 Ok(Stmt::Code(code))
             }
+            "sete" | "setz" | "setne" | "setnz" | "setl" | "setnge" | "setle"
+            | "setng" | "setg" | "setnle" | "setge" | "setnl" | "sets" | "setns"
+            | "seta" | "setnbe" | "setae" | "setnb" | "setnc" | "setb" | "setnae"
+            | "setc" | "setbe" | "setna" | "setpe" | "setpo" => {
+                let condition = condition(mnemonic).ok_or("unknown condition")?;
+                let dest = self.dest(&ops[0])?;
+                let value = format!("if {condition} {{ 1u32 }} else {{ 0u32 }}");
+                Ok(Stmt::Code(vec![self.write_dest(&dest, &value)]))
+            }
             "nop" => Ok(Stmt::Code(Vec::new())),
             "clc" => Ok(Stmt::Code(vec!["cpu.flags.cf = false;".into()])),
             "stc" => Ok(Stmt::Code(vec!["cpu.flags.cf = true;".into()])),
@@ -539,13 +565,13 @@ impl<'a> Emitter<'a> {
                 "cpu.string_move({size}, {count});"
             )])),
             "stos" => {
-                let value = self.read_expr(&ops[0])?;
+                let value = accumulator(size);
                 Ok(Stmt::Code(vec![format!(
                     "cpu.string_store({size}, {count}, {value});"
                 )]))
             }
             "scas" => {
-                let value = self.read_expr(&ops[0])?;
+                let value = accumulator(size);
                 Ok(Stmt::Code(vec![format!(
                     "cpu.string_compare({size}, {count}, {value});"
                 )]))

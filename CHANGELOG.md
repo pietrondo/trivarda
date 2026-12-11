@@ -12,3 +12,9 @@
   machine and writes a translation report.
 - The launcher speaks English and Italian.
 - The RecompLauncher file lets the launcher set up and start the game.
+- The runtime answers 43 of the Win32 calls the game makes; the others stop
+  the game with the name of the call that is missing.
+- The repository is scanned with gitleaks, in the build and before every
+  commit.
+- The open work is tracked with beads, the export is in
+  `.beads/issues.jsonl`.

@@ -1,46 +1,49 @@
 # Legal
 
-## No game files
+## What this project ships
 
-The Settlers 3 Recomp ships nothing of the game: no code, no data, no
-graphics, no music, no videos and no maps, and no tool to dump or decrypt
-one. To play, you need your own copy of *The Settlers 3 - Ultimate
-Collection* from GOG.
+Only its own code: the launcher, the recompiler and the runtime, under
+GPL-3.0-or-later. Nothing of *The Settlers III* is in the repository or in
+a release: no program of the game, no data, no picture, no sound, no video,
+no map, and no tool that copies them out of a copy.
 
-The launcher translates your copy on your machine, on the machine the copy
-is on. What the translation makes from it holds the game's code and
-content, which stays under Blue Byte's and Ubisoft's copyright. Keep it on
-your computer and never share it: the `build` folder in the
-[data folder](README.md#where-the-launcher-writes) and the program the
-build makes. The project's license, GPL-3.0-or-later, covers only its own
-code.
+## What it does with your copy
+
+The launcher reads the copy of the game that you own and translates it on
+your own machine. What comes out of that is a derivative of the game and
+stays under the copyright of Blue Byte and Ubisoft. It lives in the data
+folder of the launcher on your computer, it is never sent anywhere, and it
+must never be shared or put in a repository.
+
+The project does not need the copy to build itself: the code of the game is
+never part of it.
 
 ## Not affiliated
 
-The Settlers 3 Recomp is an independent project and is not affiliated with
-or endorsed by Ubisoft, Blue Byte or GOG. All trademarks belong to their
-owners.
+This project is not affiliated with or endorsed by Ubisoft, Blue Byte or
+GOG. The name of the game, its logo and everything else that belongs to it
+belong to their owners.
 
 ## Rights holders
 
-Write to the maintainers at
-[git@github.com](mailto:git@github.com) with the repository
+Write to the maintainers of
 [pietrondo/the-settlers-3-recomp](https://github.com/pietrondo/the-settlers-3-recomp)
-in the subject. A notice should include:
+with the repository in the subject. Please include:
 
-- the work you hold the rights to
-- the exact file, commit or URL in this project
-- your contact details
-- a statement that you believe in good faith that the use is not authorized
+- what you hold the rights to
+- the exact file, commit or page of this project
+- how to reach you
+- that you believe in good faith that the use is not allowed
 
-This page and the address above cover the main repository and its
-releases. A fork, or a copy on another site, belongs to whoever runs it,
-and the project cannot change or remove it. For one of those, write to its
-owner or use the host's takedown process. On GitHub that is the
+This page and that address cover the repository and its releases. A fork,
+or a copy that lives somewhere else, belongs to whoever runs it, and this
+project cannot change or take it down: write to its owner, or use the
+takedown process of the host. On GitHub that is the
 [DMCA takedown policy](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy).
 
 ## No piracy
 
-Requests for game files, installers or disc images, links to them or to
-download sites, and uploads of the game's files or of the `build` folder
-are not allowed in issues or pull requests. They are deleted.
+Asks for game files, installers or disc images, links to them or to places
+where they are downloaded, and uploads of the files of the game or of the
+translated game are not welcome in the issues and in the pull requests.
+They are removed.

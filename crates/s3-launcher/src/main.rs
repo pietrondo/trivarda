@@ -22,6 +22,9 @@ fn main() {
     let mut settings = config::Settings::load(&data_dir.join("settings.toml"));
     if let Some(language) = args.get(3) {
         settings.ui_language = language.clone();
+        if let Err(error) = settings.save(&data_dir.join("settings.toml")) {
+            eprintln!("{error}");
+        }
     }
 
     let result = match command {
@@ -72,6 +75,10 @@ fn describe(folder: Option<&Path>, settings: &config::Settings) -> Result<(), St
         "{}",
         i18n::t(language, "sha").replace("{}", &game.sha256)
     );
+    println!(
+        "{}",
+        i18n::t(language, "size").replace("{}", &format!("{} KiB", game.bytes / 1024))
+    );
     match copy::KNOWN_BUILDS.iter().find(|(hash, _)| *hash == game.sha256) {
         Some(_) => println!("{}", i18n::t(language, "known_build")),
         None => println!("{}", i18n::t(language, "unknown_build")),
@@ -110,6 +117,10 @@ fn prepare(
             .replacen("{}", &outcome.instructions.to_string(), 1)
             .replacen("{}", &outcome.unsupported.len().to_string(), 1)
     );
+    println!(
+        "{}",
+        i18n::t(language, "blocks").replace("{}", &outcome.blocks.to_string())
+    );
     if outcome.built {
         println!(
             "{}",
@@ -137,6 +148,8 @@ fn start(
     println!("{}", i18n::t(&settings.ui_language, "running"));
     let status = Command::new(&guest)
         .arg(&game.exe)
+        .current_dir(&game.root)
+        .env("RECOMP_DATA_DIR", data_dir)
         .status()
         .map_err(|error| error.to_string())?;
     if !status.success() {

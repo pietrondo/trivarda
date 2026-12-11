@@ -137,7 +137,7 @@ fn main() {
         }
     };
     let mut cpu =
-        s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x0100_0000);
+        s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x0400_0000);
     let image = module.image(&data);
     cpu.mem.write_bytes(module.image_base, &image);
     cpu.sr(

@@ -20,8 +20,31 @@ pub const KNOWN_BUILDS: &[(&str, &str)] = &[(
     "The Settlers 3 - Ultimate Collection, GOG 1.60 (patch 1.6), Windows build",
 )];
 
+/// Finds a file or a folder by name, ignoring the case. Linux is
+/// strict about the case and a copy made elsewhere may not be.
+fn find_ignore_case(folder: &Path, name: &str, want_folder: bool) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(folder).ok()?;
+    for entry in entries.flatten() {
+        let entry_name = entry.file_name();
+        let entry_name = entry_name.to_string_lossy();
+        if entry_name.eq_ignore_ascii_case(name) {
+            let path = entry.path();
+            let is_folder = path.is_dir();
+            if is_folder == want_folder {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+/// The game executable of the copy, whatever the case of its name.
+fn game_exe(folder: &Path) -> Option<PathBuf> {
+    find_ignore_case(folder, "S3.EXE", false)
+}
+
 fn is_game_folder(folder: &Path) -> bool {
-    folder.join("S3.EXE").is_file() && folder.join("GFX").is_dir()
+    game_exe(folder).is_some() && find_ignore_case(folder, "GFX", true).is_some()
 }
 
 /// Where a GOG install of the game may live.
@@ -58,7 +81,7 @@ pub fn locate(folder: Option<&Path>) -> Result<GameCopy, String> {
             .find(|path| is_game_folder(path))
             .ok_or("no copy of The Settlers 3 was found. Give the game folder as an argument.")?,
     };
-    let exe = root.join("S3.EXE");
+    let exe = game_exe(&root).ok_or("the copy has no S3.EXE")?;
     let data = std::fs::read(&exe).map_err(|error| format!("cannot read {}: {error}", exe.display()))?;
     let sha256 = hash(&data);
     Ok(GameCopy {
@@ -139,5 +162,17 @@ mod tests {
     fn language_codes_are_named() {
         assert_eq!(language_name("en-US"), "English");
         assert_eq!(language_name("pl"), "Polish");
+    }
+
+    #[test]
+    fn the_executable_is_found_whatever_the_case() {
+        let dir = std::env::temp_dir().join("s3-case-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("gfx")).unwrap();
+        std::fs::write(dir.join("s3.exe"), b"MZ").unwrap();
+        let exe = game_exe(&dir).unwrap();
+        assert!(exe.ends_with("s3.exe"));
+        assert!(is_game_folder(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

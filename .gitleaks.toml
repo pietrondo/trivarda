@@ -7,7 +7,6 @@ useDefault = true
 description = "The files of the project that hold no secret"
 paths = [
   '''^Cargo\.lock$''',
-  '''^\.beads/''',
+  '''^\.beads/embeddeddolt/''',
   '''^target/''',
-  '''^docs/''',
 ]

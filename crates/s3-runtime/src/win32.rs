@@ -4,12 +4,14 @@
 //! translated code talks to the real platform without an emulator.
 
 use crate::{Cpu, Reg};
+use std::io::{Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The imports the runtime answers today, with the number of arguments each
 /// one takes. The launcher uses this list to tell what is still missing.
 pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "GetTickCount", 0),
+    ("kernel32.dll", "GetVersion", 0),
     ("kernel32.dll", "GetModuleHandleA", 1),
     ("kernel32.dll", "GetCommandLineA", 0),
     ("kernel32.dll", "ExitProcess", 1),
@@ -23,6 +25,31 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "DeleteCriticalSection", 1),
     ("kernel32.dll", "GetSystemTime", 1),
     ("kernel32.dll", "GetLocalTime", 1),
+    ("kernel32.dll", "GetSystemDirectoryA", 2),
+    ("kernel32.dll", "GetWindowsDirectoryA", 2),
+    ("kernel32.dll", "GetTempPathA", 2),
+    ("kernel32.dll", "GetCurrentDirectoryA", 2),
+    ("kernel32.dll", "GetDiskFreeSpaceA", 5),
+    ("kernel32.dll", "GetDriveTypeA", 1),
+    ("kernel32.dll", "GetLogicalDrives", 0),
+    ("kernel32.dll", "GetUserDefaultLangID", 0),
+    ("kernel32.dll", "GetSystemDefaultLangID", 0),
+    ("kernel32.dll", "GetKeyboardLayout", 1),
+    ("kernel32.dll", "GetAsyncKeyState", 1),
+    ("kernel32.dll", "MultiByteToWideChar", 6),
+    ("kernel32.dll", "WideCharToMultiByte", 8),
+    ("kernel32.dll", "HeapCreate", 3),
+    ("kernel32.dll", "HeapDestroy", 1),
+    ("kernel32.dll", "HeapReAlloc", 4),
+    ("kernel32.dll", "HeapSize", 3),
+    ("kernel32.dll", "CreateFileA", 7),
+    ("kernel32.dll", "ReadFile", 5),
+    ("kernel32.dll", "WriteFile", 5),
+    ("kernel32.dll", "CloseHandle", 1),
+    ("kernel32.dll", "SetFilePointer", 4),
+    ("kernel32.dll", "GetFileSize", 2),
+    ("kernel32.dll", "GetFileTime", 4),
+    ("kernel32.dll", "SetCurrentDirectoryA", 1),
     ("kernel32.dll", "HeapAlloc", 3),
     ("kernel32.dll", "HeapFree", 3),
     ("kernel32.dll", "GetProcessHeap", 0),
@@ -33,6 +60,9 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "lstrlenA", 1),
     ("kernel32.dll", "lstrcpyA", 2),
     ("kernel32.dll", "GetFileAttributesA", 1),
+    ("winmm.dll", "timeGetTime", 0),
+    ("winmm.dll", "timeBeginPeriod", 1),
+    ("winmm.dll", "timeEndPeriod", 1),
     ("user32.dll", "MessageBoxA", 4),
     ("user32.dll", "PostQuitMessage", 1),
     ("user32.dll", "GetSystemMetrics", 1),
@@ -73,7 +103,8 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
 /// Runs one Win32 function with the arguments the caller gave.
 pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
     match (dll, name) {
-        ("kernel32.dll", "GetTickCount") => tick_count(),
+        ("kernel32.dll", "GetTickCount") | ("winmm.dll", "timeGetTime") => tick_count(),
+        ("kernel32.dll", "GetVersion") => 0x0000_0a28,
         ("kernel32.dll", "GetModuleHandleA") => module_handle(cpu, args[0]),
         ("kernel32.dll", "GetCommandLineA") => cpu.mem.alloc_string("S3.EXE"),
         ("kernel32.dll", "ExitProcess") => {
@@ -94,6 +125,84 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             write_system_time(cpu, args[0]);
             0
         }
+        ("kernel32.dll", "GetSystemDirectoryA") => write_string(cpu, args[0], args[1], "C:\\Windows\\System"),
+        ("kernel32.dll", "GetWindowsDirectoryA") => write_string(cpu, args[0], args[1], "C:\\Windows"),
+        ("kernel32.dll", "GetTempPathA") => {
+            write_string(cpu, args[1], args[0], "C:\\Temp\\")
+        }
+        ("kernel32.dll", "GetCurrentDirectoryA") => {
+            let path = current_directory(cpu);
+            write_string(cpu, args[1], args[0], &path)
+        }
+        ("kernel32.dll", "GetDiskFreeSpaceA") => {
+            cpu.mem.write_u32(args[1], 64);
+            cpu.mem.write_u32(args[2], 512);
+            cpu.mem.write_u32(args[3], 0x2000);
+            cpu.mem.write_u32(args[4], 0x4000);
+            1
+        }
+        ("kernel32.dll", "GetDriveTypeA") => 3,
+        ("kernel32.dll", "GetLogicalDrives") => 0x0000_0004,
+        ("kernel32.dll", "GetUserDefaultLangID") | ("kernel32.dll", "GetSystemDefaultLangID") => {
+            0x0409
+        }
+        ("kernel32.dll", "GetKeyboardLayout") => 0x0409_0409,
+        ("kernel32.dll", "GetAsyncKeyState") => 0,
+        ("kernel32.dll", "MultiByteToWideChar") => {
+            let text = cpu.mem.read_cstr(args[2], args[3] as usize);
+            let wide: Vec<u16> = text.encode_utf16().collect();
+            for (index, unit) in wide.iter().enumerate() {
+                if args[4] != 0 && index < args[5] as usize {
+                    cpu.mem.write_u16(args[4] + 2 * index as u32, *unit);
+                }
+            }
+            wide.len() as u32
+        }
+        ("kernel32.dll", "WideCharToMultiByte") => {
+            let mut text = String::new();
+            for index in 0..args[3] as usize {
+                let unit = cpu.mem.read_u16(args[2] + 2 * index as u32);
+                if unit == 0 {
+                    break;
+                }
+                text.push(char::from_u32(unit as u32).unwrap_or('?'));
+            }
+            let bytes = text.as_bytes();
+            if args[4] != 0 {
+                for (index, byte) in bytes.iter().enumerate() {
+                    if index < args[5] as usize {
+                        cpu.mem.write_u8(args[4] + index as u32, *byte);
+                    }
+                }
+            }
+            bytes.len() as u32
+        }
+        ("kernel32.dll", "HeapCreate") => 0x0004_0000,
+        ("kernel32.dll", "HeapDestroy") => 1,
+        ("kernel32.dll", "HeapReAlloc") => cpu.mem.alloc(args[3]),
+        ("kernel32.dll", "HeapSize") => 0x1_0000,
+        ("kernel32.dll", "CreateFileA") => create_file(cpu, args),
+        ("kernel32.dll", "ReadFile") => read_file(cpu, args),
+        ("kernel32.dll", "WriteFile") => write_file(cpu, args),
+        ("kernel32.dll", "CloseHandle") => {
+            cpu.close_file(args[0]);
+            1
+        }
+        ("kernel32.dll", "SetFilePointer") => set_file_pointer(cpu, args),
+        ("kernel32.dll", "GetFileSize") => get_file_size(cpu, args),
+        ("kernel32.dll", "GetFileTime") => {
+            for pointer in &args[1..4] {
+                if *pointer != 0 {
+                    cpu.mem.write_u32(*pointer, 0);
+                    cpu.mem.write_u32(*pointer + 4, 0);
+                }
+            }
+            1
+        }
+        ("kernel32.dll", "SetCurrentDirectoryA") => {
+            let path = cpu.mem.read_cstr(args[0], 260);
+            std::env::set_current_dir(path).is_ok() as u32
+        }
         ("kernel32.dll", "HeapAlloc") => cpu.mem.alloc(args[2]),
         ("kernel32.dll", "HeapFree") => 1,
         ("kernel32.dll", "GetProcessHeap") => 0x0004_0000,
@@ -107,6 +216,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             args[0]
         }
         ("kernel32.dll", "GetFileAttributesA") => 0xffff_ffff,
+        ("winmm.dll", "timeBeginPeriod") | ("winmm.dll", "timeEndPeriod") => 0,
         ("user32.dll", "MessageBoxA") => 1,
         ("user32.dll", "PostQuitMessage") => 0,
         ("user32.dll", "GetSystemMetrics") => match args[0] {
@@ -116,6 +226,140 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
         },
         _ => panic!("missing import {dll}!{name}"),
     }
+}
+
+/// Opens a file for the game. The game reads from its own folder and
+/// writes into the data folder of the launcher, so the copy of the player
+/// stays untouched.
+fn create_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const GENERIC_READ: u32 = 0x8000_0000;
+    let name = cpu.mem.read_cstr(args[0], 260);
+    let access = args[1];
+    let writing = access & GENERIC_WRITE != 0;
+    let mut path = std::path::PathBuf::from(&name);
+    if writing {
+        if let Ok(data) = std::env::var("RECOMP_DATA_DIR") {
+            path = std::path::Path::new(&data).join(&name);
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+        }
+    }
+    let file = if writing {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+    } else if access & GENERIC_READ != 0 {
+        std::fs::File::open(&path)
+    } else {
+        std::fs::OpenOptions::new().read(true).open(&path)
+    };
+    match file {
+        Ok(file) => cpu.open_file(file),
+        Err(_) => 0xffff_ffff,
+    }
+}
+
+/// Reads a file of the game into its memory.
+fn read_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let handle = args[0];
+    let buffer = args[1];
+    let wanted = args[2] as usize;
+    let read_pointer = args[3];
+    let result = cpu.with_file(handle, |file, memory| {
+        let mut bytes = vec![0u8; wanted];
+        let count = match file.read(&mut bytes) {
+            Ok(count) => count,
+            Err(_) => 0,
+        };
+        if count > 0 {
+            memory.write_bytes(buffer, &bytes[..count]);
+        }
+        count
+    });
+    let count = result.unwrap_or(0) as u32;
+    if read_pointer != 0 {
+        cpu.mem.write_u32(read_pointer, count);
+    }
+    1
+}
+
+/// Writes from the memory of the game into a file.
+fn write_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let handle = args[0];
+    let buffer = args[1];
+    let wanted = args[2] as usize;
+    let written_pointer = args[3];
+    let bytes = cpu.mem.read_bytes(buffer, wanted);
+    let result = cpu.with_file(handle, |file, _| match file.write_all(&bytes) {
+        Ok(()) => bytes.len(),
+        Err(_) => 0,
+    });
+    let count = result.unwrap_or(0) as u32;
+    if written_pointer != 0 {
+        cpu.mem.write_u32(written_pointer, count);
+    }
+    1
+}
+
+/// Moves the pointer of a file of the game.
+fn set_file_pointer(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let handle = args[0];
+    let distance = args[1] as i64;
+    let high = args[2] as i64;
+    let method = args[3];
+    let result = cpu.with_file(handle, |file, _| {
+        use std::io::{Seek, SeekFrom};
+        let start = (high << 32) | (distance as u32 as i64);
+        let position = match method {
+            1 => SeekFrom::Current(start),
+            2 => SeekFrom::End(start),
+            _ => SeekFrom::Start(start as u64),
+        };
+        match file.seek(position) {
+            Ok(position) => position as u32,
+            Err(_) => 0xffff_ffff,
+        }
+    });
+    result.unwrap_or(0xffff_ffff)
+}
+
+/// The size of a file of the game.
+fn get_file_size(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let handle = args[0];
+    let high_pointer = args[1];
+    let result = cpu.with_file(handle, |file, _| {
+        let size = file.metadata().map(|meta| meta.len()).unwrap_or(0);
+        size
+    });
+    let size = result.unwrap_or(0);
+    if high_pointer != 0 {
+        cpu.mem.write_u32(high_pointer, (size >> 32) as u32);
+    }
+    size as u32
+}
+
+/// Writes a string into the buffer of the game and returns its length.
+fn write_string(cpu: &mut Cpu, buffer: u32, size: u32, text: &str) -> u32 {
+    if buffer == 0 {
+        return text.len() as u32;
+    }
+    let bytes = text.as_bytes();
+    let count = (bytes.len() as u32).min(size.saturating_sub(1));
+    cpu.mem.write_bytes(buffer, &bytes[..count as usize]);
+    cpu.mem.write_u8(buffer + count, 0);
+    count
+}
+
+/// The folder the guest runs in.
+fn current_directory(_cpu: &mut Cpu) -> String {
+    std::env::current_dir()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|_| "C:\\".to_string())
 }
 
 fn tick_count() -> u32 {
@@ -193,5 +437,13 @@ mod tests {
         let continuation = call_import(&mut cpu, "kernel32.dll", "Sleep");
         assert_eq!(continuation, 0x0040_1000);
         assert_eq!(cpu.r(Reg::Esp), 0x0050_0000);
+    }
+
+    #[test]
+    fn a_string_goes_into_the_buffer_of_the_game() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let length = write_string(&mut cpu, 0x0050_1000, 64, "C:\\Windows");
+        assert_eq!(length, 10);
+        assert_eq!(cpu.mem.read_cstr(0x0050_1000, 32), "C:\\Windows");
     }
 }

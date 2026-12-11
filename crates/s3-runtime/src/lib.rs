@@ -74,7 +74,7 @@ impl Memory {
         let scratch_base = scratch_end - 0x1_0000;
         let tib = scratch_base - 0x1000;
         let heap_end = tib - 0x1000;
-        let heap_base = heap_end - 0x40_0000;
+        let heap_base = heap_end - 0x200_0000;
         Memory {
             base,
             data: vec![0u8; size],
@@ -147,6 +147,12 @@ impl Memory {
         self.data[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
 
+    /// Reads bytes out of the guest memory.
+    pub fn read_bytes(&self, addr: u32, len: usize) -> Vec<u8> {
+        let offset = self.check(addr, len);
+        self.data[offset..offset + len].to_vec()
+    }
+
     pub fn read_cstr(&self, addr: u32, max: usize) -> String {
         let mut out = Vec::new();
         for i in 0..max {
@@ -189,6 +195,8 @@ pub struct Cpu {
     pub eip: u32,
     pub flags: Flags,
     pub mem: Memory,
+    /// The files the game has opened.
+    pub files: Vec<Option<std::fs::File>>,
 }
 
 impl Cpu {
@@ -198,6 +206,7 @@ impl Cpu {
             eip: 0,
             flags: Flags::default(),
             mem: Memory::new(image_base, mem_size),
+            files: Vec::new(),
         }
     }
 
@@ -282,6 +291,33 @@ impl Cpu {
     pub fn sr16(&mut self, reg: Reg, value: u16) {
         let old = self.r(reg);
         self.sr(reg, (old & !0xffff) | value as u32);
+    }
+
+    /// Opens a file of the game and returns the handle the game uses.
+    pub fn open_file(&mut self, file: std::fs::File) -> u32 {
+        self.files.push(Some(file));
+        self.files.len() as u32
+    }
+
+    /// Runs something on a file the game has opened.
+    pub fn with_file<R>(
+        &mut self,
+        handle: u32,
+        action: impl FnOnce(&mut std::fs::File, &mut Memory) -> R,
+    ) -> Option<R> {
+        let index = handle.checked_sub(1)? as usize;
+        let slot = self.files.get_mut(index)?;
+        let mut file = slot.take()?;
+        let result = action(&mut file, &mut self.mem);
+        *slot = Some(file);
+        Some(result)
+    }
+
+    /// Closes a file the game has opened.
+    pub fn close_file(&mut self, handle: u32) {
+        if let Some(slot) = self.files.get_mut(handle.wrapping_sub(1) as usize) {
+            *slot = None;
+        }
     }
 
     /// The address of the thread information block, where fs and gs point.
@@ -388,9 +424,9 @@ impl Cpu {
         let a = a & m;
         let b = b & m;
         let carry = u32::from(carry_in);
-        let sum = a + b + carry;
-        let result = sum & m;
-        self.flags.cf = sum > m;
+        let sum = a as u64 + b as u64 + carry as u64;
+        let result = (sum as u32) & m;
+        self.flags.cf = sum > m as u64;
         self.flags.of = (a ^ b) & sign == 0 && (a ^ result) & sign != 0;
         self.flags.zf = result == 0;
         self.flags.sf = result & sign != 0;
@@ -407,7 +443,7 @@ impl Cpu {
         let b = b & m;
         let borrow = u32::from(borrow_in);
         let result = a.wrapping_sub(b).wrapping_sub(borrow) & m;
-        self.flags.cf = a < b + borrow;
+        self.flags.cf = (a as u64) < (b as u64) + (borrow as u64);
         self.flags.of = (a ^ b) & sign != 0 && (a ^ result) & sign != 0;
         self.flags.zf = result == 0;
         self.flags.sf = result & sign != 0;

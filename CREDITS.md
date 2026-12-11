@@ -1,7 +1,15 @@
 # Credits
 
-The Settlers 3 Recomp is written by Pietro Capriata and the people who
-help in the issues and the pull requests.
+The Settlers 3 Recomp is written by Pietro Capriata and by the people who
+help in the issues and in the pull requests.
+
+## The model
+
+The method and the shape of the project follow
+[ReSettlered IV](https://github.com/fthomys/ReSettlered4) by fthomys,
+under GPL-3.0-or-later: a recompiler that translates the code of the game
+on the player's machine and a runtime that answers the calls of the
+platform. The code here is new.
 
 ## Third party code
 

@@ -30,12 +30,19 @@ This is the first milestone. The whole pipeline is in place and works:
 - the runtime carries the guest state and the Win32 calls the game makes,
 - the translated game is built on the player's machine and started.
 
-**The game does not run yet.** The translator knows a large part of the
-instructions of the game but not all of them. The translated game stops at
-the first instruction it does not know and says which one it was. The
-[roadmap](docs/roadmap.md) says what is still open, and the
-[translation report](docs/roadmap.md#how-far-the-translation-gets) says how
-far the translation gets with the current build.
+**The game does not run yet.** The translator knows 11848 of the 11943
+instructions it walks through, but the runtime does not answer all the
+Win32 calls the game makes. The translated game starts, runs the code of
+the entry point and stops with the name of the call that is missing:
+
+```
+missing import KERNEL32.dll!GetVersion
+```
+
+That is the rule of the project: what is not known stops the game loudly
+and says what it was. The [roadmap](docs/roadmap.md) says what is still
+open, and the [translation report](docs/roadmap.md#how-far-the-translation-gets)
+says how far the translation gets with the current build.
 
 ## Languages
 
