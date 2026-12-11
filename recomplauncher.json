@@ -7,7 +7,7 @@
     {
       "id": "game",
       "label": "Your copy of The Settlers 3 - Ultimate Collection from GOG: the folder the game was installed in.",
-      "help": "The folder with S3.EXE in it. GOG installs it under GOG Galaxy/Games.",
+      "help": "The folder with S3.EXE in it. GOG installs it under GOG Galaxy\\Games.",
       "role": "game",
       "formats": [{ "type": "folder" }],
       "check": { "file": "S3.EXE" }
@@ -15,25 +15,27 @@
   ],
   "prepare": {
     "program": ["s3-launcher.exe", "s3-launcher"],
-    "args": ["setup", "{input:game}"],
-    "label": "Translating the game",
-    "done": ["{data}/build/report.md"]
+    "args": ["prepare", "--game={input:game}"],
+    "label": "Translating the game and building it",
+    "done": ["{data}/build/build.version"],
+    "keeps_copy": true
   },
   "start": {
     "program": ["s3-launcher.exe", "s3-launcher"],
-    "args": ["run", "{input:game}"]
+    "args": ["run", "--game={input:game}"]
   },
   "config": [
     {
-      "id": "launcher",
+      "id": "main",
       "format": "toml",
-      "file": [{ "path": "{data}/settings.toml" }]
+      "file": [{ "path": "{data}/settings.toml" }],
+      "game_path": "game_folder",
+      "new": {
+        "ui_language": "\"en\"",
+        "game_language": "\"auto\""
+      }
     }
   ],
-  "folders": {
-    "saves": [{ "path": "{data}/saves" }],
-    "logs": [{ "path": "{data}/logs" }]
-  },
   "settings": [
     {
       "id": "ui_language",
@@ -58,12 +60,23 @@
       "defaults": { "game_language": "\"auto\"" }
     }
   ],
+  "folders": {
+    "game": [{ "path": "{data}/build" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
   "actions": [
     {
       "id": "saves",
       "label": "Saves",
       "help": "The saves and the settings of the game.",
       "open": "saves"
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "help": "What the launcher and the translated game wrote.",
+      "open": "logs"
     }
   ]
 }

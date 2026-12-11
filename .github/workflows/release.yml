@@ -1,0 +1,146 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  # Windows x64: a plain zip with the launcher, the manifest and the README.
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Read the version from the tag
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}' -replace '^v', ''
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Check the version against the workspace
+        shell: pwsh
+        run: |
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($cargo -ne $env:VERSION) { throw "The tag $env:VERSION does not match the workspace version $cargo" }
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "the-settlers-3-recomp-$env:VERSION-Windows-x64"
+          Compress-Archive -Path target/release/s3-launcher.exe,recomplauncher.json,README.md -DestinationPath "$name.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: the-settlers-3-recomp-*-Windows-x64.zip
+          if-no-files-found: error
+
+  # Linux x64: a tarball and an AppImage of the same folder, both portable.
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the system libraries of the GUI toolkit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libwayland-bin libgl1-mesa-dev pkg-config build-essential imagemagick
+      - name: Read the version from the tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Check the version against the workspace
+        run: |
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "$cargo_version" = "$VERSION"
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Package the tarball
+        run: |
+          name="the-settlers-3-recomp-$VERSION-Linux-x64"
+          mkdir -p "$name"
+          cp target/release/s3-launcher recompylauncher.json README.md "$name/"
+          tar -czf "$name.tar.gz" "$name"
+      - name: Build the AppImage
+        run: |
+          name="the-settlers-3-recomp-$VERSION-Linux-x64"
+          appdir="$name.AppDir"
+          mkdir -p "$appdir/usr/bin"
+          cp target/release/s3-launcher "$appdir/usr/bin/"
+          cp recompylauncher.json README.md "$appdir/"
+          # AppRun is what the launcher runs after it unpacks the AppImage.
+          cat > "$appdir/AppRun" <<'EOF'
+          #!/bin/sh
+          export APPDIR="$(dirname "$0")"
+          exec "$APPDIR/usr/bin/s3-launcher" "$@"
+          EOF
+          chmod +x "$appdir/AppRun"
+          # The icon the AppImage carries: a gold shield on the earth colour.
+          convert -size 256x256 xc:'#241a11' -fill '#d9a441' -stroke '#d9a441' -strokewidth 12 \
+            -draw "roundrectangle 44,40 212,212 24,24" -fill '#241a11' \
+            -draw "polygon 128,70 128,190 76,132 180,132" \
+            "$appdir/the-settlers-3-recomp.png"
+          cat > "$appdir/the-settlers-3-recomp.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=The Settlers 3 Recomp
+          Exec=usr/bin/s3-launcher
+          Icon=the-settlers-3-recomp
+          Categories=Game;
+          Terminal=false
+          EOF
+          # There is no FUSE on the runners, so the tool unpacks itself.
+          curl -sSfL -o appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ./appimagetool --appimage-extract-and-run "$appdir" "$name.AppImage"
+          test -s "$name.AppImage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            the-settlers-3-recomp-*-Linux-x64.tar.gz
+            the-settlers-3-recomp-*-Linux-x64.AppImage
+          if-no-files-found: error
+
+  # Collect the archives, checksum them and publish them on the release.
+  release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Compute the checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cd dist
+          sha256sum "the-settlers-3-recomp-$version-Windows-x64.zip" \
+            "the-settlers-3-recomp-$version-Linux-x64.tar.gz" \
+            "the-settlers-3-recomp-$version-Linux-x64.AppImage" \
+            > "the-settlers-3-recomp-$version-checksums.txt"
+          cat "the-settlers-3-recomp-$version-checksums.txt"
+      - name: Write the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## " v { found = 1; sub(/^## [^,]*,?/, ""); print; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "Release $version of The Settlers 3 Recomp." > notes.md
+          fi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          body_path: notes.md
+          files: dist/*
