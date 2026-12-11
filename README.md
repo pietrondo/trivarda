@@ -1,0 +1,115 @@
+# The Settlers 3 Recomp
+
+**The Settlers 3 - Ultimate Collection** (the GOG release, patch 1.6) for
+Windows and Linux, written in Rust. The game's own code is translated to
+Rust on the player's machine and runs without Wine and without an emulator.
+
+<p align="center">
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
+<p align="center">
+<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pietrondo/the-settlers-3-recomp?label=latest&labelColor=341804&color=FBC433"></a>
+<img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
+<img alt="Platform: Linux on x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-FBC433?labelColor=341804&logo=linux&logoColor=white">
+<img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804">
+</p>
+
+> [!IMPORTANT]
+> **No game files are included.** You need your own copy of *The Settlers 3 -
+> Ultimate Collection* from GOG. The packages hold the launcher and the
+> recompiler; the launcher translates your copy on your machine.
+
+## Status
+
+This is the first milestone. The whole pipeline is in place and works:
+
+- the launcher finds the copy of the game and checks it,
+- the recompiler reads the game, walks its code from the entry point and
+  writes Rust,
+- the runtime carries the guest state and the Win32 calls the game makes,
+- the translated game is built on the player's machine and started.
+
+**The game does not run yet.** The translator knows a large part of the
+instructions of the game but not all of them. The translated game stops at
+the first instruction it does not know and says which one it was. The
+[roadmap](docs/roadmap.md) says what is still open, and the
+[translation report](docs/roadmap.md#how-far-the-translation-gets) says how
+far the translation gets with the current build.
+
+## Languages
+
+- The launcher's own words are in English and Italian. Choose the language
+  in the settings, or with `s3-launcher detect <folder> it`.
+- The game speaks the languages of your copy. GOG sells the English, the
+  German and the Polish texts of *The Settlers 3 - Ultimate Collection*, so
+  the game runs in the language your copy was installed with. The launcher
+  reads that from the copy and writes it in its settings.
+
+## Quick start
+
+### RecompLauncher
+
+In RecompLauncher's **Easy Setup**, choose the folder GOG installed the game
+in. After the setup, press **Play**. See
+[docs/recomplauncher.md](docs/recomplauncher.md) for the details.
+
+### By hand
+
+1. Build the launcher (see [Building](#building)).
+2. Point it at the game:
+
+   ```
+   s3-launcher detect "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
+   s3-launcher setup  "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
+   s3-launcher run   "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
+   ```
+
+The setup step translates your copy and builds it. It needs a Rust
+toolchain (`cargo`) on the machine, because the translated game is Rust
+source that is compiled there. Nothing of the game leaves the machine.
+
+## Where the launcher writes
+
+| System | Data folder |
+|---|---|
+| Windows | `%APPDATA%\the-settlers-3-recomp` |
+| Linux | `~/.local/share/the-settlers-3-recomp` |
+| macOS | `~/Library/Application Support/the-settlers-3-recomp` |
+
+| What | Where in it |
+|---|---|
+| The settings | `settings.toml` |
+| The translated game | `build/` (the Rust source and the built program) |
+| The translation report | `build/report.md` |
+
+Your game folder is only read. The launcher never writes into it.
+
+## Building
+
+Rust 1.80 or later and a C compiler (Capstone is built from source):
+
+```
+cargo build --release
+cargo test
+```
+
+The launcher is in `target/release/s3-launcher` (`s3-launcher.exe` on
+Windows). See [docs/development.md](docs/development.md).
+
+## Documentation
+
+- [docs/README.md](docs/README.md): what the parts are
+- [docs/architecture.md](docs/architecture.md): how the translation works
+- [docs/gog.md](docs/gog.md): the GOG release, its files and its versions
+- [docs/languages.md](docs/languages.md): the languages of the game
+- [docs/recomplauncher.md](docs/recomplauncher.md): the launcher file
+- [docs/roadmap.md](docs/roadmap.md): what is open
+- [LEGAL.md](LEGAL.md): what must never be shared
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to help
+
+## Legal
+
+This project is not affiliated with or endorsed by Ubisoft, Blue Byte or
+GOG. The game and its contents belong to their owners. See
+[LEGAL.md](LEGAL.md) for what this project ships and what it does not.

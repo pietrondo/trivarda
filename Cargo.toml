@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/s3-runtime", "crates/s3-recomp", "crates/s3-launcher"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.80"
+repository = "https://github.com/pietrondo/the-settlers-3-recomp"
+
+[profile.release]
+opt-level = 2

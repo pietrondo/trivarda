@@ -1,0 +1,17 @@
+[package]
+name = "s3-launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Finds the player's copy of The Settlers 3 and starts the recompiled game"
+
+[[bin]]
+name = "s3-launcher"
+path = "src/main.rs"
+
+[dependencies]
+s3-recomp = { path = "../s3-recomp" }
+s3-runtime = { path = "../s3-runtime" }
+sha2 = "0.10"

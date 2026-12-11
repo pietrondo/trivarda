@@ -1,0 +1,6 @@
+# Beads configuration of The Settlers 3 Recomp.
+issue-prefix: "s3"
+dolt:
+    auto-commit: "on"
+sync:
+    remote: "git+https://github.com/pietrondo/beads.git"

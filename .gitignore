@@ -1,0 +1,48 @@
+# Build output
+/target/
+**/target/
+
+# What the launcher writes for the player. Never in the repository.
+build/
+guest.rs
+report.md
+settings.toml
+*.log
+logs/
+saves/
+
+# The tracker of the project. The database stays on the machine, the export
+# is what is shared.
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+.beads/embeddeddolt/
+.beads/hooks/
+.beads/interactions.jsonl
+.beads/.local_version
+.beads/backup/
+
+# The settings of the tools of the person who works on the project.
+.claude/
+.codex/
+.agents/
+
+# Game files. They belong to the player and are never committed.
+orig*/
+game/
+S3.EXE
+S3_multi.EXE
+*.DAT
+*.dat
+*.MAP
+*.map
+*.ogg
+*.wav
+*.uif
+*.edm
+
+# Editor and system files
+.DS_Store
+Thumbs.db
+*.swp

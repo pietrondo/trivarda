@@ -1,0 +1,88 @@
+# Architecture
+
+## What this project is
+
+The Settlers 3 - Ultimate Collection is a Win95 program: a 32 bit PE file
+(`S3.EXE`) that calls Win32 and draws with DirectDraw. This project turns
+that program into Rust, on the player's machine, and runs it on Windows and
+Linux without Wine.
+
+The parts:
+
+| Part | Where | What it does |
+|---|---|---|
+| The launcher | `crates/s3-launcher` | Finds the copy of the game, checks it, translates it, builds it, starts it |
+| The recompiler | `crates/s3-recomp` | Reads the PE file, walks the code and writes Rust |
+| The runtime | `crates/s3-runtime` | Holds the guest state and answers the Win32 calls |
+
+The launcher copies the runtime and the PE reader into the crate it builds
+(`crates/s3-launcher/src/setup.rs`), so the built program needs nothing
+but the Rust standard library.
+
+## The translation
+
+The game is not run by an interpreter. Its instructions become Rust
+statements, and the Rust compiler does the rest. The steps:
+
+1. **Read the PE file** (`s3-recomp::pe`). The reader takes the DOS
+   header, the PE header, the sections and the import table. It is a
+   standalone file, so it can be copied into the crate that is built on the
+   player's machine.
+
+2. **Walk the code** (`s3-recomp::analyze`). The walk starts at the entry
+   point and follows the calls. Every function is split into basic blocks:
+   a block ends at a jump, at a return or at the end of the code. The
+   blocks a function jumps to are walked too.
+
+3. **Write Rust** (`s3-recomp::codegen`). Every basic block becomes a Rust
+   function that takes the guest state and returns where to go next:
+
+   ```rust
+   #[allow(dead_code)]
+   fn bb_00401000(cpu: &mut Cpu) -> Flow {
+       let __v = cpu.r(Reg::Eax);
+       cpu.sr(Reg::Eax, __v);
+       Flow::Next(0x00401005)
+   }
+   ```
+
+   The registers, the flags and the memory are the fields of `Cpu`. The
+   arithmetic is in the runtime, so the flags are the same everywhere.
+
+4. **Run it** (`s3-runtime`). The guest memory is flat: the loaded module
+   at its own address, a heap above it, the thread information block and a
+   scratch area for strings at the top. The Win32 calls the game makes are
+   answered by `s3-runtime::win32`, with the arguments taken from the
+   guest stack the way stdcall does it.
+
+## What is not translated yet
+
+An instruction the translator does not know becomes a call to
+`crate::unsupported`, which stops the game and says at which address it
+stopped. The list of them is in the translation report, in the data folder
+of the player. Nothing is guessed: an address is never guessed, and a
+missing import stops the game with the name of the import.
+
+The rules of the translation:
+
+- Only 32 bit x86 is translated, the same as the game.
+- The operations on 8, 16 and 32 bits are the operations of the processor,
+  with the flags of the size that was used.
+- The instructions with a memory target are translated through the runtime,
+  so the flags are the same as for a register.
+- The segments `fs` and `gs` point at the thread information block of the
+  runtime.
+- The string instructions (`movs`, `stos`, `scas`) are translated,
+  with and without `rep`.
+- A jump or a call through a register is not translated: the target is
+  only known at run time.
+
+## Why the translation happens on the player's machine
+
+The translation is made from the player's own copy of the game. Nothing of
+the game is in this repository and nothing of it is in a release, so the
+project never distributes the game's code. See [LEGAL.md](../LEGAL.md).
+
+The price is that the player needs a Rust toolchain to build the
+translated game. The launcher needs it for the setup step and says so when
+it is missing.

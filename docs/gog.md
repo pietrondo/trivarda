@@ -1,0 +1,68 @@
+# The GOG release
+
+## The product
+
+| What | Value |
+|---|---|
+| Name | The Settlers 3 - Ultimate Collection |
+| Product id | 1207659185 |
+| Slug | `the_settlers_3_ultimate_collection` |
+| Store page | <https://www.gog.com/en/game/the_settlers_3_ultimate_collection> |
+| System | Windows |
+| Game version | 1.60, the patch 1.6 of the game |
+
+The game version 1.60 is the last patch of *The Settlers III - Gold
+Edition* and *Quest of the Amazons* together. GOG has shipped it in
+several builds:
+
+| Build | When |
+|---|---|
+| 1.60 | 2018 |
+| 1.60 hotfix | 2018 |
+| 1.60 v2 | 2019 |
+| 1.60 v3 win11 fix | 2025 |
+
+The launcher checks the copy it finds and says whether it is the build the
+recompiler knows. A build it does not know is translated anyway, but the
+translation may be wrong.
+
+## The languages
+
+GOG sells the English, the German and the Polish texts of the game, each
+in its own installer. A copy therefore carries one language. The launcher
+reads the language from the GOG information file of the copy.
+
+## The files of a copy
+
+| Path | What it is |
+|---|---|
+| `S3.EXE` | The game. 32 bit PE, the file the launcher translates |
+| `S3_multi.EXE` | The same game with the serial number check |
+| `S3.DAT`, `S3CD1.DAT`, `S3CD2.DAT` | Small data files of the game |
+| `S3MCD1.DAT`, `S3QOTA1.DAT` | Data files of *Quest of the Amazons* |
+| `S3GOLD1.DAT`, `S3GOLD2.DAT` | Data files of the gold edition |
+| `GFX\` | The pictures of the game, one file per chapter |
+| `S3\` | The maps and the data of *The Settlers III* |
+| `S3QOTA\` | The maps and the data of *Quest of the Amazons* |
+| `SND\` | The sounds of the game |
+| `MUSIC\` | The music, as OGG files |
+| `SOLUTION\`, `TIPS\`, `MANUAL\` | The manual and the tips in the browser |
+| `S3Editor\` | The map editor of the game |
+| `goggame-1207659185.info` | What GOG installed, with the languages |
+
+The two executables are the same program with seven bytes apart: one has
+the string `SingleNumber`, the other `SerialNumber`. GOG starts
+`S3.EXE`, the one without the serial number check.
+
+## What the launcher reads
+
+- `S3.EXE`: the file that is translated and the file whose hash is
+  checked.
+- `goggame-*.info`: the languages of the copy.
+- `GFX`, `S3`, `S3QOTA`, `SND`: checked to be there, because the game
+  cannot run without them.
+
+## What the launcher writes
+
+Nothing in the game folder. Everything goes into the
+[data folder](../README.md#where-the-launcher-writes).

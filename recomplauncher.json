@@ -1,0 +1,69 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "The Settlers 3 - Ultimate Collection",
+  "repo": "pietrondo/the-settlers-3-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of The Settlers 3 - Ultimate Collection from GOG: the folder the game was installed in.",
+      "help": "The folder with S3.EXE in it. GOG installs it under GOG Galaxy/Games.",
+      "role": "game",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "S3.EXE" }
+    }
+  ],
+  "prepare": {
+    "program": ["s3-launcher.exe", "s3-launcher"],
+    "args": ["setup", "{input:game}"],
+    "label": "Translating the game",
+    "done": ["{data}/build/report.md"]
+  },
+  "start": {
+    "program": ["s3-launcher.exe", "s3-launcher"],
+    "args": ["run", "{input:game}"]
+  },
+  "config": [
+    {
+      "id": "launcher",
+      "format": "toml",
+      "file": [{ "path": "{data}/settings.toml" }]
+    }
+  ],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "settings": [
+    {
+      "id": "ui_language",
+      "label": "Language of the launcher",
+      "help": "The language of the launcher's own words. The game keeps the language of your copy.",
+      "choices": [
+        { "label": "English", "set": { "ui_language": "\"en\"" } },
+        { "label": "Italiano", "set": { "ui_language": "\"it\"" } }
+      ],
+      "defaults": { "ui_language": "\"en\"" }
+    },
+    {
+      "id": "game_language",
+      "label": "Language of the game",
+      "help": "The texts of your copy decide. Another language only works if your copy has it.",
+      "choices": [
+        { "label": "From the copy", "set": { "game_language": "\"auto\"" } },
+        { "label": "English", "set": { "game_language": "\"English\"" } },
+        { "label": "German", "set": { "game_language": "\"German\"" } },
+        { "label": "Polish", "set": { "game_language": "\"Polish\"" } }
+      ],
+      "defaults": { "game_language": "\"auto\"" }
+    }
+  ],
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "The saves and the settings of the game.",
+      "open": "saves"
+    }
+  ]
+}

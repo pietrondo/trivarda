@@ -1,0 +1,16 @@
+# The Settlers 3 Recomp
+
+The pages of this folder say how the project is now. When something
+changes, the text where it stands is replaced, never added to with a date.
+
+| Page | What is in it |
+|---|---|
+| [architecture.md](architecture.md) | how the translation works, piece by piece |
+| [gog.md](gog.md) | the GOG release: its files, its versions, its languages |
+| [languages.md](languages.md) | the languages of the launcher and of the game |
+| [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |
+| [development.md](development.md) | how to build and how to work on it |
+| [roadmap.md](roadmap.md) | what is open, what is done |
+
+The rules for the work are in [AGENTS.md](../AGENTS.md) at the root. The
+[README](../README.md) is for players.

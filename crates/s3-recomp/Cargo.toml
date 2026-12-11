@@ -1,0 +1,11 @@
+[package]
+name = "s3-recomp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Turns the x86 code of The Settlers 3 into Rust"
+
+[dependencies]
+capstone = "0.14"

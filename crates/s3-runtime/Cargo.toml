@@ -1,0 +1,10 @@
+[package]
+name = "s3-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Guest state and platform layer for the translated Settlers 3 code"
+
+[dependencies]
