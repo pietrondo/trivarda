@@ -9,7 +9,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 </p>
 
 <p align="center">
-<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pietrondo/the-settlers-3-recomp?label=latest&labelColor=341804&color=FBC433"></a>
+<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"></a>
 <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
 <img alt="Platform: Linux on x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-FBC433?labelColor=341804&logo=linux&logoColor=white">
 <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804">
