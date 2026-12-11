@@ -7,6 +7,8 @@ pub struct Settings {
     pub ui_language: String,
     /// The language the game runs in: "auto" or a language name.
     pub game_language: String,
+    /// The folder of the player's copy of the game.
+    pub game_folder: String,
 }
 
 impl Settings {
@@ -14,6 +16,7 @@ impl Settings {
         Settings {
             ui_language: "en".to_string(),
             game_language: "auto".to_string(),
+            game_folder: String::new(),
         }
     }
 
@@ -35,6 +38,7 @@ impl Settings {
             match key.trim() {
                 "ui_language" => settings.ui_language = value.to_string(),
                 "game_language" => settings.game_language = value.to_string(),
+                "game_folder" => settings.game_folder = value.to_string(),
                 _ => {}
             }
         }
@@ -46,15 +50,23 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = \"{}\"\ngame_language = \"{}\"\n",
-            self.ui_language, self.game_language
+            "# Settings of the launcher for The Settlers 3.\nui_language = \"{}\"\ngame_language = \"{}\"\ngame_folder = \"{}\"\n",
+            self.ui_language, self.game_language, self.game_folder
         );
         std::fs::write(path, text).map_err(|error| error.to_string())
     }
 }
 
 /// Where the launcher keeps its settings, the translated game and the logs.
+///
+/// One place for everything. The RecompLauncher gives us its own folder and
+/// we use it, so everything stays with the game.
 pub fn data_dir() -> PathBuf {
+    if let Ok(data) = std::env::var("RECOMPLAUNCHER_DATA") {
+        if !data.trim().is_empty() {
+            return PathBuf::from(data);
+        }
+    }
     if cfg!(windows) {
         if let Ok(appdata) = std::env::var("APPDATA") {
             return Path::new(&appdata).join("the-settlers-3-recomp");
@@ -83,11 +95,13 @@ mod tests {
         let settings = Settings {
             ui_language: "it".to_string(),
             game_language: "German".to_string(),
+            game_folder: "C:\\Games\\Settlers 3".to_string(),
         };
         settings.save(&path).unwrap();
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.game_language, "German");
+        assert_eq!(read.game_folder, "C:\\Games\\Settlers 3");
         std::fs::remove_file(&path).unwrap();
     }
 }

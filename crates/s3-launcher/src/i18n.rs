@@ -1,39 +1,155 @@
 //! The words of the launcher, in English and Italian.
 
+/// The key, the English words, the Italian words.
+const WORDS: &[(&str, &str, &str)] = &[
+    (
+        "not_found",
+        "No copy of The Settlers 3 was found. Give the game folder as an argument.",
+        "Nessuna copia di The Settlers 3 trovata. Passa la cartella del gioco come argomento.",
+    ),
+    ("copy_at", "Copy of the game: {}", "Copia del gioco: {}"),
+    ("sha", "S3.EXE sha256: {}", "S3.EXE sha256: {}"),
+    (
+        "known_build",
+        "This build is the one the recompiler knows.",
+        "Questa e la versione che il recompilatore conosce.",
+    ),
+    (
+        "unknown_build",
+        "This build has not been checked yet. The translation may be wrong.",
+        "Questa versione non e ancora stata controllata. La traduzione potrebbe essere sbagliata.",
+    ),
+    (
+        "size",
+        "Size of the game program: {}",
+        "Dimensione del programma del gioco: {}",
+    ),
+    ("blocks", "Basic blocks: {}", "Blocchi di base: {}"),
+    ("languages", "Languages in this copy: {}", "Lingue in questa copia: {}"),
+    (
+        "translated",
+        "Translated: {} functions, {} instructions, {} not translated yet.",
+        "Tradotto: {} funzioni, {} istruzioni, {} non ancora tradotte.",
+    ),
+    (
+        "built",
+        "The translated game is built: {}",
+        "Il gioco tradotto e compilato: {}",
+    ),
+    (
+        "build_failed",
+        "The build did not finish. A Rust toolchain (cargo) is needed.",
+        "La compilazione non e finita. Serve una toolchain Rust (cargo).",
+    ),
+    ("home", "The home page is written here: {}", "La pagina iniziale e qui: {}"),
+    (
+        "running",
+        "Starting the translated game.",
+        "Avvio del gioco tradotto.",
+    ),
+    ("data_dir", "Data folder: {}", "Cartella dei dati: {}"),
+    ("ui_language", "Launcher language: {}", "Lingua del launcher: {}"),
+    ("gui_title", "The Settlers III - the recomp", "The Settlers III - il recomp"),
+    ("gui_folder", "Folder of the game", "Cartella del gioco"),
+    ("gui_browse", "Browse...", "Sfoglia..."),
+    ("gui_check", "Check the copy", "Controlla la copia"),
+    ("gui_translate", "Translate and build", "Traduci e compila"),
+    ("gui_play", "Play", "Gioca"),
+    ("gui_language", "Language", "Lingua"),
+    ("gui_log", "Log", "Registro"),
+    (
+        "gui_picker_title",
+        "Choose the folder of the game",
+        "Scegli la cartella del gioco",
+    ),
+    ("gui_parent", "Parent folder", "Cartella superiore"),
+    ("gui_use", "Use this folder", "Usa questa cartella"),
+    ("gui_cancel", "Cancel", "Annulla"),
+    ("gui_working", "Working...", "Al lavoro..."),
+    ("gui_ready", "Ready", "Pronto"),
+    (
+        "gui_no_copy",
+        "No copy of The Settlers 3 in this folder.",
+        "Nessuna copia di The Settlers 3 in questa cartella.",
+    ),
+    (
+        "gui_need_build",
+        "The game is not translated yet: translate it first.",
+        "Il gioco non e ancora tradotto: traducilo prima.",
+    ),
+    (
+        "gui_translating",
+        "The copy is translated and built. This takes some minutes.",
+        "La copia viene tradotta e compilata. Ci vuole qualche minuto.",
+    ),
+    (
+        "gui_starting",
+        "Starting the translated game...",
+        "Avvio del gioco tradotto...",
+    ),
+    (
+        "gui_stopped",
+        "The translated game stopped.",
+        "Il gioco tradotto si e fermato.",
+    ),
+    (
+        "gui_failed",
+        "The work did not finish.",
+        "Il lavoro non e finito.",
+    ),
+    ("gui_data_dir", "Data folder", "Cartella dei dati"),
+    (
+        "gui_looked",
+        "These folders were looked in:",
+        "Queste cartelle sono state cercate:",
+    ),
+    (
+        "wrong_copy",
+        "This folder has no copy of The Settlers 3 in it. Choose the folder GOG installed the game in.",
+        "Questa cartella non ha una copia di The Settlers 3. Scegli la cartella dove GOG ha installato il gioco.",
+    ),
+    ("already_built", "Already built", "Già compilato"),
+    (
+        "no_build",
+        "There is nothing to build again and no copy of the game. Choose the copy of the game.",
+        "Non c'è nulla da ricompilare e nessuna copia del gioco. Scegli la copia del gioco.",
+    ),
+    ("prepared", "The translated game is ready", "Il gioco tradotto è pronto"),
+    (
+        "gui_tagline",
+        "The recomp, written in Rust",
+        "Il recomp, scritto in Rust",
+    ),
+];
+
 /// The text for a key in the given language.
 pub fn t(language: &str, key: &str) -> &'static str {
-    let italian = language.starts_with("it");
-    match (key, italian) {
-        ("not_found", false) => "No copy of The Settlers 3 was found. Give the game folder as an argument.",
-        ("not_found", true) => "Nessuna copia di The Settlers 3 trovata. Passa la cartella del gioco come argomento.",
-        ("copy_at", false) => "Copy of the game: {}",
-        ("copy_at", true) => "Copia del gioco: {}",
-        ("sha", false) => "S3.EXE sha256: {}",
-        ("sha", true) => "S3.EXE sha256: {}",
-        ("known_build", false) => "This build is the one the recompiler knows.",
-        ("known_build", true) => "Questa e la versione che il recompilatore conosce.",
-        ("unknown_build", false) => "This build has not been checked yet. The translation may be wrong.",
-        ("unknown_build", true) => "Questa versione non e ancora stata controllata. La traduzione potrebbe essere sbagliata.",
-        ("size", false) => "Size of the game program: {}",
-        ("size", true) => "Dimensione del programma del gioco: {}",
-        ("blocks", false) => "Basic blocks: {}",
-        ("blocks", true) => "Blocchi di base: {}",
-        ("languages", false) => "Languages in this copy: {}",
-        ("languages", true) => "Lingue in questa copia: {}",
-        ("translated", false) => "Translated: {} functions, {} instructions, {} not translated yet.",
-        ("translated", true) => "Tradotto: {} funzioni, {} istruzioni, {} non ancora tradotte.",
-        ("built", false) => "The translated game is built: {}",
-        ("built", true) => "Il gioco tradotto e compilato: {}",
-        ("build_failed", false) => "The build did not finish. A Rust toolchain (cargo) is needed.",
-        ("build_failed", true) => "La compilazione non e finita. Serve una toolchain Rust (cargo).",
-        ("home", false) => "The home page is written here: {}",
-        ("home", true) => "La pagina iniziale e qui: {}",
-        ("running", false) => "Starting the translated game.",
-        ("running", true) => "Avvio del gioco tradotto.",
-        ("data_dir", false) => "Data folder: {}",
-        ("data_dir", true) => "Cartella dei dati: {}",
-        ("ui_language", false) => "Launcher language: {}",
-        ("ui_language", true) => "Lingua del launcher: {}",
-        _ => "",
+    match WORDS.iter().find(|(name, _, _)| *name == key) {
+        Some((_, english, italian)) => {
+            if language.starts_with("it") {
+                italian
+            } else {
+                english
+            }
+        }
+        None => "",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_word_has_two_languages() {
+        for (key, english, italian) in WORDS {
+            assert!(!english.is_empty(), "{key} has no English");
+            assert!(!italian.is_empty(), "{key} has no Italian");
+        }
+    }
+
+    #[test]
+    fn a_missing_key_is_empty() {
+        assert_eq!(t("en", "no_such_key"), "");
     }
 }

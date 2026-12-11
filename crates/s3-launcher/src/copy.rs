@@ -47,8 +47,20 @@ fn is_game_folder(folder: &Path) -> bool {
     game_exe(folder).is_some() && find_ignore_case(folder, "GFX", true).is_some()
 }
 
+/// The drives of the machine.
+fn drives() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for letter in 'C'..='Z' {
+        let root = PathBuf::from(format!("{letter}:\\"));
+        if root.is_dir() {
+            out.push(root);
+        }
+    }
+    out
+}
+
 /// Where a GOG install of the game may live.
-fn known_locations() -> Vec<PathBuf> {
+pub fn known_locations() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(appdata) = std::env::var("APPDATA") {
         let galaxy = Path::new(&appdata).join("../GOG Galaxy/Games");
@@ -58,6 +70,22 @@ fn known_locations() -> Vec<PathBuf> {
         out.push(Path::new(&home).join(".local/share/gog/Games/Settlers 3 Ultimate"));
         out.push(Path::new(&home).join("GOG Games/Settlers 3 Ultimate"));
         out.push(Path::new(&home).join(".steam/steam/steamapps/common/Settlers 3"));
+    }
+    // GOG and Steam on every drive of the machine: GOG installs the game
+    // wherever the player made it, and that is often the root of a drive.
+    for root in drives() {
+        for name in ["Settlers 3 Ultimate", "The Settlers 3"] {
+            out.push(root.join("GOG Galaxy/Games").join(name));
+        }
+        for library in [
+            "SteamLibrary/steamapps/common",
+            "Steam/steamapps/common",
+            "Games/SteamLibrary/steamapps/common",
+        ] {
+            for name in ["The Settlers 3", "Settlers 3"] {
+                out.push(root.join(library).join(name));
+            }
+        }
     }
     out.push(PathBuf::from("/opt/gog/Games/Settlers 3 Ultimate"));
     out.push(PathBuf::from("/usr/share/gog/Games/Settlers 3 Ultimate"));

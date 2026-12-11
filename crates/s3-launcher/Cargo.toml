@@ -12,6 +12,7 @@ name = "s3-launcher"
 path = "src/main.rs"
 
 [dependencies]
+eframe = "0.31"
 s3-recomp = { path = "../s3-recomp" }
 s3-runtime = { path = "../s3-runtime" }
 sha2 = "0.10"

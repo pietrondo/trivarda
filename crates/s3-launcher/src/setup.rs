@@ -22,16 +22,27 @@ pub struct Outcome {
     pub guest: PathBuf,
 }
 
+/// How the setup says what it is doing: a number from 0 to 1 and the text.
+pub type Progress<'a> = &'a mut dyn FnMut(f32, &str);
+
 /// Translates the copy and builds the result.
-pub fn run(copy: &GameCopy, data_dir: &Path, max_functions: usize) -> Result<Outcome, String> {
+pub fn run(
+    copy: &GameCopy,
+    data_dir: &Path,
+    max_functions: usize,
+    progress: Progress,
+) -> Result<Outcome, String> {
     let build = data_dir.join("build");
     let src = build.join("src");
     std::fs::create_dir_all(&src).map_err(|error| error.to_string())?;
 
+    progress(0.1, "Reading the copy of the game");
     let exe = std::fs::read(&copy.exe)
         .map_err(|error| format!("cannot read {}: {error}", copy.exe.display()))?;
+    progress(0.2, "Translating the code of the game");
     let translation = s3_recomp::translate(&exe, max_functions)?;
 
+    progress(0.5, "Writing the translated code");
     write(
         &src.join("lib.rs"),
         &format!("{RUNTIME_SRC}\npub mod pe;\npub mod guest;\n"),
@@ -61,6 +72,7 @@ pub fn run(copy: &GameCopy, data_dir: &Path, max_functions: usize) -> Result<Out
     }
     write(&build.join("report.md"), &report)?;
 
+    progress(0.6, "Building the translated game");
     let (built, build_error) = build_crate(&build);
     Ok(Outcome {
         functions: translation.report.functions,
@@ -69,8 +81,38 @@ pub fn run(copy: &GameCopy, data_dir: &Path, max_functions: usize) -> Result<Out
         unsupported: translation.report.unsupported,
         built,
         build_error,
-        guest: build.join("target/release/s3-guest"),
+        guest: guest(data_dir),
     })
+}
+
+/// Builds again from what the last run wrote, without the copy.
+pub fn rebuild(data_dir: &Path, progress: Progress) -> Result<Outcome, String> {
+    let build = data_dir.join("build");
+    if !build.join("src/lib.rs").is_file() {
+        return Err("there is no build to make again".to_string());
+    }
+    progress(0.7, "Building the translated game again");
+    let (built, build_error) = build_crate(&build);
+    Ok(Outcome {
+        functions: 0,
+        blocks: 0,
+        instructions: 0,
+        unsupported: Vec::new(),
+        built,
+        build_error,
+        guest: guest(data_dir),
+    })
+}
+
+/// The file that says which build is in the data folder.
+pub fn version_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("build/build.version")
+}
+
+/// The game program of the build.
+pub fn guest(data_dir: &Path) -> PathBuf {
+    let name = if cfg!(windows) { "s3-guest.exe" } else { "s3-guest" };
+    data_dir.join("build/target/release").join(name)
 }
 
 fn build_crate(build: &Path) -> (bool, Option<String>) {

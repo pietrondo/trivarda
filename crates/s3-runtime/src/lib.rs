@@ -74,7 +74,10 @@ impl Memory {
         let scratch_base = scratch_end - 0x1_0000;
         let tib = scratch_base - 0x1000;
         let heap_end = tib - 0x1000;
-        let heap_base = heap_end - 0x200_0000;
+        // The heap takes the upper half of what is free, so it never sits
+        // over the module the player of the game loaded there.
+        let heap_size = ((heap_end - base) / 2).min(0x200_0000);
+        let heap_base = heap_end - heap_size;
         Memory {
             base,
             data: vec![0u8; size],

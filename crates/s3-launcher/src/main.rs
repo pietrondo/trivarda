@@ -2,14 +2,19 @@
 //!
 //! It finds the copy of the game the player owns, checks it and builds the
 //! translated game from it. Nothing of the game is shipped with it.
+//!
+//! Without a command the window of the launcher opens. The setup step
+//! ("prepare") is the windowless mode the RecompLauncher runs: it prints
+//! the lines of its progress and ends with a code.
 
 mod config;
 mod copy;
+mod gui;
 mod home;
 mod i18n;
 mod setup;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// How many functions the translation takes on. More takes longer.
@@ -17,25 +22,52 @@ const MAX_FUNCTIONS: usize = 2000;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let command = args.get(1).map(String::as_str).unwrap_or("help");
-    let folder = args.get(2).map(Path::new);
-    let data_dir = config::data_dir();
-    let mut settings = config::Settings::load(&data_dir.join("settings.toml"));
-    if let Some(language) = args.get(3) {
-        settings.ui_language = language.clone();
-        if let Err(error) = settings.save(&data_dir.join("settings.toml")) {
-            eprintln!("{error}");
+    let command = args.get(1).map(String::as_str).unwrap_or("");
+    let mut folder: Option<PathBuf> = None;
+    let mut language: Option<String> = None;
+    for arg in args.iter().skip(2) {
+        if let Some(path) = arg.strip_prefix("--game=") {
+            folder = Some(PathBuf::from(path));
+            continue;
+        }
+        if arg.starts_with("--") {
+            continue;
+        }
+        if folder.is_none() {
+            folder = Some(PathBuf::from(arg));
+        } else if language.is_none() {
+            language = Some(arg.clone());
         }
     }
 
+    let data_dir = config::data_dir();
+    for folder in ["saves", "logs"] {
+        let _ = std::fs::create_dir_all(data_dir.join(folder));
+    }
+    let settings_path = data_dir.join("settings.toml");
+    let mut settings = config::Settings::load(&settings_path);
+    if let Some(language) = language {
+        settings.ui_language = language;
+    }
+    if let Some(path) = &folder {
+        settings.game_folder = path.display().to_string();
+    }
+    if let Err(error) = settings.save(&settings_path) {
+        eprintln!("{error}");
+    }
+
     let result = match command {
-        "detect" | "info" => describe(folder, &settings),
-        "setup" => prepare(folder, &settings, &data_dir),
-        "run" => start(folder, &settings, &data_dir),
-        "home" => show_home(folder, &settings, &data_dir),
+        // Without a command the window of the launcher opens.
+        "" => {
+            gui::run(settings, data_dir);
+            Ok(())
+        }
+        "prepare" | "setup" => prepare_step(folder.as_deref(), &settings, &data_dir),
+        "detect" | "info" => describe(folder.as_deref(), &settings),
+        "run" => start(folder.as_deref(), &settings, &data_dir),
+        "home" => show_home(folder.as_deref(), &settings, &data_dir),
         _ => {
             print_help();
-            print_home();
             Ok(())
         }
     };
@@ -46,29 +78,91 @@ fn main() {
     }
 }
 
-/// The home screen of the launcher.
-fn print_home() {
-    println!();
-    println!("  ╔══════════════════════════════════════════════════════════════╗");
-    println!("  ║  The Settlers III - Ultimate Collection                      ║");
-    println!("  ║  the recomp, written in Rust                                 ║");
-    println!("  ╚══════════════════════════════════════════════════════════════╝");
-    println!();
-    println!("  s3-launcher detect <game folder>   find the copy and check it");
-    println!("  s3-launcher setup  <game folder>   translate it and build it");
-    println!("  s3-launcher run    <game folder>   start the translated game");
-    println!("  s3-launcher home   <game folder>   open the home page");
-    println!();
+/// The setup step: it translates the copy of the game and builds it.
+///
+/// It asks nothing and shows no window: everything it needs comes from its
+/// arguments. It prints the lines of its progress and ends with a code.
+fn prepare_step(
+    folder: Option<&Path>,
+    settings: &config::Settings,
+    data_dir: &Path,
+) -> Result<(), String> {
+    let language = &settings.ui_language;
+    let version = env!("CARGO_PKG_VERSION");
+    let build = data_dir.join("build");
+    let version_file = setup::version_file(data_dir);
+    let guest = setup::guest(data_dir);
+
+    let copy = match folder {
+        Some(path) => match copy::locate(Some(path)) {
+            Ok(game) => Some(game),
+            Err(_error) => {
+                println!(
+                    "wrong-input game {}",
+                    i18n::t(language, "wrong_copy")
+                );
+                std::process::exit(1);
+            }
+        },
+        None => None,
+    };
+
+    // The build of this copy is already there: nothing to do.
+    if let Some(game) = &copy {
+        let wanted = format!("{version} {}", game.sha256);
+        let current = std::fs::read_to_string(&version_file).unwrap_or_default();
+        if current.trim() == wanted && guest.is_file() {
+            println!("progress 1 {}", i18n::t(language, "already_built"));
+            return Ok(());
+        }
+    } else if !build.join("src/lib.rs").is_file() {
+        // There is nothing to build again and no copy to build from.
+        eprintln!("{}", i18n::t(language, "no_build"));
+        std::process::exit(1);
+    }
+
+    // A build that was cut short must never look finished.
+    let old_version = std::fs::read_to_string(&version_file).unwrap_or_default();
+    let _ = std::fs::remove_file(&version_file);
+
+    let mut progress = |value: f32, text: &str| println!("progress {value:.1} {text}");
+    let outcome = match &copy {
+        Some(game) => setup::run(game, data_dir, MAX_FUNCTIONS, &mut progress)?,
+        None => setup::rebuild(data_dir, &mut progress)?,
+    };
+
+    if !outcome.built {
+        eprintln!("{}", i18n::t(language, "build_failed"));
+        if let Some(error) = &outcome.build_error {
+            eprintln!("{error}");
+        }
+        std::process::exit(1);
+    }
+
+    let stamp = match &copy {
+        Some(game) => format!("{version} {}\n", game.sha256),
+        None if !old_version.trim().is_empty() => old_version,
+        None => format!("{version}\n"),
+    };
+    if let Err(error) = std::fs::write(&version_file, stamp) {
+        eprintln!("{error}");
+    }
+    println!("progress 1 {}", i18n::t(language, "prepared"));
+    Ok(())
 }
 
 fn print_help() {
     println!(
-        "s3-launcher <command> [game folder] [language]
+        "s3-launcher [command] [game folder] [language]
+
+Without a command the window of the launcher opens: there the player
+chooses the folder of the game, checks the copy, translates it and plays.
 
 commands:
   detect    show the copy of the game the launcher found
-  setup     translate the copy and build the translated game
+  prepare   translate the copy and build the translated game
   run       start the translated game
+  home      write the home page and open it in the browser
   help      this text
 
 The game folder is the folder GOG installed the game in. Without it the
@@ -120,39 +214,6 @@ fn describe(folder: Option<&Path>, settings: &config::Settings) -> Result<(), St
     Ok(())
 }
 
-fn prepare(
-    folder: Option<&Path>,
-    settings: &config::Settings,
-    data_dir: &Path,
-) -> Result<(), String> {
-    let game = copy::locate(folder)?;
-    let language = &settings.ui_language;
-    let outcome = setup::run(&game, data_dir, MAX_FUNCTIONS)?;
-    println!(
-        "{}",
-        i18n::t(language, "translated")
-            .replacen("{}", &outcome.functions.to_string(), 1)
-            .replacen("{}", &outcome.instructions.to_string(), 1)
-            .replacen("{}", &outcome.unsupported.len().to_string(), 1)
-    );
-    println!(
-        "{}",
-        i18n::t(language, "blocks").replace("{}", &outcome.blocks.to_string())
-    );
-    if outcome.built {
-        println!(
-            "{}",
-            i18n::t(language, "built").replace("{}", &outcome.guest.display().to_string())
-        );
-    } else {
-        println!("{}", i18n::t(language, "build_failed"));
-        if let Some(error) = &outcome.build_error {
-            eprintln!("{error}");
-        }
-    }
-    Ok(())
-}
-
 /// Writes the home page with the data of the copy and opens it.
 fn show_home(
     folder: Option<&Path>,
@@ -185,9 +246,9 @@ fn start(
     data_dir: &Path,
 ) -> Result<(), String> {
     let game = copy::locate(folder)?;
-    let guest = data_dir.join("build/target/release/s3-guest");
+    let guest = setup::guest(data_dir);
     if !guest.is_file() {
-        return Err(i18n::t(&settings.ui_language, "build_failed").to_string());
+        return Err(i18n::t(&settings.ui_language, "gui_need_build").to_string());
     }
     println!("{}", i18n::t(&settings.ui_language, "running"));
     let status = Command::new(&guest)
