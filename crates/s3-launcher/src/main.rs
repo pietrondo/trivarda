@@ -13,6 +13,7 @@ mod gui;
 mod home;
 mod i18n;
 mod setup;
+mod toolchain;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,7 +63,7 @@ fn main() {
             gui::run(settings, data_dir);
             Ok(())
         }
-        "prepare" | "setup" => prepare_step(folder.as_deref(), &settings, &data_dir),
+        "prepare" | "setup" => prepare_step(folder.as_deref(), &settings, &data_dir, &args),
         "detect" | "info" => describe(folder.as_deref(), &settings),
         "run" => start(folder.as_deref(), &settings, &data_dir),
         "home" => show_home(folder.as_deref(), &settings, &data_dir),
@@ -86,6 +87,7 @@ fn prepare_step(
     folder: Option<&Path>,
     settings: &config::Settings,
     data_dir: &Path,
+    args: &[String],
 ) -> Result<(), String> {
     let language = &settings.ui_language;
     let version = env!("CARGO_PKG_VERSION");
@@ -121,6 +123,26 @@ fn prepare_step(
         std::process::exit(1);
     }
 
+    // The build needs Rust. When the machine has none, the toolchain is
+    // installed there, if the launcher was told to.
+    let cargo = match toolchain::cargo() {
+        Some(path) => path,
+        None => {
+            if !args.iter().any(|arg| arg == "--install-rust") {
+                eprintln!("{}", i18n::t(language, "no_rust"));
+                std::process::exit(1);
+            }
+            let mut say = |text: &str| println!("progress 0.05 {text}");
+            match toolchain::install(&mut say) {
+                Ok(path) => path,
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+    };
+
     // A build that was cut short must never look finished.
     let old_version = std::fs::read_to_string(&version_file).unwrap_or_default();
     let _ = std::fs::remove_file(&version_file);
@@ -130,8 +152,8 @@ fn prepare_step(
         setup::Step::Line(line) => println!("{line}"),
     };
     let outcome = match &copy {
-        Some(game) => setup::run(game, data_dir, MAX_FUNCTIONS, &mut progress)?,
-        None => setup::rebuild(data_dir, &mut progress)?,
+        Some(game) => setup::run(game, data_dir, MAX_FUNCTIONS, &cargo, &mut progress)?,
+        None => setup::rebuild(data_dir, &cargo, &mut progress)?,
     };
 
     if !outcome.built {

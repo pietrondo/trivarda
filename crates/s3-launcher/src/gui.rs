@@ -16,6 +16,7 @@ use crate::config;
 use crate::copy;
 use crate::i18n;
 use crate::setup;
+use crate::toolchain;
 
 /// How many functions the translation takes on. More takes longer.
 const MAX_FUNCTIONS: usize = 2000;
@@ -44,6 +45,7 @@ pub struct Launcher {
     log: String,
     status: String,
     busy: bool,
+    need_toolchain: bool,
     building_since: Option<std::time::Instant>,
     picker: Option<Picker>,
     receiver: Option<Receiver<Message>>,
@@ -203,6 +205,7 @@ impl Launcher {
             log: String::new(),
             status: i18n::t(&settings.ui_language, "gui_ready").to_string(),
             busy: false,
+            need_toolchain: false,
             building_since: None,
             picker: None,
             receiver: Some(receiver),
@@ -310,6 +313,16 @@ impl Launcher {
     /// Translates the copy and builds it. This takes some minutes.
     fn translate(&mut self) {
         let language = self.language.clone();
+        // The build needs Rust: when the machine has none, it is offered.
+        let cargo = match toolchain::cargo() {
+            Some(path) => path,
+            None => {
+                let message = i18n::t(&language, "gui_need_rust").to_string();
+                self.status = message;
+                self.need_toolchain = true;
+                return;
+            }
+        };
         let game = match copy::locate(self.folder()) {
             Ok(game) => game,
             Err(_error) => {
@@ -337,7 +350,7 @@ impl Launcher {
                 };
                 let _ = progress_sender.send(Message::Log(text));
             };
-            match setup::run(&game, &data_dir, MAX_FUNCTIONS, &mut progress) {
+            match setup::run(&game, &data_dir, MAX_FUNCTIONS, &cargo, &mut progress) {
                 Ok(outcome) => {
                     let mut lines = vec![i18n::t(&language, "translated")
                         .replacen("{}", &outcome.functions.to_string(), 1)
@@ -536,6 +549,39 @@ impl Launcher {
                     }
                 });
                 ui.add_space(12.0);
+                // When the machine has no Rust, it is offered here.
+                if self.need_toolchain {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(tr("gui_need_rust")).color(PARCHMENT));
+                        if ui.button(tr("gui_install_rust")).clicked() {
+                            self.need_toolchain = false;
+                            self.busy = true;
+                            self.building_since = Some(std::time::Instant::now());
+                            let sender = self.sender.clone();
+                            let language = self.language.clone();
+                            thread::spawn(move || {
+                                let mut say = |text: &str| {
+                                    let _ = sender.send(Message::Log(text.to_string()));
+                                };
+                                match toolchain::install(&mut say) {
+                                    Ok(path) => {
+                                        let _ = sender.send(Message::Log(
+                                            path.display().to_string(),
+                                        ));
+                                        let done =
+                                            i18n::t(&language, "gui_toolchain_ready").to_string();
+                                        let _ = sender.send(Message::Done(done));
+                                    }
+                                    Err(error) => {
+                                        let _ = sender.send(Message::Log(error.clone()));
+                                        let _ = sender.send(Message::Done(error));
+                                    }
+                                }
+                            });
+                        }
+                    });
+                    ui.add_space(10.0);
+                }
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("•").color(LEAF).size(18.0));
                     // While the work runs, the time it takes is shown too.

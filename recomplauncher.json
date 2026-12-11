@@ -18,7 +18,16 @@
     "args": ["prepare", "--game={input:game}"],
     "label": "Translating the game and building it",
     "done": ["{data}/build/build.version"],
-    "keeps_copy": true
+    "keeps_copy": true,
+    "options": [
+      {
+        "id": "rust",
+        "label": "Install the Rust toolchain",
+        "note": "The translated game is Rust source, so it is compiled on this PC. The toolchain comes from rustup.rs (MIT or Apache-2.0), takes about 250 MB and needs no rights. Without it the setup needs Rust already installed.",
+        "args": ["--install-rust"],
+        "default": false
+      }
+    ]
   },
   "start": {
     "program": ["s3-launcher.exe", "s3-launcher"],

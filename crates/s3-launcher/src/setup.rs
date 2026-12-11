@@ -39,6 +39,7 @@ pub fn run(
     copy: &GameCopy,
     data_dir: &Path,
     max_functions: usize,
+    cargo: &Path,
     progress: Progress,
 ) -> Result<Outcome, String> {
     let build = data_dir.join("build");
@@ -91,7 +92,7 @@ pub fn run(
     write(&build.join("report.md"), &report)?;
 
     progress(Step::Progress(0.6, "Building the translated game".to_string()));
-    let (built, build_error) = build_crate(&build, progress);
+    let (built, build_error) = build_crate(&build, cargo, progress);
     Ok(Outcome {
         functions: translation.report.functions,
         blocks: translation.report.blocks,
@@ -104,13 +105,13 @@ pub fn run(
 }
 
 /// Builds again from what the last run wrote, without the copy.
-pub fn rebuild(data_dir: &Path, progress: Progress) -> Result<Outcome, String> {
+pub fn rebuild(data_dir: &Path, cargo: &Path, progress: Progress) -> Result<Outcome, String> {
     let build = data_dir.join("build");
     if !build.join("src/lib.rs").is_file() {
         return Err("there is no build to make again".to_string());
     }
     progress(Step::Progress(0.7, "Building the translated game again".to_string()));
-    let (built, build_error) = build_crate(&build, progress);
+    let (built, build_error) = build_crate(&build, cargo, progress);
     Ok(Outcome {
         functions: 0,
         blocks: 0,
@@ -133,8 +134,8 @@ pub fn guest(data_dir: &Path) -> PathBuf {
     data_dir.join("build/target/release").join(name)
 }
 
-fn build_crate(build: &Path, progress: Progress) -> (bool, Option<String>) {
-    let mut child = match Command::new("cargo")
+fn build_crate(build: &Path, cargo: &Path, progress: Progress) -> (bool, Option<String>) {
+    let mut child = match Command::new(cargo)
         .args(["build", "--release", "--offline"])
         .current_dir(build)
         .stdout(Stdio::null())

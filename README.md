@@ -77,9 +77,12 @@ in. After the setup, press **Play**. See
    s3-launcher run   "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
    ```
 
-The setup step translates your copy and builds it. It needs a Rust
-toolchain (`cargo`) on the machine, because the translated game is Rust
-source that is compiled there. Nothing of the game leaves the machine.
+The setup step translates your copy and builds it. The translated
+game is Rust source, so it is compiled on your machine: it needs a Rust
+toolchain (`cargo`). If the machine has none, the window offers to
+install it, with rustup, from the official servers of the Rust project.
+Rust is MIT or Apache-2.0, nothing is bundled with the launcher and no
+right is asked. Nothing of the game leaves the machine.
 
 ## Where the launcher writes
 

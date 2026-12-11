@@ -10,6 +10,9 @@
   copy of the player.
 - Everything the launcher writes is in one folder, the one RecompLauncher
   gives the game.
+- The window and the setup step install the Rust toolchain when the
+  machine has none, with rustup. Nothing is bundled with the launcher and
+  no right is asked: Rust is MIT or Apache-2.0.
 - The repository is scanned with betterleaks and gitleaks, in the build
   and before every commit.
 

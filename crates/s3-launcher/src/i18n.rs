@@ -99,6 +99,26 @@ const WORDS: &[(&str, &str, &str)] = &[
     ),
     ("gui_data_dir", "Data folder", "Cartella dei dati"),
     (
+        "gui_need_rust",
+        "The Rust toolchain is needed to build the translated game.",
+        "Serve la toolchain Rust per compilare il gioco tradotto.",
+    ),
+    (
+        "gui_install_rust",
+        "Install the Rust toolchain",
+        "Installa la toolchain Rust",
+    ),
+    (
+        "gui_toolchain_ready",
+        "The Rust toolchain is installed",
+        "La toolchain Rust e installata",
+    ),
+    (
+        "no_rust",
+        "Rust is not installed on this machine. Install it from https://rustup.rs, or let the launcher install it.",
+        "Rust non e installato su questa macchina. Installalo da https://rustup.rs, o lascia che il launcher lo installi.",
+    ),
+    (
         "gui_looked",
         "These folders were looked in:",
         "Queste cartelle sono state cercate:",
