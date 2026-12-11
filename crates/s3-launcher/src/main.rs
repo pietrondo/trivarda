@@ -125,7 +125,10 @@ fn prepare_step(
     let old_version = std::fs::read_to_string(&version_file).unwrap_or_default();
     let _ = std::fs::remove_file(&version_file);
 
-    let mut progress = |value: f32, text: &str| println!("progress {value:.1} {text}");
+    let mut progress = |step: setup::Step| match step {
+        setup::Step::Progress(value, text) => println!("progress {value:.1} {text}"),
+        setup::Step::Line(line) => println!("{line}"),
+    };
     let outcome = match &copy {
         Some(game) => setup::run(game, data_dir, MAX_FUNCTIONS, &mut progress)?,
         None => setup::rebuild(data_dir, &mut progress)?,

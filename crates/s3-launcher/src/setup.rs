@@ -3,8 +3,9 @@
 //! Nothing of the game is shipped. The translation is made on the player's
 //! machine, from the copy the player owns, and stays there.
 
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use crate::copy::GameCopy;
 
@@ -22,8 +23,16 @@ pub struct Outcome {
     pub guest: PathBuf,
 }
 
-/// How the setup says what it is doing: a number from 0 to 1 and the text.
-pub type Progress<'a> = &'a mut dyn FnMut(f32, &str);
+/// What the setup says while it works.
+pub enum Step {
+    /// A step of the work, with how much of it is done.
+    Progress(f32, String),
+    /// A line of the output of the tools.
+    Line(String),
+}
+
+/// How the setup says what it is doing.
+pub type Progress<'a> = &'a mut dyn FnMut(Step);
 
 /// Translates the copy and builds the result.
 pub fn run(
@@ -36,20 +45,29 @@ pub fn run(
     let src = build.join("src");
     std::fs::create_dir_all(&src).map_err(|error| error.to_string())?;
 
-    progress(0.1, "Reading the copy of the game");
+    progress(Step::Progress(0.1, "Reading the copy of the game".to_string()));
     let exe = std::fs::read(&copy.exe)
         .map_err(|error| format!("cannot read {}: {error}", copy.exe.display()))?;
-    progress(0.2, "Translating the code of the game");
+    progress(Step::Progress(0.2, "Translating the code of the game".to_string()));
     let translation = s3_recomp::translate(&exe, max_functions)?;
 
-    progress(0.5, "Writing the translated code");
+    progress(Step::Progress(0.5, "Writing the translated code".to_string()));
     write(
         &src.join("lib.rs"),
         &format!("{RUNTIME_SRC}\npub mod pe;\npub mod guest;\n"),
     )?;
     write(&src.join("win32.rs"), WIN32_SRC)?;
     write(&src.join("pe.rs"), PE_SRC)?;
-    write(&src.join("guest.rs"), &translation.source)?;
+    // The names of the blocks follow the addresses of the game and the code
+    // after a missing instruction is never reached: the warnings of the
+    // compiler would bury the build.
+    write(
+        &src.join("guest.rs"),
+        &format!(
+            "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\n{}",
+            translation.source
+        ),
+    )?;
     write(&src.join("main.rs"), MAIN_SRC)?;
     write(&build.join("Cargo.toml"), CARGO_TOML)?;
 
@@ -72,8 +90,8 @@ pub fn run(
     }
     write(&build.join("report.md"), &report)?;
 
-    progress(0.6, "Building the translated game");
-    let (built, build_error) = build_crate(&build);
+    progress(Step::Progress(0.6, "Building the translated game".to_string()));
+    let (built, build_error) = build_crate(&build, progress);
     Ok(Outcome {
         functions: translation.report.functions,
         blocks: translation.report.blocks,
@@ -91,8 +109,8 @@ pub fn rebuild(data_dir: &Path, progress: Progress) -> Result<Outcome, String> {
     if !build.join("src/lib.rs").is_file() {
         return Err("there is no build to make again".to_string());
     }
-    progress(0.7, "Building the translated game again");
-    let (built, build_error) = build_crate(&build);
+    progress(Step::Progress(0.7, "Building the translated game again".to_string()));
+    let (built, build_error) = build_crate(&build, progress);
     Ok(Outcome {
         functions: 0,
         blocks: 0,
@@ -115,13 +133,15 @@ pub fn guest(data_dir: &Path) -> PathBuf {
     data_dir.join("build/target/release").join(name)
 }
 
-fn build_crate(build: &Path) -> (bool, Option<String>) {
-    let output = match Command::new("cargo")
+fn build_crate(build: &Path, progress: Progress) -> (bool, Option<String>) {
+    let mut child = match Command::new("cargo")
         .args(["build", "--release", "--offline"])
         .current_dir(build)
-        .output()
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
     {
-        Ok(output) => output,
+        Ok(child) => child,
         Err(error) => {
             return (
                 false,
@@ -129,12 +149,23 @@ fn build_crate(build: &Path) -> (bool, Option<String>) {
             )
         }
     };
-    if output.status.success() {
-        return (true, None);
+    // What cargo says while it works is shown as it comes: the build takes
+    // minutes and the player must see that it is alive.
+    let mut tail: Vec<String> = Vec::new();
+    if let Some(stderr) = child.stderr.take() {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if tail.len() >= 40 {
+                tail.remove(0);
+            }
+            tail.push(line.clone());
+            progress(Step::Line(line));
+        }
     }
-    let text = String::from_utf8_lossy(&output.stderr).to_string();
-    let tail: Vec<&str> = text.lines().rev().take(40).collect();
-    (false, Some(tail.into_iter().rev().collect::<Vec<_>>().join("\n")))
+    match child.wait() {
+        Ok(status) if status.success() => (true, None),
+        Ok(_) => (false, Some(tail.join("\n"))),
+        Err(error) => (false, Some(error.to_string())),
+    }
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {

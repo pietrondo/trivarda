@@ -44,6 +44,7 @@ pub struct Launcher {
     log: String,
     status: String,
     busy: bool,
+    building_since: Option<std::time::Instant>,
     picker: Option<Picker>,
     receiver: Option<Receiver<Message>>,
     sender: Sender<Message>,
@@ -202,6 +203,7 @@ impl Launcher {
             log: String::new(),
             status: i18n::t(&settings.ui_language, "gui_ready").to_string(),
             busy: false,
+            building_since: None,
             picker: None,
             receiver: Some(receiver),
             sender,
@@ -235,6 +237,7 @@ impl Launcher {
                 Message::Log(line) => self.log(line),
                 Message::Done(status) => {
                     self.busy = false;
+                    self.building_since = None;
                     self.status = status;
                 }
             }
@@ -319,6 +322,7 @@ impl Launcher {
         let data_dir = self.data_dir.clone();
         let sender = self.sender.clone();
         self.busy = true;
+        self.building_since = Some(std::time::Instant::now());
         let working = i18n::t(&language, "gui_working").to_string();
         self.status = working;
         thread::spawn(move || {
@@ -326,8 +330,12 @@ impl Launcher {
                 i18n::t(&language, "gui_translating").to_string(),
             ));
             let progress_sender = sender.clone();
-            let mut progress = |_value: f32, text: &str| {
-                let _ = progress_sender.send(Message::Log(text.to_string()));
+            let mut progress = |step: setup::Step| {
+                let text = match step {
+                    setup::Step::Progress(_value, text) => text,
+                    setup::Step::Line(line) => line,
+                };
+                let _ = progress_sender.send(Message::Log(text));
             };
             match setup::run(&game, &data_dir, MAX_FUNCTIONS, &mut progress) {
                 Ok(outcome) => {
@@ -422,6 +430,7 @@ impl Launcher {
             let _ = sender.send(Message::Done(done));
         });
         self.busy = true;
+        self.building_since = Some(std::time::Instant::now());
         let message = i18n::t(&language, "gui_starting").to_string();
         self.status = message.clone();
         self.log(message);
@@ -529,7 +538,15 @@ impl Launcher {
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("•").color(LEAF).size(18.0));
-                    ui.label(egui::RichText::new(&self.status).color(PARCHMENT));
+                    // While the work runs, the time it takes is shown too.
+                    let status = match self.building_since {
+                        Some(start) => {
+                            let seconds = start.elapsed().as_secs();
+                            format!("{} ({}:{:02})", self.status, seconds / 60, seconds % 60)
+                        }
+                        None => self.status.clone(),
+                    };
+                    ui.label(egui::RichText::new(status).color(PARCHMENT));
                 });
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new(log_label).color(GOLD).size(13.0));
