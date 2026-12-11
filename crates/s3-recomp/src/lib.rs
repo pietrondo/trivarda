@@ -9,7 +9,8 @@ pub mod decode;
 pub mod pe;
 
 pub struct Translation {
-    pub source: String,
+    /// The files of the generated code.
+    pub parts: Vec<codegen::Part>,
     pub report: codegen::Report,
 }
 
@@ -17,6 +18,6 @@ pub struct Translation {
 pub fn translate(data: &[u8], max_functions: usize) -> Result<Translation, String> {
     let module = pe::Pe::parse(data)?;
     let analysis = analyze::analyze(&module, data, max_functions);
-    let (source, report) = codegen::generate(&module, &analysis);
-    Ok(Translation { source, report })
+    let (parts, report) = codegen::generate(&module, &analysis);
+    Ok(Translation { parts, report })
 }

@@ -1,6 +1,7 @@
 # Build output
 /target/
 **/target/
+dist/
 
 # What the launcher writes for the player. Never in the repository.
 build/

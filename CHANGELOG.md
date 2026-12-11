@@ -2,6 +2,27 @@
 
 ## 0.1.0, first milestone
 
+- The translated game compiles again: the generated code is split in
+  files, so the compiler works on them in parallel, and the whole build
+  takes about twelve seconds instead of a minute.
+- The import table of the game is repaired: every function of the
+  system has an address, so the game can call it through a pointer.
+- The call of the system leaves the address of the return where it
+  belongs, so the stack of the guest is right again and the arguments
+  of the calls arrive where they should.
+- The runtime answers more of the calls of Windows: the heap, the
+  memory of the program, the locale, the environment, the threads.
+- With `RECOMP_TRACE=1` the guest says every call of the system it
+  makes, with its arguments.
+- The folder of the release: the launcher, the file of RecompLauncher,
+  the readme and the licences, the same on every system.
+- The file `.recomp.json` and the entry of Lutris: the project is found
+  by the other lists of recomps too.
+- The document of the compatibility: what every launcher ecosystem
+  needs from us.
+- The document of the improvements: what a 2026 version can be, for the
+  picture, the sound, the speed and the texts.
+
 - The launcher has a window: the player chooses the folder of the game,
   checks the copy, translates it, builds it and starts it, without the
   command line. The window speaks English and Italian.

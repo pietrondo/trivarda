@@ -33,15 +33,18 @@ This is the first milestone. The whole pipeline is in place and works:
 - the runtime carries the guest state and the Win32 calls the game makes,
 - the translated game is built on the player's machine and started.
 
-**The game does not run yet.** The translator knows 11868 of the 11943
-instructions it walks through, and the runtime answers 43 of the Win32
-calls the game makes. The translated game starts, runs the code of the
-entry point and stops with the address of the instruction that is not
-known yet:
+**The game does not run yet.** Every instruction the translator walks
+through is translated, and the runtime answers the calls of Windows one
+after the other: the heap, the memory of the program, the locale, the
+environment. The translated game starts the program of Windows and stops
+on the first call of the system that the runtime does not answer yet:
 
 ```
-unsupported instruction at 0x00624A0F
+missing import KERNEL32.dll!GetEnvironmentStringsW
 ```
+
+With `RECOMP_TRACE=1` the guest says every call of the system it makes,
+with its arguments, so the next one is easy to find.
 
 That is the rule of the project: what is not known stops the game loudly
 and says what it was. The [roadmap](docs/roadmap.md) says what is still
@@ -124,6 +127,10 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/gog.md](docs/gog.md): the GOG release, its files and its versions
 - [docs/graphics.md](docs/graphics.md): the picture of the game, and what
   can be done with it
+- [docs/improvements.md](docs/improvements.md): what a 2026 version can be,
+  for the picture, the sound, the speed and the texts
+- [docs/compatibility.md](docs/compatibility.md): the launcher ecosystems a
+  recomp can plug into
 - [docs/languages.md](docs/languages.md): the languages of the game
 - [docs/recomplauncher.md](docs/recomplauncher.md): the launcher file
 - [docs/roadmap.md](docs/roadmap.md): what is open

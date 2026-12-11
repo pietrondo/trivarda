@@ -55,20 +55,17 @@ pub fn run(
     progress(Step::Progress(0.5, "Writing the translated code".to_string()));
     write(
         &src.join("lib.rs"),
-        &format!("{RUNTIME_SRC}\npub mod pe;\npub mod guest;\n"),
+        &format!(
+            "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\n{RUNTIME_SRC}\npub mod pe;\npub mod guest;\n"
+        ),
     )?;
     write(&src.join("win32.rs"), WIN32_SRC)?;
     write(&src.join("pe.rs"), PE_SRC)?;
-    // The names of the blocks follow the addresses of the game and the code
-    // after a missing instruction is never reached: the warnings of the
-    // compiler would bury the build.
-    write(
-        &src.join("guest.rs"),
-        &format!(
-            "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\n{}",
-            translation.source
-        ),
-    )?;
+    // The blocks are written in many files, so the compiler works on them
+    // in parallel.
+    for part in &translation.parts {
+        write(&src.join(format!("{}.rs", part.name)), &part.source)?;
+    }
     write(&src.join("main.rs"), MAIN_SRC)?;
     write(&build.join("Cargo.toml"), CARGO_TOML)?;
 
@@ -211,13 +208,17 @@ fn main() {
         }
     };
     let mut cpu =
-        s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x0400_0000);
+        s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x2000_0000);
     let image = module.image(&data);
     cpu.mem.write_bytes(module.image_base, &image);
-    cpu.sr(
-        s3_guest::Reg::Esp,
-        module.image_base + module.size_of_image + 0x1000,
-    );
+    // The import table of the file still holds the names of the functions
+    // of the system. The game reads them as pointers, so every slot gets
+    // the address of a trampoline that calls the function.
+    for (index, import) in module.imports.iter().enumerate() {
+        let address = s3_guest::guest::trampoline_address(index);
+        cpu.mem.write_u32(module.image_base + import.iat_rva, address);
+    }
+    cpu.sr(s3_guest::Reg::Esp, cpu.mem.stack_top());
     let end = s3_guest::guest::run_from(&mut cpu, module.entry_address());
     println!("the guest stopped at 0x{end:08X}");
 }

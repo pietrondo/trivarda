@@ -4,6 +4,8 @@
 //! code needs from the platform lives here: the registers, the flags, the
 //! flat guest memory and the Win32 calls the game makes.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 pub mod win32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +64,7 @@ pub struct Memory {
     data: Vec<u8>,
     heap_next: u32,
     heap_end: u32,
+    heap_base: u32,
     tib: u32,
     scratch_next: u32,
     scratch_end: u32,
@@ -76,13 +79,14 @@ impl Memory {
         let heap_end = tib - 0x1000;
         // The heap takes the upper half of what is free, so it never sits
         // over the module the player of the game loaded there.
-        let heap_size = ((heap_end - base) / 2).min(0x200_0000);
+        let heap_size = ((heap_end - base) / 2).min(0x2000_0000);
         let heap_base = heap_end - heap_size;
         Memory {
             base,
             data: vec![0u8; size],
             heap_next: heap_base,
             heap_end,
+            heap_base,
             tib,
             scratch_next: scratch_base,
             scratch_end,
@@ -98,6 +102,17 @@ impl Memory {
         self.tib
     }
 
+    /// The room left in the heap of the guest.
+    pub fn room(&self) -> u32 {
+        self.heap_end - self.heap_next
+    }
+
+    /// The top of the stack of the guest: the free room between the
+    /// image of the game and the heap.
+    pub fn stack_top(&self) -> u32 {
+        self.heap_base - 0x1000
+    }
+
     pub fn size(&self) -> usize {
         self.data.len()
     }
@@ -105,7 +120,10 @@ impl Memory {
     fn check(&self, addr: u32, len: usize) -> usize {
         let offset = addr as i64 - self.base as i64;
         if offset < 0 || offset as usize + len > self.data.len() {
-            panic!("guest access out of range at 0x{addr:08X}");
+            panic!(
+                "guest access out of range at 0x{addr:08X}, instruction 0x{:08X}",
+                CURRENT_EIP.load(Ordering::Relaxed)
+            );
         }
         offset as usize
     }
@@ -185,7 +203,10 @@ impl Memory {
     pub fn alloc(&mut self, size: u32) -> u32 {
         let addr = (self.heap_next + 15) & !15;
         if addr + size > self.heap_end {
-            panic!("guest heap is full");
+            panic!(
+                "guest heap is full: {size} bytes asked, room left {}",
+                self.heap_end - self.heap_next
+            );
         }
         self.heap_next = addr + size;
         addr
@@ -200,6 +221,8 @@ pub struct Cpu {
     pub mem: Memory,
     /// The files the game has opened.
     pub files: Vec<Option<std::fs::File>>,
+    /// The values the guest keeps for every thread, by slot.
+    pub tls: Vec<u32>,
 }
 
 impl Cpu {
@@ -210,6 +233,7 @@ impl Cpu {
             flags: Flags::default(),
             mem: Memory::new(image_base, mem_size),
             files: Vec::new(),
+            tls: Vec::new(),
         }
     }
 
@@ -607,6 +631,53 @@ impl Cpu {
         self.sr(Reg::Ecx, 0);
     }
 
+    /// The division of the processor: edx:eax by a divisor.
+    ///
+    /// The quotient goes to eax and the remainder to edx. A division that
+    /// does not fit is an error, and the flags say so.
+    pub fn alu_div(&mut self, divisor: u32, signed: bool) {
+        let dividend = ((self.r(Reg::Edx) as u64) << 32) | self.r(Reg::Eax) as u64;
+        if divisor == 0 {
+            self.flags.cf = true;
+            self.flags.of = true;
+            return;
+        }
+        let (quotient, remainder) = if signed {
+            let value = dividend as i64 as i32 as i64;
+            let divisor = divisor as i32 as i64;
+            (value / divisor, value % divisor)
+        } else {
+            let divisor = divisor as u64;
+            (
+                (dividend / divisor) as i64,
+                (dividend % divisor) as i64,
+            )
+        };
+        if quotient > u32::MAX as i64 || quotient < 0 {
+            self.flags.cf = true;
+            self.flags.of = true;
+            return;
+        }
+        self.sr(Reg::Eax, quotient as u32);
+        self.sr(Reg::Edx, remainder as u32);
+        self.flags.cf = false;
+        self.flags.of = false;
+    }
+
+    /// The test of a bit: the carry flag says if the bit was set.
+    pub fn bit_test(&mut self, value: u32, bit: u32) -> bool {
+        let set = (value >> (bit & 31)) & 1 == 1;
+        self.flags.cf = set;
+        set
+    }
+
+    /// The set of a bit: it returns the value with the bit on.
+    pub fn bit_set(&mut self, value: u32, bit: u32) -> u32 {
+        let set = (value >> (bit & 31)) & 1 == 1;
+        self.flags.cf = set;
+        value | (1 << (bit & 31))
+    }
+
     /// The compare of the processor: compares a value with memory.
     pub fn string_compare(&mut self, size: u8, count: u32, value: u32) {
         let step = size as u32;
@@ -623,6 +694,34 @@ impl Cpu {
         }
         self.sr(Reg::Ecx, 0);
     }
+
+    /// The compare of two strings with repeat: it stops at the first
+    /// difference, and the zero flag says if they were equal.
+    pub fn string_compare_repeat(&mut self, size: u8, count: u32) {
+        let step = size as u32;
+        let direction = if self.flags.df { -1i64 } else { 1 };
+        for _ in 0..count {
+            let source = self.r(Reg::Esi);
+            let target = self.r(Reg::Edi);
+            let byte = match size {
+                1 => self.mem.read_u8(source) as u32,
+                2 => self.mem.read_u16(source) as u32,
+                _ => self.mem.read_u32(source),
+            };
+            let other = match size {
+                1 => self.mem.read_u8(target) as u32,
+                2 => self.mem.read_u16(target) as u32,
+                _ => self.mem.read_u32(target),
+            };
+            self.alu_sub(byte, other, size, false);
+            self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
+            self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+            self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(1));
+            if !self.flags.zf {
+                break;
+            }
+        }
+    }
 }
 
 /// Where a translated block goes next.
@@ -634,9 +733,49 @@ pub enum Flow {
     Return(u32),
 }
 
+/// The instruction the guest is running right now.
+///
+/// The memory of the guest does not know where it is read from, so the
+/// address is kept here, to be said when something goes wrong.
+pub static CURRENT_EIP: AtomicU32 = AtomicU32::new(0);
+
+/// Says which instruction the guest is running.
+pub fn set_eip(ip: u32) {
+    CURRENT_EIP.store(ip, Ordering::Relaxed);
+}
+
 /// Stops the game where the recompiler did not get it right yet.
 pub fn unsupported(addr: u32) -> ! {
     panic!("unsupported instruction at 0x{addr:08X}");
+}
+
+/// Stops the game when it asks for more memory than there is, and
+/// says who asked and how it got there.
+pub fn no_room(cpu: &Cpu, size: u32, who: &str) -> ! {
+    let mut chain = Vec::new();
+    for step in 0..8 {
+        let value = cpu.mem.read_u32(cpu.r(Reg::Esp) + 4 * step);
+        chain.push(format!("0x{value:08X}"));
+    }
+    panic!(
+        "{who} asks {size} bytes, room left {}; stack: {}",
+        cpu.mem.room(),
+        chain.join(", ")
+    );
+}
+
+/// Stops the game and says how it got there: the stack holds the
+/// addresses the guest returns to, the nearest one first.
+pub fn unsupported_at(cpu: &Cpu, addr: u32) -> ! {
+    let mut chain = Vec::new();
+    for step in 0..8 {
+        let value = cpu.mem.read_u32(cpu.r(Reg::Esp) + 4 * step);
+        chain.push(format!("0x{value:08X}"));
+    }
+    panic!(
+        "unsupported instruction at 0x{addr:08X}, stack: {}",
+        chain.join(", ")
+    );
 }
 
 #[cfg(test)]

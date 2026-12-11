@@ -7,6 +7,8 @@ changes, the text where it stands is replaced, never added to with a date.
 |---|---|
 | [architecture.md](architecture.md) | how the translation works, piece by piece |
 | [graphics.md](graphics.md) | the picture of the game, the widescreen and what the other recomps do |
+| [improvements.md](improvements.md) | what a 2026 version can be: picture, sound, speed, texts |
+| [compatibility.md](compatibility.md) | the launcher ecosystems a recomp can plug into |
 | [gog.md](gog.md) | the GOG release: its files, its versions, its languages |
 | [languages.md](languages.md) | the languages of the launcher and of the game |
 | [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |

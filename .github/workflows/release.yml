@@ -30,13 +30,11 @@ jobs:
         run: cargo build --release --locked
       - name: Package
         shell: pwsh
-        run: |
-          $name = "the-settlers-3-recomp-$env:VERSION-Windows-x64"
-          Compress-Archive -Path target/release/s3-launcher.exe,recomplauncher.json,README.md -DestinationPath "$name.zip"
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/package.ps1 -Version $env:VERSION
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
-          path: the-settlers-3-recomp-*-Windows-x64.zip
+          path: dist/the-settlers-3-recomp-*-Windows-x64.zip
           if-no-files-found: error
 
   # Linux x64: a tarball and an AppImage of the same folder, both portable.
@@ -62,18 +60,15 @@ jobs:
       - name: Build
         run: cargo build --release --locked
       - name: Package the tarball
-        run: |
-          name="the-settlers-3-recomp-$VERSION-Linux-x64"
-          mkdir -p "$name"
-          cp target/release/s3-launcher recompylauncher.json README.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/package.ps1 -Version $VERSION
       - name: Build the AppImage
         run: |
           name="the-settlers-3-recomp-$VERSION-Linux-x64"
           appdir="$name.AppDir"
           mkdir -p "$appdir/usr/bin"
-          cp target/release/s3-launcher "$appdir/usr/bin/"
-          cp recompylauncher.json README.md "$appdir/"
+          cp "dist/$name/s3-launcher" "$appdir/usr/bin/"
+          cp "dist/$name/recomplauncher.json" "dist/$name/README.md" "$appdir/"
           # AppRun is what the launcher runs after it unpacks the AppImage.
           cat > "$appdir/AppRun" <<'EOF'
           #!/bin/sh
@@ -104,8 +99,8 @@ jobs:
         with:
           name: linux-x64
           path: |
-            the-settlers-3-recomp-*-Linux-x64.tar.gz
-            the-settlers-3-recomp-*-Linux-x64.AppImage
+            dist/the-settlers-3-recomp-*-Linux-x64.tar.gz
+            dist/the-settlers-3-recomp-*-Linux-x64.AppImage
           if-no-files-found: error
 
   # Collect the archives, checksum them and publish them on the release.

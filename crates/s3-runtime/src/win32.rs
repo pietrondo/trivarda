@@ -60,6 +60,33 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "lstrlenA", 1),
     ("kernel32.dll", "lstrcpyA", 2),
     ("kernel32.dll", "GetFileAttributesA", 1),
+    ("kernel32.dll", "TlsAlloc", 1),
+    ("kernel32.dll", "TlsFree", 1),
+    ("kernel32.dll", "TlsGetValue", 1),
+    ("kernel32.dll", "TlsSetValue", 2),
+    ("kernel32.dll", "VirtualAlloc", 4),
+    ("kernel32.dll", "VirtualFree", 3),
+    ("kernel32.dll", "GetStartupInfoA", 1),
+    ("kernel32.dll", "GetModuleFileNameA", 3),
+    ("kernel32.dll", "GetStdHandle", 1),
+    ("kernel32.dll", "SetHandleCount", 1),
+    ("kernel32.dll", "GetFileType", 1),
+    ("kernel32.dll", "GetEnvironmentStringsW", 0),
+    ("kernel32.dll", "FreeEnvironmentStringsW", 1),
+    ("kernel32.dll", "GetEnvironmentStringsA", 0),
+    ("kernel32.dll", "FreeEnvironmentStringsA", 1),
+    ("kernel32.dll", "GetACP", 0),
+    ("kernel32.dll", "GetOEMCP", 0),
+    ("kernel32.dll", "GetCPInfo", 2),
+    ("kernel32.dll", "IsValidCodePage", 1),
+    ("kernel32.dll", "GetUserDefaultLCID", 0),
+    ("kernel32.dll", "GetLocaleInfoA", 4),
+    ("kernel32.dll", "GetStringTypeA", 2),
+    ("kernel32.dll", "GetStringTypeW", 2),
+    ("kernel32.dll", "LCMapStringW", 6),
+    ("kernel32.dll", "LCMapStringA", 6),
+    ("kernel32.dll", "GetCurrentThreadId", 0),
+    ("kernel32.dll", "GetCurrentProcessId", 0),
     ("winmm.dll", "timeGetTime", 0),
     ("winmm.dll", "timeBeginPeriod", 1),
     ("winmm.dll", "timeEndPeriod", 1),
@@ -94,6 +121,11 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     let continuation = cpu.pop_u32();
     for _ in 0..count {
         cpu.pop_u32();
+    }
+    if std::env::var_os("RECOMP_TRACE").is_some() {
+        eprintln!(
+            "import {dll}!{name} {args:?} at 0x{continuation:08X}"
+        );
     }
     let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args);
     cpu.sr(Reg::Eax, result);
@@ -203,10 +235,12 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             let path = cpu.mem.read_cstr(args[0], 260);
             std::env::set_current_dir(path).is_ok() as u32
         }
-        ("kernel32.dll", "HeapAlloc") => cpu.mem.alloc(args[2]),
+        ("kernel32.dll", "HeapAlloc") => allocate(cpu, args[2], "HeapAlloc"),
         ("kernel32.dll", "HeapFree") => 1,
         ("kernel32.dll", "GetProcessHeap") => 0x0004_0000,
-        ("kernel32.dll", "GlobalAlloc") | ("kernel32.dll", "LocalAlloc") => cpu.mem.alloc(args[1]),
+        ("kernel32.dll", "GlobalAlloc") | ("kernel32.dll", "LocalAlloc") => {
+            allocate(cpu, args[1], "GlobalAlloc")
+        }
         ("kernel32.dll", "GlobalFree") | ("kernel32.dll", "LocalFree") => 1,
         ("kernel32.dll", "lstrlenA") => cpu.mem.read_cstr(args[0], 4096).len() as u32,
         ("kernel32.dll", "lstrcpyA") => {
@@ -216,6 +250,71 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             args[0]
         }
         ("kernel32.dll", "GetFileAttributesA") => 0xffff_ffff,
+        ("kernel32.dll", "TlsAlloc") => {
+            cpu.tls.push(0);
+            cpu.tls.len() as u32 - 1
+        }
+        ("kernel32.dll", "TlsFree") => 1,
+        ("kernel32.dll", "TlsGetValue") => cpu.tls.get(args[0] as usize).copied().unwrap_or(0),
+        ("kernel32.dll", "TlsSetValue") => {
+            if let Some(slot) = cpu.tls.get_mut(args[0] as usize) {
+                *slot = args[1];
+            }
+            1
+        }
+        ("kernel32.dll", "VirtualAlloc") => allocate(cpu, args[1], "VirtualAlloc"),
+        ("kernel32.dll", "VirtualFree") => 1,
+        ("kernel32.dll", "GetStartupInfoA") => {
+            // The size of the structure, the rest is left as it is.
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 68);
+            }
+            0
+        }
+        ("kernel32.dll", "GetModuleFileNameA") => {
+            let path = "S3.EXE";
+            let bytes = path.as_bytes();
+            for (index, byte) in bytes.iter().enumerate() {
+                if args[1] != 0 && index < args[2] as usize {
+                    cpu.mem.write_u8(args[1] + index as u32, *byte);
+                }
+            }
+            bytes.len() as u32
+        }
+        ("kernel32.dll", "GetStdHandle") => 0,
+        ("kernel32.dll", "SetHandleCount") => args[0],
+        ("kernel32.dll", "GetFileType") => 2,
+        ("kernel32.dll", "GetEnvironmentStringsW") | ("kernel32.dll", "GetEnvironmentStringsA") => {
+            // The block of the environment, empty.
+            cpu.mem.alloc_string("PATH=\r\n")
+        }
+        ("kernel32.dll", "FreeEnvironmentStringsW") | ("kernel32.dll", "FreeEnvironmentStringsA") => 1,
+        ("kernel32.dll", "GetACP") => 1252,
+        ("kernel32.dll", "GetOEMCP") => 437,
+        ("kernel32.dll", "GetCPInfo") => {
+            // The first argument is the code page, the second the place
+            // the structure goes.
+            if args[1] != 0 {
+                cpu.mem.write_u32(args[1], 1);
+                cpu.mem.write_u8(args[1] + 4, b'?');
+                cpu.mem.write_u8(args[1] + 5, b'?');
+            }
+            1
+        }
+        ("kernel32.dll", "IsValidCodePage") => u32::from(args[0] == 1252 || args[0] == 437),
+        ("kernel32.dll", "GetUserDefaultLCID") => 0x0409,
+        ("kernel32.dll", "GetLocaleInfoA") => match args[0] {
+            // The code page, the language and the country.
+            0x1003 | 0x1004 => 1252,
+            0x1001 | 0x1002 | 0x1008 => 0x0409,
+            0x1000 => 1,
+            _ => 0,
+        },
+        ("kernel32.dll", "GetStringTypeA") | ("kernel32.dll", "GetStringTypeW") => 1,
+        ("kernel32.dll", "LCMapStringW") => map_string(cpu, args),
+        ("kernel32.dll", "LCMapStringA") => map_string(cpu, args),
+        ("kernel32.dll", "GetCurrentThreadId") => 1,
+        ("kernel32.dll", "GetCurrentProcessId") => 1,
         ("winmm.dll", "timeBeginPeriod") | ("winmm.dll", "timeEndPeriod") => 0,
         ("user32.dll", "MessageBoxA") => 1,
         ("user32.dll", "PostQuitMessage") => 0,
@@ -226,6 +325,58 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
         },
         _ => panic!("missing import {dll}!{name}"),
     }
+}
+
+/// Maps the letters of a string, in the way the flags ask for.
+///
+/// Only the case of the letters is mapped: the rest of the flags of
+/// Windows are about the language, and the game speaks English.
+fn map_string(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let flags = args[1];
+    let mut letters: Vec<char> = Vec::new();
+    for index in 0..args[3] {
+        let unit = cpu.mem.read_u16(args[2] + 2 * index);
+        if unit == 0 {
+            break;
+        }
+        letters.push(char::from_u32(unit as u32).unwrap_or('?'));
+    }
+    let mapped: Vec<char> = if flags & 0x100 != 0 {
+        letters.iter().flat_map(|c| c.to_lowercase()).collect()
+    } else if flags & 0x200 != 0 {
+        letters.iter().flat_map(|c| c.to_uppercase()).collect()
+    } else {
+        letters.clone()
+    };
+    let mut units: Vec<u16> = Vec::new();
+    for letter in &mapped {
+        let code = *letter as u32;
+        if code < 0x1_0000 {
+            units.push(code as u16);
+        } else {
+            // The letter is outside the basic plane: it takes two.
+            let value = code - 0x1_0000;
+            units.push(0xD800 + (value >> 10) as u16);
+            units.push(0xDC00 + (value & 0x3FF) as u16);
+        }
+    }
+    if args[4] == 0 {
+        return units.len() as u32;
+    }
+    for (index, unit) in units.iter().enumerate() {
+        if index < args[5] as usize {
+            cpu.mem.write_u16(args[4] + 2 * index as u32, *unit);
+        }
+    }
+    units.len() as u32
+}
+
+/// Gives memory to the game, and says who asked when there is none.
+fn allocate(cpu: &mut Cpu, size: u32, who: &str) -> u32 {
+    if cpu.mem.room() < size {
+        crate::no_room(cpu, size, who);
+    }
+    cpu.mem.alloc(size)
 }
 
 /// Opens a file for the game. The game reads from its own folder and

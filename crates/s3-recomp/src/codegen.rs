@@ -24,6 +24,10 @@ enum Stmt {
     CondJump { condition: String, target: u32 },
     Return,
     Call { target: u32, next: u32 },
+    /// A call to an address that is only known at run time.
+    IndirectCall { target: String, next: u32 },
+    /// A jump to an address that is only known at run time.
+    IndirectJump { target: String },
     ImportCall { dll: String, name: String },
     ImportJump { dll: String, name: String },
 }
@@ -334,6 +338,9 @@ impl<'a> Emitter<'a> {
         if let Some(rest) = mnemonic.strip_prefix("rep ") {
             return self.emit_string(rest, ops, true);
         }
+        if let Some(rest) = mnemonic.strip_prefix("repe ") {
+            return self.emit_string(rest, ops, true);
+        }
         if let Some(rest) = mnemonic.strip_prefix("repne ") {
             return self.emit_string(rest, ops, true);
         }
@@ -424,7 +431,7 @@ impl<'a> Emitter<'a> {
                     Ok(Stmt::Code(vec![statement, self.write_dest(&dest, "__v")]))
                 }
             }
-            "inc" | "dec" | "neg" | "not" => {
+            "inc" | "dec" | "neg" | "not" | "lock inc" | "lock dec" => {
                 let dest = self.dest(&ops[0])?;
                 let size = match &dest {
                     Dest::Reg(_, width, _) => *width,
@@ -432,8 +439,8 @@ impl<'a> Emitter<'a> {
                 };
                 let current = self.read_dest(&dest);
                 let call = match mnemonic {
-                    "inc" => "alu_inc",
-                    "dec" => "alu_dec",
+                    "inc" | "lock inc" => "alu_inc",
+                    "dec" | "lock dec" => "alu_dec",
                     "neg" => "alu_neg",
                     _ => "alu_not",
                 };
@@ -505,6 +512,56 @@ impl<'a> Emitter<'a> {
                 let value = format!("if {condition} {{ 1u32 }} else {{ 0u32 }}");
                 Ok(Stmt::Code(vec![self.write_dest(&dest, &value)]))
             }
+            "div" | "idiv" => {
+                let source = ops.first().ok_or("division without a divisor")?;
+                let divisor = self.read_expr(source)?;
+                let signed = mnemonic == "idiv";
+                Ok(Stmt::Code(vec![format!("cpu.alu_div({divisor}, {signed});")]))
+            }
+            "cdq" => Ok(Stmt::Code(vec![format!(
+                "cpu.sr(Reg::Edx, if (cpu.r(Reg::Eax) as i32) < 0 {{ 0xffff_ffffu32 }} else {{ 0u32 }});"
+            )])),
+            "bt" | "bts" => {
+                let value = self.read_expr(&ops[0])?;
+                let bit = self.read_expr(ops.get(1).ok_or("bit test without a bit")?)?;
+                if mnemonic == "bt" {
+                    Ok(Stmt::Code(vec![format!("cpu.bit_test({value}, {bit});")]))
+                } else {
+                    let dest = self.dest(&ops[0])?;
+                    Ok(Stmt::Code(vec![
+                        format!("let __v = cpu.bit_set({value}, {bit});"),
+                        self.write_dest(&dest, "__v"),
+                    ]))
+                }
+            }
+            "xchg" => {
+                // the exchange of the two bytes of the accumulator
+                let first = match &ops[0].kind {
+                    OpKind::Reg(name) => name.to_ascii_lowercase(),
+                    _ => return Err(format!("xchg {}", insn.op_str)),
+                };
+                let second = match &ops[1].kind {
+                    OpKind::Reg(name) => name.to_ascii_lowercase(),
+                    _ => return Err(format!("xchg {}", insn.op_str)),
+                };
+                if (first == "al" && second == "ah") || (first == "ah" && second == "al") {
+                    Ok(Stmt::Code(vec![
+                        "let __lo = cpu.r8(Reg::Eax);".into(),
+                        "let __hi = cpu.r8h(Reg::Eax);".into(),
+                        "cpu.sr8(Reg::Eax, __hi);".into(),
+                        "cpu.sr8h(Reg::Eax, __lo);".into(),
+                    ]))
+                } else {
+                    Err(format!("xchg {}", insn.op_str))
+                }
+            }
+            "jecxz" => match &ops[0].kind {
+                OpKind::Imm(target) => Ok(Stmt::CondJump {
+                    condition: "cpu.r(Reg::Ecx) == 0".to_string(),
+                    target: *target as u32,
+                }),
+                _ => Err(format!("jecxz {}", insn.op_str)),
+            },
             "nop" => Ok(Stmt::Code(Vec::new())),
             "clc" => Ok(Stmt::Code(vec!["cpu.flags.cf = false;".into()])),
             "stc" => Ok(Stmt::Code(vec!["cpu.flags.cf = true;".into()])),
@@ -518,7 +575,10 @@ impl<'a> Emitter<'a> {
                 OpKind::Imm(target) => Ok(Stmt::Jump(*target as u32)),
                 _ => match self.import_of(&ops[0]) {
                     Some((dll, name)) => Ok(Stmt::ImportJump { dll, name }),
-                    None => Err(format!("jmp {}", insn.op_str)),
+                    None => {
+                        let target = self.read_expr(&ops[0])?;
+                        Ok(Stmt::IndirectJump { target })
+                    }
                 },
             },
             "ret" => Ok(Stmt::Return),
@@ -529,7 +589,13 @@ impl<'a> Emitter<'a> {
                 }),
                 _ => match self.import_of(&ops[0]) {
                     Some((dll, name)) => Ok(Stmt::ImportCall { dll, name }),
-                    None => Err(format!("call {}", insn.op_str)),
+                    None => {
+                        let target = self.read_expr(&ops[0])?;
+                        Ok(Stmt::IndirectCall {
+                            target,
+                            next: insn.addr + insn.len as u32,
+                        })
+                    }
                 },
             },
             other if is_conditional_jump(other) => {
@@ -547,7 +613,7 @@ impl<'a> Emitter<'a> {
     }
 
     /// The string instructions: movs, stos and scas.
-    fn emit_string(&mut self, mnemonic: &str, ops: &[Op], repeat: bool) -> Result<Stmt, String> {
+    fn emit_string(&mut self, mnemonic: &str, _ops: &[Op], repeat: bool) -> Result<Stmt, String> {
         let size = match mnemonic.chars().last() {
             Some('b') => 1,
             Some('w') => 2,
@@ -576,6 +642,9 @@ impl<'a> Emitter<'a> {
                     "cpu.string_compare({size}, {count}, {value});"
                 )]))
             }
+            "cmps" => Ok(Stmt::Code(vec![format!(
+                "cpu.string_compare_repeat({size}, {count});"
+            )])),
             other => Err(format!("{other} is not known")),
         }
     }
@@ -611,16 +680,30 @@ impl<'a> Emitter<'a> {
                 }
                 Ok(Stmt::Call { target, next }) => {
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
-                    lines.push(format!("run_from(cpu, 0x{target:08X});"));
+                    lines.push(format!("crate::guest::run_from(cpu, 0x{target:08X});"));
                     fallthrough = next;
                 }
+                Ok(Stmt::IndirectCall { target, next }) => {
+                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
+                    lines.push(format!("crate::guest::run_from(cpu, {target});"));
+                    fallthrough = next;
+                }
+                Ok(Stmt::IndirectJump { target }) => {
+                    lines.push(format!("return Flow::Next({target});"));
+                    fallthrough = next;
+                    terminated = true;
+                }
                 Ok(Stmt::ImportCall { dll, name }) => {
+                    // The call of the system leaves the address the game
+                    // continues at on the stack, like the call it replaces.
+                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
                     lines.push(format!(
                         "crate::win32::call_import(cpu, \"{dll}\", \"{name}\");"
                     ));
                     fallthrough = next;
                 }
                 Ok(Stmt::ImportJump { dll, name }) => {
+                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
                     lines.push(format!(
                         "let continuation = crate::win32::call_import(cpu, \"{dll}\", \"{name}\");"
                     ));
@@ -645,14 +728,35 @@ impl<'a> Emitter<'a> {
             .collect::<Vec<_>>()
             .join("\n");
         format!(
-            "#[allow(dead_code, unused_variables)]\nfn bb_{:08X}(cpu: &mut Cpu) -> Flow {{\n{body}\n}}\n",
+            "#[allow(dead_code, unused_variables)]\npub fn bb_{:08X}(cpu: &mut Cpu) -> Flow {{\n{body}\n}}\n",
             block.addr
         )
     }
 }
 
+/// Where the trampolines of the imports live.
+///
+/// They are above the image of the game, so they never collide with it,
+/// and the memory of the guest does not have to hold them.
+const TRAMPOLINE_BASE: u32 = 0x7000_0000;
+
+/// How many files the generated code is split into.
+///
+/// The blocks are the functions of the game, and there are thousands of
+/// them. In one file the compiler makes one unit of code and works on it
+/// alone, which takes a minute. In many files it works on them in
+/// parallel, and the build is a few times faster.
+const PARTS: usize = 16;
+
+/// A file of the generated code.
+pub struct Part {
+    /// The name of the file, without the extension.
+    pub name: String,
+    pub source: String,
+}
+
 /// Writes the Rust source of the translated game.
-pub fn generate(pe: &Pe, analysis: &Analysis) -> (String, Report) {
+pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let mut imports = HashMap::new();
     for import in &pe.imports {
         imports.insert(import.iat_rva, (import.dll.clone(), import.name.clone()));
@@ -663,14 +767,6 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (String, Report) {
         unsupported: Vec::new(),
     };
 
-    let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
-    );
-    let _ = writeln!(out, "use crate::{{Cpu, Flow, Reg}};");
-    let _ = writeln!(out);
-
     let mut unique: BTreeMap<u32, &Block> = BTreeMap::new();
     for function in &analysis.functions {
         for block in &function.blocks {
@@ -678,31 +774,112 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (String, Report) {
         }
     }
     let blocks = unique.len();
-    for block in unique.values() {
-        out.push_str(&emitter.emit_block(block));
-        out.push('\n');
+    let all: Vec<&Block> = unique.values().copied().collect();
+
+    // The blocks, in as many files as there are parts.
+    let size = (all.len() + PARTS - 1) / PARTS;
+    let mut parts: Vec<Part> = Vec::new();
+    for (index, group) in all.chunks(size.max(1)).enumerate() {
+        let mut source = String::new();
+        let _ = writeln!(
+            source,
+            "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
+        );
+        let _ = writeln!(source, "use crate::{{Cpu, Flow, Reg}};");
+        let _ = writeln!(source);
+        for block in group {
+            source.push_str(&emitter.emit_block(block));
+            source.push('\n');
+        }
+        parts.push(Part {
+            name: format!("part_{index:02}"),
+            source,
+        });
     }
 
+    // The file that sends the guest to the right block.
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
+    );
+    let _ = writeln!(out, "use crate::{{Cpu, Flow}};");
+    for part in &parts {
+        // The path is said, because the parts are next to this file and
+        // not in a folder of their own.
+        let _ = writeln!(out, "#[path = \"{}.rs\"] mod {};", part.name, part.name);
+    }
+    let _ = writeln!(out);
+    for part in &parts {
+        let _ = writeln!(out, "pub use {}::*;", part.name);
+    }
+    let _ = writeln!(out);
+
+    // The blocks of the game, by address. The target of a jump that is
+    // only known at run time is looked up here.
+    let _ = writeln!(out, "/// The blocks of the game, by address, and the trampolines.");
+    let _ = writeln!(out, "static BLOCKS: &[(u32, fn(&mut Cpu) -> Flow)] = &[");
+    for block in &all {
+        let _ = writeln!(out, "    (0x{:08X}, bb_{:08X}),", block.addr, block.addr);
+    }
+    for (index, _import) in pe.imports.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "    (0x{:08X}, tramp_{}),",
+            TRAMPOLINE_BASE + index as u32,
+            index
+        );
+    }
+    let _ = writeln!(out, "];");
+    let _ = writeln!(out);
+    let _ = writeln!(out, "/// The trampolines: one per import of the game.");
+    let _ = writeln!(out, "pub const TRAMPOLINE_BASE: u32 = 0x{:08X};", TRAMPOLINE_BASE);
+    let _ = writeln!(out);
+    let _ = writeln!(out, "/// The address of the trampoline of an import.");
+    let _ = writeln!(out, "pub fn trampoline_address(index: usize) -> u32 {{");
+    let _ = writeln!(out, "    TRAMPOLINE_BASE + index as u32");
+    let _ = writeln!(out, "}}");
+    let _ = writeln!(out);
+    for (index, import) in pe.imports.iter().enumerate() {
+        let _ = writeln!(out, "/// The trampoline of {}!{}.", import.dll, import.name);
+        let _ = writeln!(
+            out,
+            "fn tramp_{index}(cpu: &mut Cpu) -> Flow {{"
+        );
+        let _ = writeln!(
+            out,
+            "    Flow::Return(crate::win32::call_import(cpu, \"{}\", \"{}\"))",
+            import.dll, import.name
+        );
+        let _ = writeln!(out, "}}");
+        let _ = writeln!(out);
+    }
+    let _ = writeln!(out, "/// The block of an address.");
+    let _ = writeln!(out, "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{");
+    let _ = writeln!(out, "    match BLOCKS.binary_search_by_key(&ip, |(addr, _)| *addr) {{");
+    let _ = writeln!(out, "        Ok(index) => BLOCKS[index].1,");
+    let _ = writeln!(out, "        Err(_) => crate::unsupported_at(cpu, ip),");
+    let _ = writeln!(out, "    }}");
+    let _ = writeln!(out, "}}");
+    let _ = writeln!(out);
     let _ = writeln!(out, "/// Runs the guest code from an address until it returns.");
     let _ = writeln!(out, "pub fn run_from(cpu: &mut Cpu, start: u32) -> u32 {{");
     let _ = writeln!(out, "    let mut ip = start;");
     let _ = writeln!(out, "    loop {{");
-    let _ = writeln!(out, "        ip = match ip {{");
-    for block in unique.values() {
-        let _ = writeln!(
-            out,
-            "            0x{:08X} => match bb_{:08X}(cpu) {{",
-            block.addr, block.addr
-        );
-        let _ = writeln!(out, "                Flow::Next(next) => next,");
-        let _ = writeln!(out, "                Flow::Return(ret) => return ret,");
-        let _ = writeln!(out, "            }},");
-    }
-    let _ = writeln!(out, "            other => return other,");
-    let _ = writeln!(out, "        }};");
+    let _ = writeln!(out, "        crate::set_eip(ip);");
+    let _ = writeln!(out, "        let block = block_at(cpu, ip);");
+    let _ = writeln!(out, "        match block(cpu) {{");
+    let _ = writeln!(out, "            Flow::Next(next) => ip = next,");
+    let _ = writeln!(out, "            Flow::Return(ret) => return ret,");
+    let _ = writeln!(out, "        }}");
     let _ = writeln!(out, "    }}");
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);
+
+    parts.push(Part {
+        name: "guest".to_string(),
+        source: out,
+    });
 
     let report = Report {
         functions: analysis.functions.len(),
@@ -710,5 +887,5 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (String, Report) {
         instructions: analysis.instructions,
         unsupported: emitter.unsupported,
     };
-    (out, report)
+    (parts, report)
 }

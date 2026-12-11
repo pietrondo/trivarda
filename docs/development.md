@@ -67,10 +67,19 @@ the player turns it on. From the command line the flag is
 
 ## The releases
 
+The script `tools/package.ps1` makes the folder of a release: the
+launcher, the file `recomplauncher.json`, the readme and the licences.
+The folder is the same on every system, and the archive of the release
+holds it as it is.
+
+```
+powershell -ExecutionPolicy Bypass -File tools/package.ps1
+```
+
 The workflow `.github/workflows/release.yml` builds the packages when a
 tag `v*` is pushed: a zip for Windows, a tarball and an AppImage for
-Linux. The file `recomplauncher.json` goes at the top of every archive,
-next to the program, as RecompLauncher reads it there.
+Linux. It calls the same script, so the folder of the release is the
+same in the archive and on the machine.
 
 ## The tests
 

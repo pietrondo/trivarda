@@ -1,0 +1,43 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "The Settlers 3 - Ultimate Collection",
+  "system": "Windows",
+  "type": "recomp",
+  "original": {
+    "serial": "1207659185",
+    "revision": "1.6"
+  },
+  "project": "The Settlers 3 Recomp",
+  "status": "in-progress",
+  "targets": [
+    "Windows",
+    "Linux"
+  ],
+  "toolchain": "s3-recomp",
+  "approach": "The x86 code of the game is translated to Rust, and the player builds it on their own machine.",
+  "started": "2026-12-11",
+  "maintainers": [
+    {
+      "name": "Pietro Capriata"
+    }
+  ],
+  "links": [
+    {
+      "label": "Repository",
+      "url": "https://github.com/pietrondo/the-settlers-3-recomp"
+    }
+  ],
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "in": "repo",
+      "format": "RecompLauncher"
+    }
+  ],
+  "tags": [
+    "settlers",
+    "gog",
+    "directdraw"
+  ],
+  "notes": "The launcher finds the copy of the player, translates it and builds it. No file of the game is shipped. The window speaks English and Italian."
+}

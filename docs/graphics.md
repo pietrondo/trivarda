@@ -65,18 +65,21 @@ the game draws on the CPU, and the sizes beyond 1024x768 are not done.
 So the honest answer is: *The Settlers 3* was never made wide, and nobody
 has made it wide in a recomp yet.
 
+The whole list of what a modern version can be, for the picture, the
+sound, the speed and the texts, is in
+[improvements.md](improvements.md).
+
 ## What we can do, and how much it costs
 
 | Step | What it gives | Size |
 |---|---|---|
-| The window and the surface | The game draws into a DirectDraw surface; the runtime gives it one and shows it in a window | large |
-| Any size of the monitor | The window is the size the player wants; the picture is scaled into it | medium |
+| The window and the surface | the game draws into a DirectDraw surface; the runtime gives it one and shows it in a window | large |
 | The modes of the game | 640x480, 800x600 and 1024x768, chosen by the player | small, once the surface exists |
-| Widescreen | The resolution the game believes it has is changed while it is translated, as aLobby does; the picture is stretched to the window | large |
-| The panel and the map | The side panel and the small map grow with the screen, as in *ReSettlered IV* | medium |
-| The sound | The Miles sound system is translated too, as in s4-native | large |
-| The films | The Indeo codec of the intro is translated | large |
-| The picture on the card | The surface goes to the card as a texture, so the scaling is free | medium |
+| Any size of the monitor | the window is the size the player wants; the picture is scaled into it | medium |
+| Widescreen | the resolution the game believes it has is changed while it is translated, as aLobby does | large |
+| The panel and the map | the side panel and the small map grow with the screen | medium |
+| The sound | the Miles sound system is translated too, as in s4-native | large |
+| The films | the Indeo codec of the intro is translated | large |
 
 The order that costs the least: the window first, with the game's own
 640x480, then the sizes of the monitor, then the widescreen modes. Every

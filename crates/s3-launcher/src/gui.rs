@@ -397,7 +397,7 @@ impl Launcher {
                 return;
             }
         };
-        let guest = self.data_dir.join("build/target/release/s3-guest");
+        let guest = setup::guest(&self.data_dir);
         if !guest.is_file() {
             let message = i18n::t(&language, "gui_need_build").to_string();
             self.status = message;

@@ -1,0 +1,5 @@
+name: The Settlers 3 Recomp
+game: The Settlers 3
+slug: settlers-3-recomp
+exe: s3-launcher
+exe_args: --game="{GAMEDIR}"
