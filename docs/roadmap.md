@@ -32,6 +32,23 @@ that is being worked on comes first.
 - [ ] The map editor.
 - [ ] The multiplayer.
 
+## The picture
+
+The game draws with DirectDraw on the CPU. The steps, their size and what
+the community and the other recomps do are in
+[docs/graphics.md](graphics.md).
+
+- [ ] The surface of DirectDraw in the runtime, and the window that shows
+      it.
+- [ ] The sizes of the monitor, as fullscreen, as a borderless window or
+      as a window.
+- [ ] The modes of the game: 640x480, 800x600 and 1024x768.
+- [ ] The widescreen modes, by changing the resolution the game believes
+      it has while it is translated.
+- [ ] The side panel and the small map grow with the screen.
+- [ ] The surface goes to the graphics card, so the scaling is free.
+- [ ] The Miles sound system, translated like the rest.
+
 ## The launcher
 
 - [x] Find the copy of the game and check it.
@@ -39,8 +56,11 @@ that is being worked on comes first.
 - [x] Translate the copy and build it.
 - [x] English and Italian for the launcher's own words.
 - [x] The RecompLauncher file.
-- [ ] A window for the launcher, so the player does not need the command
-      line.
+- [x] A window for the launcher, so the player does not need the command
+      line. English and Italian, in the colours of the game.
+- [x] The home page of the launcher, for the browser.
+- [x] The setup step for RecompLauncher: no window, lines of progress, the
+      build is kept and the copy is not asked for again.
 - [ ] The settings of the game in the launcher.
 
 ## The packages
@@ -69,15 +89,15 @@ last run is in `build/report.md` in the data folder of the player.
 ## Where the game stops today
 
 The translated game starts, runs the code of the entry point and stops
-with the name of what is missing:
+with the address of the instruction that is not known yet:
 
 ```
-thread 'main' panicked at src/win32.rs:58:28:
-missing import KERNEL32.dll!GetVersion
+thread 'main' panicked at src/lib.rs:639:5:
+unsupported instruction at 0x00624A0F
 ```
 
 That is the rule of the project: what is not known stops the game loudly
 and says what it was, so the list of what is missing grows with evidence
 and not with guesses. The imports the runtime answers are in
-`crates/s3-runtime/src/win32.rs`; the ones the game needs and the runtime
-does not have yet are in the list of the open work.
+`crates/s3-runtime/src/win32.rs`; the instructions that are not translated
+yet are in the translation report of the data folder.

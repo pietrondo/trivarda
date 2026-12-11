@@ -24,19 +24,21 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 This is the first milestone. The whole pipeline is in place and works:
 
-- the launcher finds the copy of the game and checks it,
+- the window of the launcher finds the copy of the game, checks it,
+  translates it, builds it and starts it,
 - the recompiler reads the game, walks its code from the entry point and
   writes Rust,
 - the runtime carries the guest state and the Win32 calls the game makes,
 - the translated game is built on the player's machine and started.
 
-**The game does not run yet.** The translator knows 11848 of the 11943
-instructions it walks through, but the runtime does not answer all the
-Win32 calls the game makes. The translated game starts, runs the code of
-the entry point and stops with the name of the call that is missing:
+**The game does not run yet.** The translator knows 11868 of the 11943
+instructions it walks through, and the runtime answers 43 of the Win32
+calls the game makes. The translated game starts, runs the code of the
+entry point and stops with the address of the instruction that is not
+known yet:
 
 ```
-missing import KERNEL32.dll!GetVersion
+unsupported instruction at 0x00624A0F
 ```
 
 That is the rule of the project: what is not known stops the game loudly
@@ -64,7 +66,10 @@ in. After the setup, press **Play**. See
 ### By hand
 
 1. Build the launcher (see [Building](#building)).
-2. Point it at the game:
+2. Start it without arguments: the window opens. Choose the folder GOG
+   installed the game in, press **Check the copy**, then **Translate and
+   build**, then **Play**.
+3. Or point it at the game from the command line:
 
    ```
    s3-launcher detect "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
@@ -84,6 +89,9 @@ source that is compiled there. Nothing of the game leaves the machine.
 | Linux | `~/.local/share/the-settlers-3-recomp` |
 | macOS | `~/Library/Application Support/the-settlers-3-recomp` |
 
+Under RecompLauncher the data folder is the one it gives the game
+(`RECOMPLAUNCHER_DATA`), so everything stays with the game.
+
 | What | Where in it |
 |---|---|
 | The settings | `settings.toml` |
@@ -94,7 +102,7 @@ Your game folder is only read. The launcher never writes into it.
 
 ## Building
 
-Rust 1.80 or later and a C compiler (Capstone is built from source):
+Rust 1.81 or later and a C compiler (Capstone is built from source):
 
 ```
 cargo build --release

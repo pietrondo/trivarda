@@ -2,6 +2,17 @@
 
 ## 0.1.0, first milestone
 
+- The launcher has a window: the player chooses the folder of the game,
+  checks the copy, translates it, builds it and starts it, without the
+  command line. The window speaks English and Italian.
+- The setup step runs with no window for RecompLauncher: it prints the
+  lines of its progress, keeps what it built, and builds again without the
+  copy of the player.
+- Everything the launcher writes is in one folder, the one RecompLauncher
+  gives the game.
+- The repository is scanned with betterleaks and gitleaks, in the build
+  and before every commit.
+
 - The launcher finds the player's copy of *The Settlers 3 - Ultimate
   Collection*, checks it and reads the languages it carries.
 - The recompiler reads the game's PE file, walks its code from the entry
