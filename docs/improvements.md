@@ -82,7 +82,7 @@ without touching the copy of the player.
 
 | What the game had | What a recomp can do | Cost |
 |---|---|---|
-| The three languages of GOG | any language, with a translation made for it | medium |
+| The three languages of GOG | any language, with a translation made for it (to be checked: where the game reads its texts) | medium |
 | The fonts of the game | a font that fits every language, at any size | medium |
 | The texts of 2003 | texts written again, with the errors of 2003 fixed | large |
 | An interface made for 640x480 | an interface that follows the size of the window | medium |

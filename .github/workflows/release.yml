@@ -61,7 +61,7 @@ jobs:
         run: cargo build --release --locked
       - name: Package the tarball
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/package.ps1 -Version $VERSION
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/package.ps1 -Version $env:VERSION
       - name: Build the AppImage
         run: |
           name="the-settlers-3-recomp-$VERSION-Linux-x64"

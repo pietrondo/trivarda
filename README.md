@@ -36,11 +36,14 @@ This is the first milestone. The whole pipeline is in place and works:
 **The game does not run yet.** Every instruction the translator walks
 through is translated, and the runtime answers the calls of Windows one
 after the other: the heap, the memory of the program, the locale, the
-environment. The translated game starts the program of Windows and stops
-on the first call of the system that the runtime does not answer yet:
+environment, the threads. The translated game starts the program of
+Windows and goes on with the game itself.
+
+What stops it now is a jump whose target is only known at run time, the
+tables of the switch of the compiler:
 
 ```
-missing import KERNEL32.dll!GetEnvironmentStringsW
+unsupported instruction at 0x0061EF6A
 ```
 
 With `RECOMP_TRACE=1` the guest says every call of the system it makes,
