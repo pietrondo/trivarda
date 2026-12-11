@@ -125,7 +125,8 @@ bd prime                # Refresh Beads context
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
 - **No secrets.** Before a commit, `tools/scan-secrets.ps1` must say that
-  nothing was found. The rules are in `.gitleaks.toml`.
+  nothing was found. It runs betterleaks and gitleaks. The rules are in
+  `.gitleaks.toml`.
 - **Nothing personal.** The settings of the tools of the owner
   (`.claude/`, `.codex/`, `.agents/`), the database of the tracker and
   everything the launcher writes for the player stay out of the

@@ -80,6 +80,7 @@ the owner and is never committed.
 ## The secrets
 
 The repository is scanned with
+[betterleaks](https://github.com/betterleaks/betterleaks) and
 [gitleaks](https://github.com/gitleaks/gitleaks) before every commit and
 in every build:
 
@@ -87,6 +88,6 @@ in every build:
 powershell -ExecutionPolicy Bypass -File tools/scan-secrets.ps1
 ```
 
-The rules are in `.gitleaks.toml`. The build of GitHub runs the same
-scan.
+The rules are in `.gitleaks.toml`, which both scanners read. The build of
+GitHub runs the same two scans.
 

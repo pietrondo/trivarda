@@ -61,7 +61,7 @@ measured on 11 December 2026.
 | Functions found | 158 |
 | Basic blocks | 1691 |
 | Instructions | 11943 |
-| Instructions not translated yet | 95 |
+| Instructions not translated yet | 75 |
 
 The numbers change with every change of the translator. The report of the
 last run is in `build/report.md` in the data folder of the player.

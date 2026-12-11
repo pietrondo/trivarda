@@ -26,6 +26,8 @@ pub fn t(language: &str, key: &str) -> &'static str {
         ("built", true) => "Il gioco tradotto e compilato: {}",
         ("build_failed", false) => "The build did not finish. A Rust toolchain (cargo) is needed.",
         ("build_failed", true) => "La compilazione non e finita. Serve una toolchain Rust (cargo).",
+        ("home", false) => "The home page is written here: {}",
+        ("home", true) => "La pagina iniziale e qui: {}",
         ("running", false) => "Starting the translated game.",
         ("running", true) => "Avvio del gioco tradotto.",
         ("data_dir", false) => "Data folder: {}",

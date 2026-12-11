@@ -5,6 +5,7 @@
 
 mod config;
 mod copy;
+mod home;
 mod i18n;
 mod setup;
 
@@ -31,8 +32,10 @@ fn main() {
         "detect" | "info" => describe(folder, &settings),
         "setup" => prepare(folder, &settings, &data_dir),
         "run" => start(folder, &settings, &data_dir),
+        "home" => show_home(folder, &settings, &data_dir),
         _ => {
             print_help();
+            print_home();
             Ok(())
         }
     };
@@ -41,6 +44,21 @@ fn main() {
         eprintln!("{error}");
         std::process::exit(1);
     }
+}
+
+/// The home screen of the launcher.
+fn print_home() {
+    println!();
+    println!("  ╔══════════════════════════════════════════════════════════════╗");
+    println!("  ║  The Settlers III - Ultimate Collection                      ║");
+    println!("  ║  the recomp, written in Rust                                 ║");
+    println!("  ╚══════════════════════════════════════════════════════════════╝");
+    println!();
+    println!("  s3-launcher detect <game folder>   find the copy and check it");
+    println!("  s3-launcher setup  <game folder>   translate it and build it");
+    println!("  s3-launcher run    <game folder>   start the translated game");
+    println!("  s3-launcher home   <game folder>   open the home page");
+    println!();
 }
 
 fn print_help() {
@@ -133,6 +151,32 @@ fn prepare(
         }
     }
     Ok(())
+}
+
+/// Writes the home page with the data of the copy and opens it.
+fn show_home(
+    folder: Option<&Path>,
+    settings: &config::Settings,
+    data_dir: &Path,
+) -> Result<(), String> {
+    let copy = copy::locate(folder).ok();
+    let folder_text = folder
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| "<game folder>".to_string());
+    let commands = vec![
+        format!("s3-launcher detect \"{folder_text}\""),
+        format!("s3-launcher setup \"{folder_text}\""),
+        format!("s3-launcher run \"{folder_text}\""),
+    ];
+    let path = home::write(copy.as_ref(), data_dir, &commands)?;
+    println!("{}", i18n::t(&settings.ui_language, "home").replace("{}", &path.display().to_string()));
+    match home::open(&path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            println!("{error}");
+            Ok(())
+        }
+    }
 }
 
 fn start(

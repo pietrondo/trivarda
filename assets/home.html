@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Settlers III - Ultimate Collection</title>
+<style>
+  :root {
+    --ink: #f3e6cc;
+    --gold: #e3b04a;
+    --edge: #6d5029;
+    --panel: #241b13;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 40px 18px 60px;
+    color: var(--ink);
+    font: 17px/1.55 Georgia, "Iowan Old Style", "Times New Roman", serif;
+    background:
+      radial-gradient(1100px 520px at 50% -180px, #4a3623, #1b140e 72%),
+      linear-gradient(180deg, #17110c, #0d0906);
+  }
+  .page { width: min(940px, 100%); margin: 0 auto; }
+  .crest { display: block; margin: 0 auto 14px; width: 92px; height: 104px; }
+  header {
+    text-align: center;
+    padding: 28px 24px 24px;
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    background: linear-gradient(180deg, #35271a, #1d1610);
+    box-shadow: 0 1px 0 #ffffff14 inset, 0 24px 48px #00000077;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 5vw, 46px);
+    line-height: 1.1;
+    color: var(--gold);
+    letter-spacing: .5px;
+    text-shadow: 0 2px 0 #000, 0 0 30px #e3b04a2e;
+  }
+  .tagline { margin: 10px 0 0; font-size: 18px; opacity: .82; }
+  .cards { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin-top: 22px; }
+  .card {
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 16px 18px 18px;
+    background: #241b13d9;
+    box-shadow: 0 12px 26px #00000055;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    letter-spacing: 2.4px;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .card p { margin: 0 0 8px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+  dt { color: #d8bd8a; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li {
+    counter-increment: step;
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+    margin-bottom: 12px;
+    padding: 12px 14px;
+    border: 1px solid #6d502955;
+    border-radius: 8px;
+    background: #20180fbf;
+  }
+  .steps li::before {
+    content: counter(step);
+    flex: 0 0 30px;
+    height: 30px;
+    line-height: 30px;
+    text-align: center;
+    border-radius: 50%;
+    color: #1a1208;
+    background: var(--gold);
+    font-weight: bold;
+  }
+  code, .command {
+    font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 14px;
+    color: #ffd98a;
+    background: #120d08;
+    border: 1px solid #6d502966;
+    border-radius: 6px;
+    padding: 2px 7px;
+  }
+  .command { display: block; margin-top: 6px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  button {
+    font: inherit;
+    cursor: pointer;
+    color: #1a1208;
+    background: linear-gradient(180deg, #f0c563, var(--gold));
+    border: 1px solid #8a6427;
+    border-radius: 8px;
+    padding: 11px 20px;
+    box-shadow: 0 2px 0 #7a561f, 0 10px 20px #00000055;
+  }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: translateY(1px); }
+  button.ghost {
+    color: var(--ink);
+    background: #2b2118;
+    border-color: var(--edge);
+    box-shadow: none;
+  }
+  footer { margin-top: 30px; font-size: 14px; opacity: .62; text-align: center; }
+  .note { color: #e7c98d; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <svg class="crest" viewBox="0 0 92 104" role="img" aria-label="The crest of the project">
+      <defs>
+        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f4cf78"/>
+          <stop offset="1" stop-color="#c08f2c"/>
+        </linearGradient>
+      </defs>
+      <path d="M6 4h80v52c0 22-18 36-40 44C24 92 6 78 6 56Z" fill="#2a1f14" stroke="url(#gold)" stroke-width="3"/>
+      <path d="M46 22v56" stroke="url(#gold)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 34c-9 0-14-5-14-11 9 0 14 5 14 11Z" fill="url(#gold)"/>
+      <path d="M46 34c9 0 14-5 14-11-9 0-14 5-14 11Z" fill="url(#gold)"/>
+      <path d="M46 48c-9 0-14-5-14-11 9 0 14 5 14 11Z" fill="url(#gold)"/>
+      <path d="M46 48c9 0 14-5 14-11-9 0-14 5-14 11Z" fill="url(#gold)"/>
+      <path d="M46 62c-9 0-14-5-14-11 9 0 14 5 14 11Z" fill="url(#gold)"/>
+      <path d="M46 62c9 0 14-5 14-11-9 0-14 5-14 11Z" fill="url(#gold)"/>
+    </svg>
+    <h1>The Settlers III</h1>
+    <p class="tagline">Ultimate Collection - the recomp, written in Rust</p>
+  </header>
+
+  <div class="cards">
+    <section class="card">
+      <h2>Your copy</h2>
+      <dl>
+        <dt>Folder</dt><dd>{{COPY_PATH}}</dd>
+        <dt>Program</dt><dd>{{COPY_EXE}}</dd>
+        <dt>Hash</dt><dd>{{COPY_SHA}}</dd>
+        <dt>Languages</dt><dd>{{LANGUAGES}}</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>The translation</h2>
+      <dl>
+        <dt>Functions</dt><dd>{{FUNCTIONS}}</dd>
+        <dt>Instructions</dt><dd>{{INSTRUCTIONS}}</dd>
+        <dt>Not translated</dt><dd>{{UNTRANSLATED}}</dd>
+        <dt>Data folder</dt><dd>{{DATA_DIR}}</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>The rules</h2>
+      <p>Nothing of the game is in this project. The translation is made on your machine, from your own copy, and stays there.</p>
+      <p class="note">The game speaks the languages of your copy. The launcher speaks English and Italian.</p>
+    </section>
+  </div>
+
+  <ol class="steps">
+    <li><div>Find the copy and check it.<span class="command" id="detect">{{CMD_DETECT}}</span></div></li>
+    <li><div>Translate the copy and build it. A Rust toolchain is needed.<span class="command" id="setup">{{CMD_SETUP}}</span></div></li>
+    <li><div>Start the translated game.<span class="command" id="run">{{CMD_RUN}}</span></div></li>
+  </ol>
+
+  <div class="actions">
+    <button id="copy">Copy the commands</button>
+    <button class="ghost" id="data">Open the data folder</button>
+  </div>
+
+  <footer>
+    An independent project. Not affiliated with or endorsed by Ubisoft, Blue Byte or GOG.
+  </footer>
+</div>
+<script>
+  const commands = [document.getElementById("detect").textContent,
+                    document.getElementById("setup").textContent,
+                    document.getElementById("run").textContent];
+  document.getElementById("copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(commands.join("\n"));
+    const button = document.getElementById("copy");
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = "Copy the commands"; }, 1500);
+  });
+  document.getElementById("data").addEventListener("click", () => {
+    document.getElementById("data").textContent = "The data folder is " + "{{DATA_DIR}}";
+  });
+</script>
+</body>
+</html>
