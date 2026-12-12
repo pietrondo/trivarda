@@ -25,6 +25,9 @@ Wine. Start with `docs/README.md`.
 - **The docs are current.** The page of what changed is changed in the same
   commit: `README.md` for the players, `docs/` for the rest,
   `CHANGELOG.md` before a release.
+- **Keep private data local.** Do not commit issue exports, local logs, private
+  filesystem paths, credentials, or personal emails. Use GitHub noreply commit
+  metadata; inspect outbound files and history before pushing.
 - **The work is tracked with beads.** `bd list` for the open work, `bd
   create` for a new one, `bd close` when it is done.
 - **Commit only when the owner asks.** One line, no body, no trailers.

@@ -12,8 +12,8 @@ settings.toml
 logs/
 saves/
 
-# The tracker of the project. The database stays on the machine, the export
-# is what is shared.
+# Private issue-tracker data: never commit local exports or the database.
+/.beads/issues.jsonl
 .dolt/
 *.db
 .beads-credential-key
@@ -47,3 +47,33 @@ S3_multi.EXE
 .DS_Store
 Thumbs.db
 *.swp
+
+# Local indexes, developer-only reports and credentials
+.codegraph/
+.task-reports/
+.opencode/
+.minimax/
+.commandcode/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.dmp
+*.dump
+*.trace
+*.sqlite
+*.sqlite3
+*.exe
+*.dll
+*.pdb
+*.iso
+*.bin
+*.cue
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
