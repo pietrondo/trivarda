@@ -81,6 +81,13 @@ find. The [roadmap](docs/roadmap.md) says what is still open, and the
 [translation report](docs/roadmap.md#how-far-the-translation-gets) says
 how far the translation gets with the current build.
 
+## Keeping this README current
+
+Update this README in the same commit as each verified milestone or change
+to installation, building, or running the game. Keep the tested revision,
+known limitations, and the difference between launching and playing clear.
+Do not publish local paths, private logs, or files from the original game.
+
 ## Languages
 
 - The launcher's own words are in English and Italian. Choose the language
