@@ -26,8 +26,11 @@ Rust on the player's machine and runs without Wine and without an emulator.
 The first milestone is 0.1.0. What came after it is not released yet.
 
 The whole game is translated: 29040 functions, 103136 basic blocks and
-12118296 instructions. 350 instructions are still not translated, and
-they are mostly the data of the program, which is never run.
+12118296 instructions, in the build measured on 12 December 2026. The
+numbers change with every change of the translator; the report of the
+last run is in `build/report.md`. 350 instructions are still not
+translated, and they are mostly the data of the program, which is never
+run.
 
 The runtime answers the calls of Windows as Windows does:
 
@@ -40,13 +43,18 @@ The runtime answers the calls of Windows as Windows does:
 - the exceptions of C++: the chain of the handlers of the thread, the
   record of the exception and the context of the thread.
 
+The translator finds the handlers of the exceptions, and the functions
+that set the chain, by their shape: the game reaches them only by
+throwing.
+
 DirectDraw is in the runtime too: the tables of the methods of the
 version 1.0, the surfaces, the blit and the flip. The picture the game
 draws is written in the data folder and the window of the launcher
 shows it; the mouse and the keys of the player go to the game.
 
 The launcher finds the copy of the game, checks it, translates it, builds
-it and starts it. It speaks English and Italian.
+it and starts it. It speaks English and Italian, and it says where the
+program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The next stop is the game itself: the
 first picture it draws and the first window it opens.
