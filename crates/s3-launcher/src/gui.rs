@@ -19,7 +19,7 @@ use crate::setup;
 use crate::toolchain;
 
 /// How many functions the translation takes on. More takes longer.
-const MAX_FUNCTIONS: usize = 2000;
+const MAX_FUNCTIONS: usize = 25000;
 
 // The colours of the window: earth, brass and parchment.
 const EARTH: egui::Color32 = egui::Color32::from_rgb(0x24, 0x1a, 0x11);
@@ -38,6 +38,121 @@ enum Message {
     Done(String),
 }
 
+/// The game that runs, and the picture it draws.
+struct Game {
+    /// The program of the translated game.
+    child: std::process::Child,
+    /// The picture of the screen of the game.
+    texture: Option<egui::TextureHandle>,
+    /// How wide and how high the picture is.
+    size: (usize, usize),
+    /// Where the mouse was the last time.
+    mouse: (i32, i32),
+}
+
+/// The file where the guest writes the picture of the screen.
+fn frame_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("frame.raw")
+}
+
+/// The file where the launcher writes what the player does.
+fn input_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("input.txt")
+}
+
+/// Reads the picture of the screen of the game and makes a texture of it.
+///
+/// The picture is written by the guest: a width, a height and then the
+/// colours, three bytes each.
+fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
+    let data = std::fs::read(frame_path(data_dir)).ok()?;
+    if data.len() < 8 {
+        return None;
+    }
+    let width = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+    let height = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
+    let pixels = &data[8..];
+    if pixels.len() < width * height * 3 {
+        return None;
+    }
+    let mut image = egui::ColorImage::new([width, height], egui::Color32::BLACK);
+    for (index, pixel) in image.pixels.iter_mut().enumerate() {
+        let at = index * 3;
+        *pixel = egui::Color32::from_rgb(pixels[at], pixels[at + 1], pixels[at + 2]);
+    }
+    Some((image, (width, height)))
+}
+
+/// The code of a key of Windows, so the game understands it.
+fn virtual_key(key: egui::Key) -> Option<u32> {
+    use egui::Key::*;
+    Some(match key {
+        ArrowLeft => 0x25,
+        ArrowUp => 0x26,
+        ArrowRight => 0x27,
+        ArrowDown => 0x28,
+        Enter => 0x0D,
+        Escape => 0x1B,
+        Tab => 0x09,
+        Backspace => 0x08,
+        Space => 0x20,
+        Delete => 0x2E,
+        Home => 0x24,
+        End => 0x23,
+        PageUp => 0x21,
+        PageDown => 0x22,
+        A => 0x41,
+        B => 0x42,
+        C => 0x43,
+        D => 0x44,
+        E => 0x45,
+        F => 0x46,
+        G => 0x47,
+        H => 0x48,
+        I => 0x49,
+        J => 0x4A,
+        K => 0x4B,
+        L => 0x4C,
+        M => 0x4D,
+        N => 0x4E,
+        O => 0x4F,
+        P => 0x50,
+        Q => 0x51,
+        R => 0x52,
+        S => 0x53,
+        T => 0x54,
+        U => 0x55,
+        V => 0x56,
+        W => 0x57,
+        X => 0x58,
+        Y => 0x59,
+        Z => 0x5A,
+        Num0 => 0x30,
+        Num1 => 0x31,
+        Num2 => 0x32,
+        Num3 => 0x33,
+        Num4 => 0x34,
+        Num5 => 0x35,
+        Num6 => 0x36,
+        Num7 => 0x37,
+        Num8 => 0x38,
+        Num9 => 0x39,
+        F1 => 0x70,
+        F2 => 0x71,
+        F3 => 0x72,
+        F4 => 0x73,
+        F5 => 0x74,
+        F6 => 0x75,
+        F7 => 0x76,
+        F8 => 0x77,
+        F9 => 0x78,
+        F10 => 0x79,
+        F11 => 0x7A,
+        F12 => 0x7B,
+        _ => return None,
+    })
+}
+
 /// The window.
 pub struct Launcher {
     folder: String,
@@ -52,6 +167,8 @@ pub struct Launcher {
     sender: Sender<Message>,
     data_dir: PathBuf,
     settings: config::Settings,
+    /// The game that runs, when there is one.
+    game: Option<Game>,
 }
 
 /// The little browser of the folders, inside the window.
@@ -212,6 +329,7 @@ impl Launcher {
             sender,
             data_dir,
             settings,
+            game: None,
         }
     }
 
@@ -436,17 +554,156 @@ impl Launcher {
                 }
             }
         });
-        let wait_language = language.clone();
-        thread::spawn(move || {
-            let _ = child.wait();
-            let done = i18n::t(&wait_language, "gui_stopped").to_string();
-            let _ = sender.send(Message::Done(done));
+        // The old picture goes away: the new game draws a new one.
+        let _ = std::fs::remove_file(frame_path(&self.data_dir));
+        self.game = Some(Game {
+            child,
+            texture: None,
+            size: (0, 0),
+            mouse: (-1, -1),
         });
         self.busy = true;
         self.building_since = Some(std::time::Instant::now());
         let message = i18n::t(&language, "gui_starting").to_string();
         self.status = message.clone();
         self.log(message);
+    }
+
+    /// The window of the game: the picture it draws and what the player
+    /// does with the mouse and with the keys.
+    fn draw_game(&mut self, ctx: &egui::Context) {
+        let language = self.language.clone();
+        let tr = move |key: &str| i18n::t(&language, key).to_string();
+        let stop_label = tr("gui_stop");
+        let back_label = tr("gui_back");
+        let mut stop = false;
+        let mut back = false;
+
+        // When the game stops, the launcher comes back.
+        let finished = self
+            .game
+            .as_mut()
+            .and_then(|game| game.child.try_wait().ok().flatten())
+            .is_some();
+        if finished {
+            self.stop_game();
+        }
+
+        // The picture of the screen of the game, when it is new.
+        let picture = load_frame(&self.data_dir);
+        if let Some((image, size)) = picture {
+            let texture = ctx.load_texture("frame", image, egui::TextureOptions::LINEAR);
+            if let Some(game) = self.game.as_mut() {
+                game.texture = Some(texture);
+                game.size = size;
+            }
+        }
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(DARKEST).inner_margin(egui::Margin::symmetric(8, 8)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if ui.button(stop_label).clicked() {
+                        stop = true;
+                    }
+                    if ui.button(back_label).clicked() {
+                        back = true;
+                    }
+                });
+                ui.add_space(4.0);
+                let available = ui.available_size();
+                let (width, height) = self
+                    .game
+                    .as_ref()
+                    .map(|game| game.size)
+                    .unwrap_or((640, 480));
+                if width == 0 || height == 0 {
+                    ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
+                    return;
+                }
+                let scale = (available.x / width as f32).min(available.y / height as f32).min(1.0);
+                let size = egui::vec2(width as f32 * scale, height as f32 * scale);
+                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                if let Some(game) = self.game.as_ref() {
+                    if let Some(texture) = &game.texture {
+                        ui.painter()
+                            .image(
+                                texture.id(),
+                                rect,
+                                egui::Rect::from_min_max(
+                                    egui::pos2(0.0, 0.0),
+                                    egui::pos2(1.0, 1.0),
+                                ),
+                                egui::Color32::WHITE,
+                            );
+                    }
+                }
+                // Where the mouse is, in the place of the game. The
+                // place is written only when it changes.
+                if let Some(pointer) = response.hover_pos() {
+                    let x = ((pointer.x - rect.min.x) / scale).round() as i32;
+                    let y = ((pointer.y - rect.min.y) / scale).round() as i32;
+                    let x = x.clamp(0, width as i32 - 1);
+                    let y = y.clamp(0, height as i32 - 1);
+                    let changed = self.game.as_ref().map(|game| game.mouse != (x, y)).unwrap_or(true);
+                    if changed {
+                        if let Some(game) = self.game.as_mut() {
+                            game.mouse = (x, y);
+                        }
+                        self.write_input(&format!("m {x} {y}\n"));
+                    }
+                }
+                // The buttons of the mouse.
+                for event in ctx.input(|input| input.events.clone()) {
+                    if let egui::Event::PointerButton { button, pressed, .. } = event {
+                        let number = match button {
+                            egui::PointerButton::Primary => 1,
+                            egui::PointerButton::Secondary => 2,
+                            egui::PointerButton::Middle => 3,
+                            _ => continue,
+                        };
+                        self.write_input(&format!("{} {number}\n", if pressed { "d" } else { "u" }));
+                    }
+                }
+            });
+
+        // The keys of the player.
+        for event in ctx.input(|input| input.events.clone()) {
+            if let egui::Event::Key { key, pressed, .. } = event {
+                if let Some(code) = virtual_key(key) {
+                    self.write_input(&format!("k {code} {}\n", u8::from(pressed)));
+                }
+            }
+        }
+
+        if stop {
+            self.stop_game();
+        }
+        if back {
+            self.stop_game();
+        }
+    }
+
+    /// Writes what the player does in the file the guest reads.
+    fn write_input(&self, line: &str) {
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(input_path(&self.data_dir))
+        {
+            let _ = file.write_all(line.as_bytes());
+        }
+    }
+
+    /// Stops the game, if it runs.
+    fn stop_game(&mut self) {
+        if let Some(mut game) = self.game.take() {
+            let _ = game.child.kill();
+            let _ = game.child.wait();
+        }
+        self.busy = false;
+        self.building_since = None;
     }
 
     /// The window of the launcher.
@@ -462,6 +719,8 @@ impl Launcher {
         let tagline = tr("gui_tagline");
         let log_label = tr("gui_log");
         let data_label = format!("{}: {}", tr("gui_data_dir"), self.data_dir.display());
+        // Where the game program is, so that it can be run by hand too.
+        let exe_label = format!("{}: {}", tr("gui_exe"), setup::guest(&self.data_dir).display());
 
         egui::TopBottomPanel::top("top")
             .frame(
@@ -612,6 +871,7 @@ impl Launcher {
                     });
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new(data_label).color(LEAF).size(12.0));
+                ui.label(egui::RichText::new(exe_label).color(LEAF).size(12.0));
             });
 
         self.draw_picker(ctx, &tr);
@@ -677,6 +937,10 @@ impl eframe::App for Launcher {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         theme(ctx);
         self.drain();
+        if self.game.is_some() {
+            self.draw_game(ctx);
+            return;
+        }
         self.draw(ctx);
     }
 }

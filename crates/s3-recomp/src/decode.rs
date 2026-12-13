@@ -42,6 +42,10 @@ fn reg_name(cs: &Capstone, reg: capstone::RegId) -> Option<String> {
 }
 
 /// Decodes a block of 32 bit x86 code.
+///
+/// The bytes of the game that are not instructions do not stop the walk:
+/// the decoding goes on from the byte after them, so the whole section is
+/// read and not only its first part.
 pub fn disassemble(code: &[u8], base: u32) -> Result<Vec<Insn>, String> {
     let cs = Capstone::new()
         .x86()
@@ -49,11 +53,28 @@ pub fn disassemble(code: &[u8], base: u32) -> Result<Vec<Insn>, String> {
         .detail(true)
         .build()
         .map_err(|error| error.to_string())?;
-    let insns = cs
-        .disasm_all(code, base as u64)
-        .map_err(|error| error.to_string())?;
     let mut out = Vec::new();
-    for insn in insns.iter() {
+    let mut offset = 0usize;
+    while offset < code.len() {
+        // One instruction at a time: the walk goes byte by byte and
+        // must not decode the same bytes with different alignments.
+        let decoded = cs.disasm_count(&code[offset..], base as u64 + offset as u64, 1);
+        let insns = match decoded {
+            Ok(insns) => insns,
+            // The byte is not the start of an instruction: skip it.
+            Err(_) => {
+                offset += 1;
+                continue;
+            }
+        };
+        let insn = match insns.first() {
+            Some(insn) => insn,
+            None => {
+                // The instruction starts here but the buffer ends before
+                // it is complete: there is nothing more to read.
+                break;
+            }
+        };
         let detail = cs.insn_detail(insn).map_err(|error| error.to_string())?;
         let arch_detail = detail.arch_detail();
         let x86 = match arch_detail.x86() {
@@ -86,6 +107,7 @@ pub fn disassemble(code: &[u8], base: u32) -> Result<Vec<Insn>, String> {
             op_str: insn.op_str().unwrap_or_default().to_string(),
             ops,
         });
+        offset += insn.len() as usize;
     }
     Ok(out)
 }

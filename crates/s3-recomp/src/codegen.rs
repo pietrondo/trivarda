@@ -11,6 +11,11 @@ use crate::analyze::{is_conditional_jump, Analysis, Block};
 use crate::decode::{Insn, Op, OpKind};
 use crate::pe::Pe;
 
+// The tables of the methods of DirectDraw: the game asks for them
+// at run time, and the translated program needs them to build the
+// tables of the objects.
+include!("../../s3-runtime/src/ddraw_table.rs");
+
 pub struct Report {
     pub functions: usize,
     pub blocks: usize,
@@ -23,6 +28,8 @@ enum Stmt {
     Jump(u32),
     CondJump { condition: String, target: u32 },
     Return,
+    /// A return that takes the arguments of the call off the stack.
+    ReturnArgs(u32),
     Call { target: u32, next: u32 },
     /// A call to an address that is only known at run time.
     IndirectCall { target: String, next: u32 },
@@ -81,8 +88,9 @@ fn condition(mnemonic: &str) -> Option<&'static str> {
         "jae" | "jnb" | "jnc" | "setae" | "setnb" | "setnc" => "!cpu.flags.cf",
         "jb" | "jnae" | "jc" | "setb" | "setnae" | "setc" => "cpu.flags.cf",
         "jbe" | "jna" | "setbe" | "setna" => "cpu.flags.cf || cpu.flags.zf",
-        "jpe" | "setpe" => "cpu.flags.pf",
-        "jpo" | "setpo" => "!cpu.flags.pf",
+        "jpe" | "jp" | "setpe" | "setp" => "cpu.flags.pf",
+        "jpo" | "jnp" | "setpo" | "setnp" => "!cpu.flags.pf",
+        "jo" | "seto" => "cpu.flags.of",
         _ => return None,
     })
 }
@@ -331,28 +339,359 @@ impl<'a> Emitter<'a> {
         self.imports.get(&rva).cloned()
     }
 
+
+
+/// The kind of the arithmetic of the coprocessor: the name without the
+/// p of the end, without the fi of the beginning and without the r of
+/// the end.
+fn fpu_kind(name: &str) -> &str {
+    let mut name = name.trim_end_matches('p');
+    if let Some(rest) = name.strip_prefix("fi") {
+        name = rest;
+    }
+    if name.len() > 1 && name.ends_with('r') {
+        &name[..name.len() - 1]
+    } else {
+        name
+    }
+}
+
+/// True when the arithmetic goes the other way round.
+fn fpu_reversed(name: &str) -> bool {
+    let mut name = name.trim_end_matches('p');
+    if let Some(rest) = name.strip_prefix("fi") {
+        name = rest;
+    }
+    name.len() > 1 && name.ends_with('r')
+}
+
+    /// The code of an instruction of the coprocessor of the numbers.
+    ///
+    /// The game of 1998 does its maths with the coprocessor of the
+    /// processor: the numbers are kept in the runtime, in double
+    /// precision.
+    fn fpu(&self, insn: &Insn) -> Result<Option<Vec<String>>, String> {
+        let mnemonic = insn.mnemonic.as_str();
+        let op = insn.ops.first();
+        // The place of the number in the stack the instruction works on.
+        let stack_index = match op {
+            Some(Op {
+                kind: OpKind::Reg(name),
+                ..
+            }) => {
+                let lower = name.to_ascii_lowercase();
+                match lower.strip_prefix("st") {
+                    Some(rest) => {
+                        let rest = rest.trim_start_matches('(').trim_end_matches(')');
+                        Some(rest.parse::<usize>().map_err(|_| "stack place".to_string())?)
+                    }
+                    None => None,
+                }
+            }
+            _ => None,
+        };
+        let memory = match op {
+            Some(o @ Op {
+                kind: OpKind::Mem { .. },
+                ..
+            }) => Some(o),
+            _ => None,
+        };
+        let address = match memory {
+            Some(o) => self.mem_ref(o)?.address(),
+            None => String::new(),
+        };
+        let size = memory.map(|o| o.size).unwrap_or(8);
+        // The number the memory holds.
+        let number = if mnemonic.starts_with("fi") || mnemonic.starts_with("fist") {
+            match size {
+                8 => format!("cpu.mem.read_u64({address}) as i64 as f64"),
+                4 => format!("cpu.mem.read_u32({address}) as i32 as f64"),
+                2 => format!("cpu.mem.read_u16({address}) as i16 as f64"),
+                _ => format!("cpu.mem.read_u8({address}) as i8 as f64"),
+            }
+        } else {
+            match size {
+                8 => format!("cpu.mem.read_f64({address})"),
+                4 => format!("cpu.mem.read_f32({address}) as f64"),
+                2 => format!("cpu.mem.read_u16({address}) as i16 as f64"),
+                _ => format!("cpu.mem.read_u32({address}) as i32 as f64"),
+            }
+        };
+        // The arithmetic of the stack: the second number goes first.
+        let arithmetic = |kind: &str, left: String, right: String| -> String {
+            match kind {
+                "add" => format!("{left} + {right}"),
+                "sub" => format!("{left} - {right}"),
+                "subr" => format!("{right} - {left}"),
+                "mul" => format!("{left} * {right}"),
+                "div" => format!("{left} / {right}"),
+                "divr" => format!("{right} / {left}"),
+                _ => left,
+            }
+        };
+        let mut code: Vec<String> = Vec::new();
+        match mnemonic {
+            // The numbers that go on the stack and come off it.
+            "fld" => {
+                if let Some(index) = stack_index {
+                    code.push(format!("cpu.fpu.push(cpu.fpu.st({index}));"));
+                } else {
+                    code.push(format!("cpu.fpu.push({number});"));
+                }
+            }
+            "fst" | "fstp" => {
+                if let Some(index) = stack_index {
+                    code.push(format!("cpu.fpu.set({index}, cpu.fpu.st(0));"));
+                } else {
+                    let value = "cpu.fpu.pop()";
+                    let store = match size {
+                        8 => format!("cpu.mem.write_f64({address}, {value});"),
+                        4 => format!("cpu.mem.write_f32({address}, {value} as f32);"),
+                        2 => format!("cpu.mem.write_u16({address}, {value} as i16 as u16);"),
+                        _ => format!("cpu.mem.write_u32({address}, {value} as i32 as u32);"),
+                    };
+                    if mnemonic == "fst" {
+                        let value = "cpu.fpu.st(0)";
+                        let keep = match size {
+                            8 => format!("cpu.mem.write_f64({address}, {value});"),
+                            4 => format!("cpu.mem.write_f32({address}, {value} as f32);"),
+                            2 => format!("cpu.mem.write_u16({address}, {value} as i16 as u16);"),
+                            _ => format!("cpu.mem.write_u32({address}, {value} as i32 as u32);"),
+                        };
+                        code.push(keep);
+                    } else {
+                        code.push(store);
+                    }
+                }
+                if mnemonic == "fstp" {
+                    code.push("let _ = cpu.fpu.pop();".to_string());
+                }
+            }
+            "fild" => code.push(format!("cpu.fpu.push({number});")),
+            "fist" | "fistp" => {
+                let value = "cpu.fpu.pop()";
+                let store = match size {
+                    8 => format!("cpu.mem.write_u64({address}, {value} as i64 as u64);"),
+                    4 => format!("cpu.mem.write_u32({address}, {value} as i32 as u32);"),
+                    2 => format!("cpu.mem.write_u16({address}, {value} as i16 as u16);"),
+                    _ => format!("cpu.mem.write_u8({address}, {value} as i8 as u8);"),
+                };
+                if mnemonic == "fist" {
+                    code.push(format!("cpu.mem.write_u32({address}, cpu.fpu.st(0) as i32 as u32);"));
+                } else {
+                    code.push(store);
+                }
+            }
+            // The arithmetic of the numbers of the memory.
+            "fadd" | "fsub" | "fsubr" | "fmul" | "fdiv" | "fdivr" | "faddp" | "fsubp"
+            | "fsubrp" | "fmulp" | "fdivp" | "fdivrp" | "fiadd" | "fisub" | "fisubr"
+            | "fimul" | "fidiv" | "fidivr" => {
+                let kind = Self::fpu_kind(mnemonic);
+                let (left, right) = if let Some(index) = stack_index {
+                    (
+                        format!("cpu.fpu.st({index})"),
+                        "cpu.fpu.st(0)".to_string(),
+                    )
+                } else if memory.is_some() {
+                    ("cpu.fpu.st(0)".to_string(), number.clone())
+                } else {
+                    ("cpu.fpu.st(1)".to_string(), "cpu.fpu.st(0)".to_string())
+                };
+                let result = if Self::fpu_reversed(mnemonic) {
+                    arithmetic(kind, right, left)
+                } else {
+                    arithmetic(kind, left, right)
+                };
+                // The place of the stack the result goes to.
+                let place = match stack_index {
+                    Some(index) => index.to_string(),
+                    None => {
+                        if memory.is_some() {
+                            "0".to_string()
+                        } else {
+                            "1".to_string()
+                        }
+                    }
+                };
+                code.push(format!("cpu.fpu.set({place}, {result});"));
+                if mnemonic.ends_with('p') {
+                    code.push("let _ = cpu.fpu.pop();".to_string());
+                }
+            }
+            // The comparisons.
+            "fcomp" | "fcompp" | "fcom" | "fucomi" | "fucomip" | "ftst" => {
+                let (left, right) = match mnemonic {
+                    "ftst" => ("cpu.fpu.st(0)".to_string(), "0.0".to_string()),
+                    "fcompp" => ("cpu.fpu.st(0)".to_string(), "cpu.fpu.st(1)".to_string()),
+                    "fcomp" => {
+                        if let Some(index) = stack_index {
+                            ("cpu.fpu.st(0)".to_string(), format!("cpu.fpu.st({index})"))
+                        } else {
+                            ("cpu.fpu.st(0)".to_string(), number.clone())
+                        }
+                    }
+                    _ => {
+                        if let Some(index) = stack_index {
+                            ("cpu.fpu.st(0)".to_string(), format!("cpu.fpu.st({index})"))
+                        } else {
+                            ("cpu.fpu.st(0)".to_string(), "cpu.fpu.st(1)".to_string())
+                        }
+                    }
+                };
+                code.push(format!("cpu.fpu_compare({left}, {right});"));
+                if mnemonic == "fcomp" || mnemonic == "fcompp" || mnemonic == "fcom" {
+                    code.push("let _ = cpu.fpu.pop();".to_string());
+                }
+                if mnemonic == "fcompp" {
+                    code.push("let _ = cpu.fpu.pop();".to_string());
+                }
+                if mnemonic == "fucomip" {
+                    code.push("let _ = cpu.fpu.pop();".to_string());
+                }
+            }
+            // The numbers that come from nowhere.
+            "fchs" => code.push("cpu.fpu.set(0, -cpu.fpu.st(0));".to_string()),
+            "fabs" => code.push("cpu.fpu.set(0, cpu.fpu.st(0).abs());".to_string()),
+            "fsqrt" => code.push("cpu.fpu.set(0, cpu.fpu.st(0).sqrt());".to_string()),
+            "frndint" => code.push("cpu.fpu.set(0, cpu.fpu.st(0).round());".to_string()),
+            "fldz" => code.push("cpu.fpu.push(0.0);".to_string()),
+            "fld1" => code.push("cpu.fpu.push(1.0);".to_string()),
+            "fxch" => {
+                let index = stack_index.ok_or("fxch without a place")?;
+                code.push(format!("cpu.fpu.exchange({index});"));
+            }
+            // The words of the control and of the status.
+            "fnstcw" => code.push(format!("cpu.mem.write_u16({address}, cpu.fpu.control);")),
+            "fldcw" => code.push(format!("cpu.fpu.control = cpu.mem.read_u16({address});")),
+            "fnstsw" => {
+                if memory.is_some() {
+                    code.push(format!("cpu.mem.write_u16({address}, cpu.fpu.status);"));
+                } else {
+                    code.push("cpu.sr16(Reg::Eax, cpu.fpu.status);".to_string());
+                }
+            }
+            "wait" | "fwait" => {}
+            _ => return Ok(None),
+        }
+        Ok(Some(code))
+    }
+
     fn emit_insn(&mut self, insn: &Insn) -> Result<Stmt, String> {
         let mnemonic = insn.mnemonic.as_str();
         let ops = &insn.ops;
 
+        // The coprocessor of the numbers has its own instructions.
+        if let Some(code) = self.fpu(insn)? {
+            return Ok(Stmt::Code(code));
+        }
+
         if let Some(rest) = mnemonic.strip_prefix("rep ") {
-            return self.emit_string(rest, ops, true);
+            return self.emit_string(rest, ops, 1);
         }
         if let Some(rest) = mnemonic.strip_prefix("repe ") {
-            return self.emit_string(rest, ops, true);
+            return self.emit_string(rest, ops, 1);
         }
         if let Some(rest) = mnemonic.strip_prefix("repne ") {
-            return self.emit_string(rest, ops, true);
+            return self.emit_string(rest, ops, 2);
         }
         if matches!(
             mnemonic,
             "movsb" | "movsw" | "movsd" | "stosb" | "stosw" | "stosd" | "scasb" | "scasw"
-                | "scasd"
+                | "scasd" | "cmpsb" | "cmpsw" | "cmpsd"
         ) {
-            return self.emit_string(mnemonic, ops, false);
+            return self.emit_string(mnemonic, ops, 0);
         }
 
         match mnemonic {
+            // The loops: they count and they go on.
+            "loop" | "loope" | "loopne" => {
+                let target = match ops.first() {
+                    Some(Op {
+                        kind: OpKind::Imm(target),
+                        ..
+                    }) => *target as u32,
+                    _ => return Err("loop without a place".into()),
+                };
+                let condition = match mnemonic {
+                    "loope" => "cpu.loop_step() && cpu.flags.zf",
+                    "loopne" => "cpu.loop_step() && !cpu.flags.zf",
+                    _ => "cpu.loop_step()",
+                };
+                Ok(Stmt::CondJump {
+                    condition: condition.to_string(),
+                    target,
+                })
+            }
+            // The frame of a function that is built in one go.
+            "enter" => {
+                let size = match ops.first() {
+                    Some(Op {
+                        kind: OpKind::Imm(value),
+                        ..
+                    }) => *value as u32 & 0xffff,
+                    _ => 0,
+                };
+                Ok(Stmt::Code(vec![format!(
+                    "cpu.push_u32(cpu.r(Reg::Ebp)); cpu.sr(Reg::Ebp, cpu.r(Reg::Esp)); cpu.sr(Reg::Esp, cpu.r(Reg::Esp).wrapping_sub({size}));"
+                )]))
+            }
+            // The little things of the processor.
+            "cwde" => Ok(Stmt::Code(vec![
+                "cpu.sr(Reg::Eax, cpu.r16(Reg::Eax) as i16 as i32 as u32);".to_string(),
+            ])),
+            "cmc" => Ok(Stmt::Code(vec!["cpu.flags.cf = !cpu.flags.cf;".to_string()])),
+            "salc" => Ok(Stmt::Code(vec![
+                "cpu.sr8(Reg::Eax, if cpu.flags.cf { 0xff } else { 0x00 });".to_string(),
+            ])),
+            "cpuid" => Ok(Stmt::Code(vec![
+                "cpu.sr(Reg::Eax, 1); cpu.sr(Reg::Ebx, 0); cpu.sr(Reg::Ecx, 0); cpu.sr(Reg::Edx, 0);".to_string(),
+            ])),
+            "xlatb" => Ok(Stmt::Code(vec![
+                "let __a = cpu.r8(Reg::Eax) as u32; let __v = cpu.mem.read_u8(cpu.r(Reg::Ebx).wrapping_add(__a)); cpu.sr8(Reg::Eax, __v);".to_string(),
+            ])),
+            "fnclex" => Ok(Stmt::Code(vec![])),
+            // The flags that go in and out of the byte of the flags.
+            "sahf" => Ok(Stmt::Code(vec![
+                "cpu.flags_from_ah(cpu.r8h(Reg::Eax));".to_string(),
+            ])),
+            "lahf" => Ok(Stmt::Code(vec![
+                "cpu.sr8h(Reg::Eax, cpu.flags_to_ah());".to_string(),
+            ])),
+            "pushfd" => Ok(Stmt::Code(vec!["cpu.push_u32(cpu.flags_word());".to_string()])),
+            "popfd" => Ok(Stmt::Code(vec![
+                "let __f = cpu.pop_u32(); cpu.flags_from_word(__f);".to_string(),
+            ])),
+            // The product of two numbers, with the two halves.
+            "imul" if ops.len() == 1 => {
+                let source = ops.get(0).ok_or("imul without a source")?;
+                let value = self.read_expr(source)?;
+                Ok(Stmt::Code(vec![format!(
+                    "let (__lo, __hi) = cpu.alu_imul_wide(cpu.r(Reg::Eax), {value}); cpu.sr(Reg::Eax, __lo); cpu.sr(Reg::Edx, __hi);"
+                )]))
+            }
+            "mul" if ops.len() == 1 => {
+                let source = ops.get(0).ok_or("mul without a source")?;
+                let value = self.read_expr(source)?;
+                Ok(Stmt::Code(vec![format!(
+                    "let (__lo, __hi) = cpu.alu_mul_wide(cpu.r(Reg::Eax), {value}); cpu.sr(Reg::Eax, __lo); cpu.sr(Reg::Edx, __hi);"
+                )]))
+            }
+            // The exchange of two places.
+            "xchg" => {
+                let first = self.dest(&ops[0])?;
+                let second = self.dest(&ops[1])?;
+                let one = self.read_dest(&first);
+                let two = self.read_dest(&second);
+                Ok(Stmt::Code(vec![
+                    format!("let __a = {one};"),
+                    format!("let __b = {two};"),
+                    self.write_dest(&first, "__b"),
+                    self.write_dest(&second, "__a"),
+                ]))
+            }
+            // The end of the code: the game puts it between the parts.
+            "int3" => Ok(Stmt::Code(vec![])),
             "mov" | "movzx" => {
                 let source = ops.get(1).ok_or("mov without a source")?;
                 let value = self.read_expr(source)?;
@@ -363,8 +702,8 @@ impl<'a> Emitter<'a> {
                 let source = ops.get(1).ok_or("movsx without a source")?;
                 let value = self.read_expr(source)?;
                 let value = match source.size {
-                    1 => format!("(({value} as i8) as i32 as u32)"),
-                    2 => format!("(({value} as i16) as i32 as u32)"),
+                    1 => format!("({value} as i8) as i32 as u32"),
+                    2 => format!("({value} as i16) as i32 as u32"),
                     _ => value,
                 };
                 let dest = self.dest(&ops[0])?;
@@ -451,7 +790,7 @@ impl<'a> Emitter<'a> {
                     Ok(Stmt::Code(vec![statement, self.write_dest(&dest, "__v")]))
                 }
             }
-            "shl" | "shr" | "sar" => {
+            "shl" | "sal" | "shr" | "sar" | "rol" | "ror" | "rcr" | "rcl" => {
                 let dest = self.dest(&ops[0])?;
                 let size = match &dest {
                     Dest::Reg(_, width, _) => *width,
@@ -467,8 +806,12 @@ impl<'a> Emitter<'a> {
                 };
                 let current = self.read_dest(&dest);
                 let call = match mnemonic {
-                    "shl" => "alu_shl",
+                    "shl" | "sal" => "alu_shl",
                     "shr" => "alu_shr",
+                    "rol" => "alu_rol",
+                    "ror" => "alu_ror",
+                    "rcr" => "alu_rcr",
+                    "rcl" => "alu_rcl",
                     _ => "alu_sar",
                 };
                 Ok(Stmt::Code(vec![
@@ -534,27 +877,6 @@ impl<'a> Emitter<'a> {
                     ]))
                 }
             }
-            "xchg" => {
-                // the exchange of the two bytes of the accumulator
-                let first = match &ops[0].kind {
-                    OpKind::Reg(name) => name.to_ascii_lowercase(),
-                    _ => return Err(format!("xchg {}", insn.op_str)),
-                };
-                let second = match &ops[1].kind {
-                    OpKind::Reg(name) => name.to_ascii_lowercase(),
-                    _ => return Err(format!("xchg {}", insn.op_str)),
-                };
-                if (first == "al" && second == "ah") || (first == "ah" && second == "al") {
-                    Ok(Stmt::Code(vec![
-                        "let __lo = cpu.r8(Reg::Eax);".into(),
-                        "let __hi = cpu.r8h(Reg::Eax);".into(),
-                        "cpu.sr8(Reg::Eax, __hi);".into(),
-                        "cpu.sr8h(Reg::Eax, __lo);".into(),
-                    ]))
-                } else {
-                    Err(format!("xchg {}", insn.op_str))
-                }
-            }
             "jecxz" => match &ops[0].kind {
                 OpKind::Imm(target) => Ok(Stmt::CondJump {
                     condition: "cpu.r(Reg::Ecx) == 0".to_string(),
@@ -581,7 +903,15 @@ impl<'a> Emitter<'a> {
                     }
                 },
             },
-            "ret" => Ok(Stmt::Return),
+            "ret" => match ops.first() {
+                Some(op) => match &op.kind {
+                    // The rules of the calling convention: the function
+                    // takes the arguments off the stack before it goes.
+                    OpKind::Imm(value) => Ok(Stmt::ReturnArgs(*value as u32)),
+                    _ => Ok(Stmt::Return),
+                },
+                None => Ok(Stmt::Return),
+            },
             "call" => match &ops[0].kind {
                 OpKind::Imm(target) => Ok(Stmt::Call {
                     target: *target as u32,
@@ -613,17 +943,17 @@ impl<'a> Emitter<'a> {
     }
 
     /// The string instructions: movs, stos and scas.
-    fn emit_string(&mut self, mnemonic: &str, _ops: &[Op], repeat: bool) -> Result<Stmt, String> {
+    fn emit_string(&mut self, mnemonic: &str, _ops: &[Op], mode: u8) -> Result<Stmt, String> {
         let size = match mnemonic.chars().last() {
             Some('b') => 1,
             Some('w') => 2,
             Some('d') => 4,
             _ => return Err(format!("{mnemonic} is not known")),
         };
-        let count = if repeat {
-            "cpu.r(Reg::Ecx)".to_string()
-        } else {
+        let count = if mode == 0 {
             "1u32".to_string()
+        } else {
+            "cpu.r(Reg::Ecx)".to_string()
         };
         let kind = &mnemonic[..mnemonic.len() - 1];
         match kind {
@@ -639,11 +969,11 @@ impl<'a> Emitter<'a> {
             "scas" => {
                 let value = accumulator(size);
                 Ok(Stmt::Code(vec![format!(
-                    "cpu.string_compare({size}, {count}, {value});"
+                    "cpu.string_scan({size}, {count}, {value}, {mode});"
                 )]))
             }
             "cmps" => Ok(Stmt::Code(vec![format!(
-                "cpu.string_compare_repeat({size}, {count});"
+                "cpu.string_compare_repeat({size}, {count}, {mode});"
             )])),
             other => Err(format!("{other} is not known")),
         }
@@ -678,14 +1008,28 @@ impl<'a> Emitter<'a> {
                     fallthrough = next;
                     terminated = true;
                 }
+                Ok(Stmt::ReturnArgs(amount)) => {
+                    lines.push("let __ret = cpu.pop_u32();".into());
+                    lines.push(format!("let _ = cpu.pop_args({} as usize);", amount / 4));
+                    lines.push("return Flow::Return(__ret);".into());
+                    fallthrough = next;
+                    terminated = true;
+                }
                 Ok(Stmt::Call { target, next }) => {
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
-                    lines.push(format!("crate::guest::run_from(cpu, 0x{target:08X});"));
+                    lines.push(format!("s3_core::run_from(cpu, 0x{target:08X});"));
+                    lines.push(REDIRECT.to_string());
+                    lines.push(format!("s3_runtime::set_ip(0x{next:08X});"));
                     fallthrough = next;
                 }
                 Ok(Stmt::IndirectCall { target, next }) => {
+                    // The target is read before the address of the
+                    // return goes on the stack: the guest may read the
+                    // stack to know where to call.
+                    lines.push(format!("let __target = {target};"));
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
-                    lines.push(format!("crate::guest::run_from(cpu, {target});"));
+                    lines.push("s3_core::run_from(cpu, __target);".into());
+                    lines.push(REDIRECT.to_string());
                     fallthrough = next;
                 }
                 Ok(Stmt::IndirectJump { target }) => {
@@ -698,21 +1042,25 @@ impl<'a> Emitter<'a> {
                     // continues at on the stack, like the call it replaces.
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
                     lines.push(format!(
-                        "crate::win32::call_import(cpu, \"{dll}\", \"{name}\");"
+                        "s3_runtime::win32::call_import(cpu, \"{dll}\", \"{name}\");"
                     ));
+                    lines.push(REDIRECT.to_string());
                     fallthrough = next;
                 }
                 Ok(Stmt::ImportJump { dll, name }) => {
-                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
+                    // The jump to an import is a tail call: the address
+                    // the game comes back to is already on the stack,
+                    // with the arguments of the call below it.
                     lines.push(format!(
-                        "let continuation = crate::win32::call_import(cpu, \"{dll}\", \"{name}\");"
+                        "let continuation = s3_runtime::win32::call_import(cpu, \"{dll}\", \"{name}\");"
                     ));
+                    lines.push(REDIRECT.to_string());
                     lines.push("return Flow::Return(continuation);".into());
                     fallthrough = next;
                     terminated = true;
                 }
                 Err(text) => {
-                    lines.push(format!("crate::unsupported(0x{:08X}u32);", insn.addr));
+                    lines.push(format!("s3_runtime::unsupported(0x{:08X}u32);", insn.addr));
                     self.unsupported
                         .push(format!("0x{:08X}: {}", insn.addr, text));
                     fallthrough = next;
@@ -728,7 +1076,7 @@ impl<'a> Emitter<'a> {
             .collect::<Vec<_>>()
             .join("\n");
         format!(
-            "#[allow(dead_code, unused_variables)]\npub fn bb_{:08X}(cpu: &mut Cpu) -> Flow {{\n{body}\n}}\n",
+            "pub fn bb_{:08X}(cpu: &mut Cpu) -> Flow {{\n{body}\n}}\n",
             block.addr
         )
     }
@@ -740,6 +1088,10 @@ impl<'a> Emitter<'a> {
 /// and the memory of the guest does not have to hold them.
 const TRAMPOLINE_BASE: u32 = 0x7000_0000;
 
+/// The line that stops the game where it is, when an exception has been
+/// taken and the game goes on somewhere else.
+const REDIRECT: &str = "if cpu.redirect.is_some() { return Flow::Redirect; }";
+
 /// How many files the generated code is split into.
 ///
 /// The blocks are the functions of the game, and there are thousands of
@@ -748,11 +1100,14 @@ const TRAMPOLINE_BASE: u32 = 0x7000_0000;
 /// parallel, and the build is a few times faster.
 const PARTS: usize = 16;
 
-/// A file of the generated code.
+/// A piece of the generated code.
 pub struct Part {
-    /// The name of the file, without the extension.
+    /// The name of the piece, without the extension.
     pub name: String,
     pub source: String,
+    /// True when the piece is a crate of its own, and not a file of the
+    /// crate of the game.
+    pub is_crate: bool,
 }
 
 /// Writes the Rust source of the translated game.
@@ -785,15 +1140,31 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
             source,
             "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
         );
-        let _ = writeln!(source, "use crate::{{Cpu, Flow, Reg}};");
+        let _ = writeln!(
+            source,
+            "#![allow(dead_code, non_snake_case, unreachable_code, unused_mut, unused_parens, unused_variables)]"
+        );
+        let _ = writeln!(source, "use s3_runtime::{{Cpu, Flow, Reg}};");
         let _ = writeln!(source);
         for block in group {
             source.push_str(&emitter.emit_block(block));
             source.push('\n');
         }
+        // The blocks of this part, by address. The core reads them all
+        // when the game starts.
+        let _ = writeln!(source, "/// The blocks of this part, by address.");
+        let _ = writeln!(
+            source,
+            "pub const BLOCKS: &[(u32, fn(&mut Cpu) -> Flow)] = &["
+        );
+        for block in group {
+            let _ = writeln!(source, "    (0x{:08X}, bb_{:08X}),", block.addr, block.addr);
+        }
+        let _ = writeln!(source, "];");
         parts.push(Part {
             name: format!("part_{index:02}"),
             source,
+            is_crate: true,
         });
     }
 
@@ -803,34 +1174,76 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         out,
         "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
     );
-    let _ = writeln!(out, "use crate::{{Cpu, Flow}};");
-    for part in &parts {
-        // The path is said, because the parts are next to this file and
-        // not in a folder of their own.
-        let _ = writeln!(out, "#[path = \"{}.rs\"] mod {};", part.name, part.name);
-    }
-    let _ = writeln!(out);
-    for part in &parts {
-        let _ = writeln!(out, "pub use {}::*;", part.name);
-    }
+    let _ = writeln!(out, "use s3_runtime::{{Cpu, Flow}};");
     let _ = writeln!(out);
 
+    // The trampolines: one per import of the game, and one per
+    // function the game asks for at run time.
+    let mut entries: Vec<(u32, String)> = Vec::new();
+    let mut symbols: Vec<(String, u32)> = Vec::new();
+    let mut next = 0u32;
+    for (index, _import) in pe.imports.iter().enumerate() {
+        entries.push((TRAMPOLINE_BASE + next, format!("tramp_{index}")));
+        next += 1;
+    }
+    for (slot, _name) in DIRECTDRAW_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_dd_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::ddraw::dd_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_dd_{slot}")));
+        symbols.push((format!("dd:{slot}"), address));
+        next += 1;
+    }
+    for (slot, _name) in SURFACE_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_sf_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::ddraw::surface_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_sf_{slot}")));
+        symbols.push((format!("surface:{slot}"), address));
+        next += 1;
+    }
+    {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_direct_draw_create(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::ddraw::direct_draw_create(cpu)) }}"
+        );
+        entries.push((address, "dyn_direct_draw_create".to_string()));
+        symbols.push(("DirectDrawCreate".to_string(), address));
+    }
+    {
+        let address = TRAMPOLINE_BASE + next + 1;
+        let _ = writeln!(
+            out,
+            "fn dyn_direct_draw_enumerate(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::ddraw::direct_draw_enumerate(cpu)) }}"
+        );
+        entries.push((address, "dyn_direct_draw_enumerate".to_string()));
+        symbols.push(("DirectDrawEnumerateA".to_string(), address));
+    }
+
+    // The trampolines, by address.
+    let _ = writeln!(out, "/// The trampolines, by address.");
+    let _ = writeln!(out, "static TRAMPOLINES: &[(u32, fn(&mut Cpu) -> Flow)] = &[");
+    for (address, function) in &entries {
+        let _ = writeln!(out, "    (0x{address:08X}, {function}),");
+    }
+    let _ = writeln!(out, "];");
+    let _ = writeln!(out);
     // The blocks of the game, by address. The target of a jump that is
     // only known at run time is looked up here.
     let _ = writeln!(out, "/// The blocks of the game, by address, and the trampolines.");
-    let _ = writeln!(out, "static BLOCKS: &[(u32, fn(&mut Cpu) -> Flow)] = &[");
-    for block in &all {
-        let _ = writeln!(out, "    (0x{:08X}, bb_{:08X}),", block.addr, block.addr);
+    let _ = writeln!(out, "pub fn blocks() -> Vec<(u32, fn(&mut Cpu) -> Flow)> {{");
+    let _ = writeln!(out, "    let mut all = Vec::new();");
+    for part in &parts {
+        let _ = writeln!(out, "    all.extend_from_slice({}::BLOCKS);", part.name);
     }
-    for (index, _import) in pe.imports.iter().enumerate() {
-        let _ = writeln!(
-            out,
-            "    (0x{:08X}, tramp_{}),",
-            TRAMPOLINE_BASE + index as u32,
-            index
-        );
-    }
-    let _ = writeln!(out, "];");
+    let _ = writeln!(out, "    all.extend_from_slice(TRAMPOLINES);");
+    let _ = writeln!(out, "    all");
+    let _ = writeln!(out, "}}");
     let _ = writeln!(out);
     let _ = writeln!(out, "/// The trampolines: one per import of the game.");
     let _ = writeln!(out, "pub const TRAMPOLINE_BASE: u32 = 0x{:08X};", TRAMPOLINE_BASE);
@@ -848,37 +1261,127 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         );
         let _ = writeln!(
             out,
-            "    Flow::Return(crate::win32::call_import(cpu, \"{}\", \"{}\"))",
+            "    Flow::Return(s3_runtime::win32::call_import(cpu, \"{}\", \"{}\"))",
             import.dll, import.name
         );
         let _ = writeln!(out, "}}");
         let _ = writeln!(out);
     }
-    let _ = writeln!(out, "/// The block of an address.");
-    let _ = writeln!(out, "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{");
-    let _ = writeln!(out, "    match BLOCKS.binary_search_by_key(&ip, |(addr, _)| *addr) {{");
-    let _ = writeln!(out, "        Ok(index) => BLOCKS[index].1,");
-    let _ = writeln!(out, "        Err(_) => crate::unsupported_at(cpu, ip),");
-    let _ = writeln!(out, "    }}");
+    let _ = writeln!(out, "/// Says to the runtime the names of the functions the game asks for.");
+    let _ = writeln!(out, "pub fn register_symbols() {{");
+    let _ = writeln!(out, "    s3_runtime::set_guest_run(s3_core::run_from);");
+    for (name, address) in &symbols {
+        let _ = writeln!(out, "    s3_runtime::register_symbol(\"{name}\", 0x{address:08X});");
+    }
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);
-    let _ = writeln!(out, "/// Runs the guest code from an address until it returns.");
-    let _ = writeln!(out, "pub fn run_from(cpu: &mut Cpu, start: u32) -> u32 {{");
-    let _ = writeln!(out, "    let mut ip = start;");
-    let _ = writeln!(out, "    loop {{");
-    let _ = writeln!(out, "        crate::set_eip(ip);");
-    let _ = writeln!(out, "        let block = block_at(cpu, ip);");
-    let _ = writeln!(out, "        match block(cpu) {{");
-    let _ = writeln!(out, "            Flow::Next(next) => ip = next,");
-    let _ = writeln!(out, "            Flow::Return(ret) => return ret,");
-    let _ = writeln!(out, "        }}");
-    let _ = writeln!(out, "    }}");
+    let _ = writeln!(out, "/// Gives the core the blocks of the game.");
+    let _ = writeln!(out, "pub fn register_blocks() {{");
+    let _ = writeln!(out, "    s3_core::register(&blocks());");
     let _ = writeln!(out, "}}");
+    let _ = writeln!(out);
+    // The core: the crate that runs the blocks of the game. It has the
+    // table of the blocks and the loop that runs them, so that the parts
+    // can call it without knowing the crate of the game.
+    let mut core = String::new();
+    let _ = writeln!(
+        core,
+        "// Generated by s3-recomp. Do not edit: every change is lost on the next build."
+    );
+    let _ = writeln!(core, "use s3_runtime::{{Cpu, Flow}};");
+    let _ = writeln!(core, "use std::sync::OnceLock;");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// The blocks of the game, by address.");
+    let _ = writeln!(
+        core,
+        "static BLOCKS: OnceLock<Vec<(u32, fn(&mut Cpu) -> Flow)>> = OnceLock::new();"
+    );
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// Gives the core the blocks of the game.");
+    let _ = writeln!(
+        core,
+        "pub fn register(blocks: &[(u32, fn(&mut Cpu) -> Flow)]) {{"
+    );
+    let _ = writeln!(core, "    let _ = BLOCKS.set(blocks.to_vec());");
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// The blocks of the game, by address.");
+    let _ = writeln!(
+        core,
+        "fn blocks() -> &'static [(u32, fn(&mut Cpu) -> Flow)] {{"
+    );
+    let _ = writeln!(core, "    match BLOCKS.get() {{");
+    let _ = writeln!(core, "        Some(list) => list.as_slice(),");
+    let _ = writeln!(core, "        None => &[],");
+    let _ = writeln!(core, "    }}");
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// Says if an address is the start of a block of the game.");
+    let _ = writeln!(core, "pub fn is_code(ip: u32) -> bool {{");
+    let _ = writeln!(
+        core,
+        "    blocks().binary_search_by_key(&ip, |(addr, _)| *addr).is_ok()"
+    );
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// The block of an address.");
+    let _ = writeln!(
+        core,
+        "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{"
+    );
+    let _ = writeln!(
+        core,
+        "    match blocks().binary_search_by_key(&ip, |(addr, _)| *addr) {{"
+    );
+    let _ = writeln!(core, "        Ok(index) => blocks()[index].1,");
+    let _ = writeln!(core, "        Err(_) => s3_runtime::unsupported_at(cpu, ip),");
+    let _ = writeln!(core, "    }}");
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// Runs the guest code from an address until it returns.");
+    let _ = writeln!(core, "pub fn run_from(cpu: &mut Cpu, start: u32) -> u32 {{");
+    let _ = writeln!(core, "    cpu.depth += 1;");
+    let _ = writeln!(core, "    let mut ip = start;");
+    let _ = writeln!(core, "    let result = loop {{");
+    let _ = writeln!(core, "        s3_runtime::set_eip(ip);");
+    let _ = writeln!(core, "        let block = block_at(cpu, ip);");
+    let _ = writeln!(core, "        match block(cpu) {{");
+    let _ = writeln!(core, "            Flow::Next(next) => ip = next,");
+    let _ = writeln!(core, "            Flow::Return(ret) => {{");
+    let _ = writeln!(core, "                // After an exception has been taken, the");
+    let _ = writeln!(core, "                // game goes on with the addresses that are");
+    let _ = writeln!(core, "                // on its stack.");
+    let _ = writeln!(core, "                if cpu.depth == 1 && cpu.redirect_mode && is_code(ret) {{");
+    let _ = writeln!(core, "                    ip = ret;");
+    let _ = writeln!(core, "                }} else {{");
+    let _ = writeln!(core, "                    break ret;");
+    let _ = writeln!(core, "                }}");
+    let _ = writeln!(core, "            }}");
+    let _ = writeln!(core, "            Flow::Redirect => break 0,");
+    let _ = writeln!(core, "        }}");
+    let _ = writeln!(core, "    }};");
+    let _ = writeln!(core, "    cpu.depth -= 1;");
+    let _ = writeln!(core, "    if cpu.depth == 0 {{");
+    let _ = writeln!(core, "        // The frame that is left takes the exception: the");
+    let _ = writeln!(core, "        // game goes on where the handler of it says.");
+    let _ = writeln!(core, "        if let Some(target) = cpu.redirect.take() {{");
+    let _ = writeln!(core, "            cpu.redirect_mode = true;");
+    let _ = writeln!(core, "            return run_from(cpu, target);");
+    let _ = writeln!(core, "        }}");
+    let _ = writeln!(core, "    }}");
+    let _ = writeln!(core, "    result");
+    let _ = writeln!(core, "}}");
     let _ = writeln!(out);
 
     parts.push(Part {
+        name: "core".to_string(),
+        source: core,
+        is_crate: true,
+    });
+    parts.push(Part {
         name: "guest".to_string(),
         source: out,
+        is_crate: false,
     });
 
     let report = Report {

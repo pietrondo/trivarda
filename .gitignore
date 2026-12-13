@@ -43,6 +43,9 @@ S3_multi.EXE
 *.uif
 *.edm
 
+# The database of the tool that reads the code. It stays on the machine.
+.codegraph/
+
 # Editor and system files
 .DS_Store
 Thumbs.db

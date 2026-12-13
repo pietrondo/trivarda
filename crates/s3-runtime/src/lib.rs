@@ -4,9 +4,17 @@
 //! code needs from the platform lives here: the registers, the flags, the
 //! flat guest memory and the Win32 calls the game makes.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
 
+pub mod ddraw;
+pub mod ddraw_table;
+pub mod fpu;
+pub mod registry;
+pub mod seh;
 pub mod win32;
+pub mod window;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reg {
@@ -68,6 +76,8 @@ pub struct Memory {
     tib: u32,
     scratch_next: u32,
     scratch_end: u32,
+    /// The size of every block of the heap, by its address.
+    sizes: BTreeMap<u32, u32>,
 }
 
 impl Memory {
@@ -90,6 +100,7 @@ impl Memory {
             tib,
             scratch_next: scratch_base,
             scratch_end,
+            sizes: BTreeMap::new(),
         }
     }
 
@@ -113,16 +124,94 @@ impl Memory {
         self.heap_base - 0x1000
     }
 
+    /// The bottom of the stack of the guest: how much room it has under
+    /// its top.
+    pub fn stack_bottom(&self) -> u32 {
+        self.stack_top() - 0x0080_0000
+    }
+
     pub fn size(&self) -> usize {
         self.data.len()
+    }
+
+    /// The start of the heap of the guest.
+    pub fn heap_base(&self) -> u32 {
+        self.heap_base
+    }
+
+    /// The end of the heap of the guest.
+    pub fn heap_end(&self) -> u32 {
+        self.heap_end
     }
 
     fn check(&self, addr: u32, len: usize) -> usize {
         let offset = addr as i64 - self.base as i64;
         if offset < 0 || offset as usize + len > self.data.len() {
+            let mut chain = Vec::new();
+            let stack = CURRENT_ESP.load(Ordering::Relaxed) as i64 - self.base as i64;
+            for step in 0..8 {
+                let at = stack + 4 * step;
+                let value = if at >= 0 && at as usize + 4 <= self.data.len() {
+                    u32::from_le_bytes([
+                        self.data[at as usize],
+                        self.data[at as usize + 1],
+                        self.data[at as usize + 2],
+                        self.data[at as usize + 3],
+                    ])
+                } else {
+                    0
+                };
+                chain.push(format!("0x{value:08X}"));
+            }
+            let regs: Vec<String> = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"]
+                .iter()
+                .enumerate()
+                .map(|(index, name)| {
+                    format!("{}={:08X}", name, CURRENT_REGS[index].load(Ordering::Relaxed))
+                })
+                .collect();
+            let strings: Vec<String> = SCRATCH
+                .lock()
+                .unwrap()
+                .iter()
+                .rev()
+                .take(4)
+                .map(|(at, text)| format!("0x{at:08X}={text}"))
+                .collect();
+            // The memory around the registers, to see what the game meant
+            // to write and what was there instead.
+            let names = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"];
+            let mut around = Vec::new();
+            for index in 0..8 {
+                let at = CURRENT_REGS[index].load(Ordering::Relaxed);
+                let offset = at as i64 - self.base as i64;
+                if offset < 0 || offset as usize + 32 > self.data.len() {
+                    continue;
+                }
+                let words: Vec<String> = (0..8)
+                    .map(|step| {
+                        let at = offset as usize + 4 * step;
+                        format!(
+                            "0x{:08X}",
+                            u32::from_le_bytes([
+                                self.data[at],
+                                self.data[at + 1],
+                                self.data[at + 2],
+                                self.data[at + 3]
+                            ])
+                        )
+                    })
+                    .collect();
+                around.push(format!("{}@0x{at:08X}: {}", names[index], words.join(" ")));
+            }
             panic!(
-                "guest access out of range at 0x{addr:08X}, instruction 0x{:08X}",
-                CURRENT_EIP.load(Ordering::Relaxed)
+                "guest access out of range at 0x{addr:08X}, instruction 0x{:08X}, regs: {}, strings: {}, stack: {}, last: {}, memory: {}",
+                CURRENT_EIP.load(Ordering::Relaxed),
+                regs.join(" "),
+                strings.join(" | "),
+                chain.join(", "),
+                history(),
+                around.join(" | ")
             );
         }
         offset as usize
@@ -136,6 +225,40 @@ impl Memory {
     pub fn read_u16(&self, addr: u32) -> u16 {
         let offset = self.check(addr, 2);
         u16::from_le_bytes([self.data[offset], self.data[offset + 1]])
+    }
+
+    /// Reads eight bytes out of the guest memory.
+    pub fn read_u64(&self, addr: u32) -> u64 {
+        let offset = self.check(addr, 8);
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&self.data[offset..offset + 8]);
+        u64::from_le_bytes(bytes)
+    }
+
+    /// Writes eight bytes into the guest memory.
+    pub fn write_u64(&mut self, addr: u32, value: u64) {
+        let offset = self.check(addr, 8);
+        self.data[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
+    }
+
+    /// Reads a number of the game.
+    pub fn read_f64(&self, addr: u32) -> f64 {
+        f64::from_bits(self.read_u64(addr))
+    }
+
+    /// Writes a number of the game.
+    pub fn write_f64(&mut self, addr: u32, value: f64) {
+        self.write_u64(addr, value.to_bits());
+    }
+
+    /// Reads a small number of the game.
+    pub fn read_f32(&self, addr: u32) -> f32 {
+        f32::from_bits(self.read_u32(addr))
+    }
+
+    /// Writes a small number of the game.
+    pub fn write_f32(&mut self, addr: u32, value: f32) {
+        self.write_u32(addr, value.to_bits());
     }
 
     pub fn read_u32(&self, addr: u32) -> u32 {
@@ -190,6 +313,12 @@ impl Memory {
     pub fn alloc_string(&mut self, text: &str) -> u32 {
         let bytes = text.as_bytes();
         let addr = self.scratch_next;
+        let mut strings = SCRATCH.lock().unwrap();
+        strings.push((addr, text.to_string()));
+        // Only the last ones are kept: the list is only for the fault.
+        if strings.len() > 16 {
+            strings.remove(0);
+        }
         if addr + bytes.len() as u32 + 1 > self.scratch_end {
             panic!("guest scratch area is full");
         }
@@ -201,7 +330,14 @@ impl Memory {
 
     /// Bump allocator for the guest heap.
     pub fn alloc(&mut self, size: u32) -> u32 {
-        let addr = (self.heap_next + 15) & !15;
+        self.alloc_aligned(size, 16)
+    }
+
+    /// Bump allocator that starts the block on the alignment asked for.
+    /// Windows gives the memory of VirtualAlloc on a page, and the game
+    /// counts its pages with that alignment.
+    pub fn alloc_aligned(&mut self, size: u32, align: u32) -> u32 {
+        let addr = (self.heap_next + align - 1) & !(align - 1);
         if addr + size > self.heap_end {
             panic!(
                 "guest heap is full: {size} bytes asked, room left {}",
@@ -209,8 +345,34 @@ impl Memory {
             );
         }
         self.heap_next = addr + size;
+        self.set_size(addr, size);
         addr
     }
+
+    /// Says how big a block of the heap is.
+    pub fn set_size(&mut self, addr: u32, size: u32) {
+        self.sizes.insert(addr, size);
+    }
+
+    /// The size of a block of the heap, if the game has one there.
+    pub fn size_of(&self, addr: u32) -> Option<u32> {
+        self.sizes.get(&addr).copied()
+    }
+}
+
+/// One entry of a folder the game is looking at.
+#[derive(Clone)]
+pub struct Found {
+    pub name: String,
+    pub directory: bool,
+    pub size: u32,
+}
+
+/// A folder the game is looking at, and how far it has gone in it.
+#[derive(Default)]
+pub struct Find {
+    pub entries: Vec<Found>,
+    pub at: usize,
 }
 
 /// The guest CPU state. One instance runs one guest thread.
@@ -221,20 +383,87 @@ pub struct Cpu {
     pub mem: Memory,
     /// The files the game has opened.
     pub files: Vec<Option<std::fs::File>>,
+    /// The files behind the mappings the game has made.
+    pub mappings: Vec<u32>,
     /// The values the guest keeps for every thread, by slot.
     pub tls: Vec<u32>,
+    /// The state of DirectDraw.
+    pub ddraw: ddraw::Ddraw,
+    /// The windows of the game and the messages that come to them.
+    pub window: window::Window,
+    /// The stack of the coprocessor of the numbers.
+    pub fpu: fpu::Fpu,
+    /// The registry of the guest, with the settings of the game.
+    pub registry: registry::Registry,
+    /// The path of the program of the game: it asks where it is.
+    pub game_path: String,
+    /// The folders the game is looking at.
+    pub finds: Vec<Find>,
+    /// The last error the system gave.
+    pub last_error: u32,
+    /// Where the game goes on when an exception has been taken.
+    pub redirect: Option<u32>,
+    /// The game goes on with the addresses of its stack, after an
+    /// exception has been taken.
+    pub redirect_mode: bool,
+    /// How many calls of the game are open.
+    pub depth: u32,
 }
 
 impl Cpu {
     pub fn new(image_base: u32, mem_size: usize) -> Self {
-        Cpu {
+        let mut cpu = Cpu {
             regs: [0; 8],
             eip: 0,
             flags: Flags::default(),
             mem: Memory::new(image_base, mem_size),
             files: Vec::new(),
+            mappings: Vec::new(),
             tls: Vec::new(),
+            ddraw: ddraw::Ddraw::new(),
+            window: window::Window::new(),
+            fpu: fpu::Fpu::new(),
+            registry: registry::Registry::new(),
+            game_path: String::new(),
+            finds: Vec::new(),
+            last_error: 0,
+            redirect: None,
+            redirect_mode: false,
+            depth: 0,
+        };
+        cpu.setup_thread();
+        cpu
+    }
+
+    /// Sets the thread of the guest up: the chain of the exceptions, the
+    /// stack and the process.
+    fn setup_thread(&mut self) {
+        if std::env::var_os("RECOMP_TRACE").is_some() {
+            eprintln!(
+                "memory: base 0x{:08X} size 0x{:X} stack 0x{:08X}-0x{:08X} heap 0x{:08X}-0x{:08X}",
+                self.mem.base(),
+                self.mem.size(),
+                self.mem.stack_bottom(),
+                self.mem.stack_top(),
+                self.mem.heap_base(),
+                self.mem.heap_end()
+            );
         }
+        let tib = self.mem.tib();
+        // The chain of the exceptions starts with the end of the chain.
+        self.mem.write_u32(tib, 0xffff_ffff);
+        // The block of the thread tells where the stack goes: the bottom
+        // of it and its top, where the pointer of the stack starts.
+        self.mem.write_u32(tib + 4, self.mem.stack_bottom());
+        self.mem.write_u32(tib + 8, self.mem.stack_top());
+        // The block of the thread points to itself.
+        self.mem.write_u32(tib + 0x18, tib);
+        // The process of the game.
+        let peb = self.mem.alloc(0x100);
+        self.mem.write_u32(tib + 0x30, peb);
+        self.mem.write_u32(peb + 0x08, self.mem.base());
+        self.mem.write_u32(peb + 0x18, 0x0004_0000);
+        self.mem.write_u32(peb + 0x68, 0);
     }
 
     pub fn r(&self, reg: Reg) -> u32 {
@@ -242,7 +471,25 @@ impl Cpu {
     }
 
     pub fn sr(&mut self, reg: Reg, value: u32) {
+        let old = self.regs[reg.index()];
         self.regs[reg.index()] = value;
+        CURRENT_REGS[reg.index()].store(value, Ordering::Relaxed);
+        if reg == Reg::Esp {
+            // The stack of the guest is kept here, so that a fault says
+            // how the game got there.
+            CURRENT_ESP.store(value, Ordering::Relaxed);
+            // The stack of the guest lives under the heap: if the
+            // pointer goes over its top, something went wrong.
+            let top = self.mem.stack_top();
+            let bottom = self.mem.stack_bottom();
+            if value > top || value < bottom {
+                panic!(
+                    "the stack of the guest jumped to 0x{value:08X}, instruction 0x{:08X}, before: 0x{old:08X}, top: 0x{top:08X}, bottom: 0x{bottom:08X}, last: {}",
+                    CURRENT_EIP.load(Ordering::Relaxed),
+                    history()
+                );
+            }
+        }
     }
 
     /// Effective address of a memory operand.
@@ -612,7 +859,7 @@ impl Cpu {
             self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
         }
-        self.sr(Reg::Ecx, 0);
+        self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(count));
     }
 
     /// The store of the processor: writes a value and steps the pointer.
@@ -628,7 +875,7 @@ impl Cpu {
             }
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
         }
-        self.sr(Reg::Ecx, 0);
+        self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(count));
     }
 
     /// The division of the processor: edx:eax by a divisor.
@@ -678,11 +925,18 @@ impl Cpu {
         value | (1 << (bit & 31))
     }
 
-    /// The compare of the processor: compares a value with memory.
-    pub fn string_compare(&mut self, size: u8, count: u32, value: u32) {
+    /// The scan of a string: it looks for a byte in the memory.
+    ///
+    /// The mode says when the walk stops: 0 after one byte, 1 while the
+    /// bytes are equal, 2 while they are different.
+    pub fn string_scan(&mut self, size: u8, count: u32, value: u32, mode: u8) {
+        if count == 0 {
+            return;
+        }
         let step = size as u32;
         let direction = if self.flags.df { -1i64 } else { 1 };
-        for _ in 0..count {
+        let mut left = count;
+        loop {
             let target = self.r(Reg::Edi);
             let memory = match size {
                 1 => self.mem.read_u8(target) as u32,
@@ -691,16 +945,210 @@ impl Cpu {
             };
             self.alu_sub(memory, value, size, false);
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+            left = left.wrapping_sub(1);
+            self.sr(Reg::Ecx, left);
+            if left == 0 {
+                break;
+            }
+            let equal = self.flags.zf;
+            if mode == 1 && !equal {
+                break;
+            }
+            if mode == 2 && equal {
+                break;
+            }
         }
-        self.sr(Reg::Ecx, 0);
+    }
+
+    /// The flags in the byte of the flags of the processor.
+    pub fn flags_to_ah(&self) -> u8 {
+        let mut ah = 0u8;
+        if self.flags.cf {
+            ah |= 0x01;
+        }
+        if self.flags.pf {
+            ah |= 0x04;
+        }
+        if self.flags.af {
+            ah |= 0x10;
+        }
+        if self.flags.zf {
+            ah |= 0x40;
+        }
+        if self.flags.sf {
+            ah |= 0x80;
+        }
+        ah
+    }
+
+    /// Takes the flags out of the byte of the flags of the processor.
+    pub fn flags_from_ah(&mut self, ah: u8) {
+        self.flags.cf = ah & 0x01 != 0;
+        self.flags.pf = ah & 0x04 != 0;
+        self.flags.af = ah & 0x10 != 0;
+        self.flags.zf = ah & 0x40 != 0;
+        self.flags.sf = ah & 0x80 != 0;
+    }
+
+    /// The flags in a word, the way they are pushed on the stack.
+    pub fn flags_word(&self) -> u32 {
+        let mut word = 0u32;
+        if self.flags.cf {
+            word |= 0x0000_0001;
+        }
+        if self.flags.pf {
+            word |= 0x0000_0004;
+        }
+        if self.flags.af {
+            word |= 0x0000_0010;
+        }
+        if self.flags.zf {
+            word |= 0x0000_0040;
+        }
+        if self.flags.sf {
+            word |= 0x0000_0080;
+        }
+        if self.flags.tf {
+            word |= 0x0000_0100;
+        }
+        if self.flags.df {
+            word |= 0x0000_0400;
+        }
+        if self.flags.of {
+            word |= 0x0000_0800;
+        }
+        word
+    }
+
+    /// Takes the flags out of a word.
+    pub fn flags_from_word(&mut self, word: u32) {
+        self.flags.cf = word & 0x0000_0001 != 0;
+        self.flags.pf = word & 0x0000_0004 != 0;
+        self.flags.af = word & 0x0000_0010 != 0;
+        self.flags.zf = word & 0x0000_0040 != 0;
+        self.flags.sf = word & 0x0000_0080 != 0;
+        self.flags.tf = word & 0x0000_0100 != 0;
+        self.flags.df = word & 0x0000_0400 != 0;
+        self.flags.of = word & 0x0000_0800 != 0;
+    }
+
+    /// The product of two numbers with their sign: the low half and the
+    /// high half.
+    pub fn alu_imul_wide(&mut self, a: u32, b: u32) -> (u32, u32) {
+        let product = (a as i32 as i64) * (b as i32 as i64);
+        let low = product as u32;
+        let high = (product >> 32) as u32;
+        // The sign of the result has to fill the high half.
+        let expected = if product < 0 { 0xffff_ffff } else { 0 };
+        self.flags.cf = high != expected;
+        self.flags.of = self.flags.cf;
+        (low, high)
+    }
+
+    /// The product of two numbers: the low half and the high half.
+    pub fn alu_mul_wide(&mut self, a: u32, b: u32) -> (u32, u32) {
+        let product = (a as u64) * (b as u64);
+        let low = product as u32;
+        let high = (product >> 32) as u32;
+        self.flags.cf = high != 0;
+        self.flags.of = high != 0;
+        (low, high)
+    }
+
+    /// The turn to the left: the bits that come out on the right go in
+    /// on the left.
+    pub fn alu_rol(&mut self, a: u32, count: u32, size: u8) -> u32 {
+        let m = mask(size);
+        let bits = size as u32 * 8;
+        let count = count % bits;
+        let a = a & m;
+        if count == 0 {
+            return a;
+        }
+        let result = ((a << count) | (a >> (bits - count))) & m;
+        self.flags.cf = result & 1 != 0;
+        self.flags.zf = result == 0;
+        self.flags.sf = result & sign_bit(size) != 0;
+        self.flags.pf = parity(result);
+        result
+    }
+
+    /// The turn to the right: the bits that come out on the left go in
+    /// on the right.
+    pub fn alu_ror(&mut self, a: u32, count: u32, size: u8) -> u32 {
+        let m = mask(size);
+        let bits = size as u32 * 8;
+        let count = count % bits;
+        let a = a & m;
+        if count == 0 {
+            return a;
+        }
+        let result = ((a >> count) | (a << (bits - count))) & m;
+        self.flags.cf = result & (1 << (bits - 1)) != 0;
+        self.flags.zf = result == 0;
+        self.flags.sf = result & sign_bit(size) != 0;
+        self.flags.pf = parity(result);
+        result
+    }
+
+    /// The turn to the right through the carry: the bit that comes out
+    /// on the right goes into the carry, and the carry goes in on the
+    /// left.
+    pub fn alu_rcr(&mut self, a: u32, count: u32, size: u8) -> u32 {
+        let m = mask(size);
+        let bits = size as u32 * 8;
+        let mut count = count & 31;
+        if count == 0 {
+            count = bits;
+        }
+        let mut value = a & m;
+        for _ in 0..count {
+            let carry = self.flags.cf;
+            self.flags.cf = value & 1 != 0;
+            value = (value >> 1) | if carry { 1 << (bits - 1) } else { 0 };
+            value &= m;
+        }
+        self.flags.of = (value & sign_bit(size) != 0) != (a & sign_bit(size) != 0);
+        value
+    }
+
+    /// The turn to the left through the carry.
+    pub fn alu_rcl(&mut self, a: u32, count: u32, size: u8) -> u32 {
+        let m = mask(size);
+        let bits = size as u32 * 8;
+        let mut count = count & 31;
+        if count == 0 {
+            count = bits;
+        }
+        let mut value = a & m;
+        for _ in 0..count {
+            let carry = self.flags.cf;
+            self.flags.cf = value & sign_bit(size) != 0;
+            value = (value << 1) | u32::from(carry);
+            value &= m;
+        }
+        self.flags.of = (value & sign_bit(size) != 0) != (a & sign_bit(size) != 0);
+        value
+    }
+
+    /// The step of a loop: it takes one off the counter and says if the
+    /// loop goes on.
+    pub fn loop_step(&mut self) -> bool {
+        let value = self.r(Reg::Ecx).wrapping_sub(1);
+        self.sr(Reg::Ecx, value);
+        value != 0
     }
 
     /// The compare of two strings with repeat: it stops at the first
     /// difference, and the zero flag says if they were equal.
-    pub fn string_compare_repeat(&mut self, size: u8, count: u32) {
+    pub fn string_compare_repeat(&mut self, size: u8, count: u32, mode: u8) {
+        if count == 0 {
+            return;
+        }
         let step = size as u32;
         let direction = if self.flags.df { -1i64 } else { 1 };
-        for _ in 0..count {
+        let mut left = count;
+        loop {
             let source = self.r(Reg::Esi);
             let target = self.r(Reg::Edi);
             let byte = match size {
@@ -716,8 +1164,16 @@ impl Cpu {
             self.alu_sub(byte, other, size, false);
             self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
-            self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(1));
-            if !self.flags.zf {
+            left = left.wrapping_sub(1);
+            self.sr(Reg::Ecx, left);
+            if left == 0 {
+                break;
+            }
+            let equal = self.flags.zf;
+            if mode == 1 && !equal {
+                break;
+            }
+            if mode == 2 && equal {
                 break;
             }
         }
@@ -731,7 +1187,79 @@ pub enum Flow {
     Next(u32),
     /// The address the guest returns to.
     Return(u32),
+    /// An exception has been taken: the game goes on where the handler
+    /// of it says.
+    Redirect,
 }
+
+/// The folder where the launcher keeps the data of the game.
+///
+/// The launcher of the player gives its own folder with RECOMPLAUNCHER_DATA;
+/// our launcher gives the same folder with RECOMP_DATA_DIR.
+pub fn data_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("RECOMP_DATA_DIR")
+        .or_else(|| std::env::var_os("RECOMPLAUNCHER_DATA"))
+        .map(std::path::PathBuf::from)
+}
+
+/// The functions the game can ask for at run time, by name.
+///
+/// The translated program registers them when it starts: the game asks
+/// for them with GetProcAddress, and the answer is the address of a
+/// function of the guest.
+static SYMBOLS: Mutex<Vec<(String, u32)>> = Mutex::new(Vec::new());
+
+/// Says that a function of the guest stands for a name.
+pub fn register_symbol(name: &str, address: u32) {
+    SYMBOLS.lock().unwrap().push((name.to_string(), address));
+}
+
+/// The address of the function that stands for a name.
+pub fn symbol(name: &str) -> Option<u32> {
+    SYMBOLS
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(known, _)| known == name)
+        .map(|(_, address)| *address)
+}
+
+/// Runs the code of the game from an address.
+///
+/// The translated program says where its dispatcher is, when it starts.
+type GuestRun = fn(&mut Cpu, u32) -> u32;
+static GUEST_RUN: Mutex<Option<GuestRun>> = Mutex::new(None);
+
+/// Says where the dispatcher of the translated program is.
+pub fn set_guest_run(dispatcher: GuestRun) {
+    *GUEST_RUN.lock().unwrap() = Some(dispatcher);
+}
+
+/// Runs the code of the game from an address, until it returns.
+pub fn run_guest(cpu: &mut Cpu, start: u32) -> u32 {
+    match *GUEST_RUN.lock().unwrap() {
+        Some(dispatcher) => dispatcher(cpu, start),
+        None => 0,
+    }
+}
+
+/// The stack of the guest, so that a fault says how it got there.
+pub static CURRENT_ESP: AtomicU32 = AtomicU32::new(0);
+
+/// The strings the runtime has handed out to the guest.
+pub static SCRATCH: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+
+/// The registers of the guest, so that a fault says what was in them.
+pub static CURRENT_REGS: [AtomicU32; 8] = [
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+    AtomicU32::new(0),
+];
 
 /// The instruction the guest is running right now.
 ///
@@ -739,9 +1267,32 @@ pub enum Flow {
 /// address is kept here, to be said when something goes wrong.
 pub static CURRENT_EIP: AtomicU32 = AtomicU32::new(0);
 
+/// Says which instruction the guest is running, without keeping
+/// the history of the blocks.
+pub fn set_ip(ip: u32) {
+    CURRENT_EIP.store(ip, Ordering::Relaxed);
+}
+
 /// Says which instruction the guest is running.
 pub fn set_eip(ip: u32) {
     CURRENT_EIP.store(ip, Ordering::Relaxed);
+    let mut last = HISTORY.lock().unwrap();
+    last.push((ip, CURRENT_ESP.load(Ordering::Relaxed)));
+    if last.len() > 32 {
+        last.remove(0);
+    }
+}
+
+/// The last instructions the guest ran, to say how it got there.
+static HISTORY: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
+
+/// The last instructions the guest ran, as a line of text.
+fn history() -> String {
+    let last = HISTORY.lock().unwrap();
+    last.iter()
+        .map(|(ip, stack)| format!("0x{ip:08X}/0x{stack:08X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Stops the game where the recompiler did not get it right yet.
@@ -773,8 +1324,9 @@ pub fn unsupported_at(cpu: &Cpu, addr: u32) -> ! {
         chain.push(format!("0x{value:08X}"));
     }
     panic!(
-        "unsupported instruction at 0x{addr:08X}, stack: {}",
-        chain.join(", ")
+        "unsupported instruction at 0x{addr:08X}, stack: {}, last: {}",
+        chain.join(", "),
+        history()
     );
 }
 
@@ -793,6 +1345,28 @@ mod tests {
         assert_eq!(result, 0);
         assert!(cpu.flags.cf);
         assert!(cpu.flags.zf);
+    }
+
+    #[test]
+    fn rcr_takes_the_carry_in() {
+        let mut cpu = cpu();
+        cpu.flags.cf = true;
+        let result = cpu.alu_rcr(0x8000_0000, 1, 4);
+        assert_eq!(result, 0xC000_0000);
+        assert!(!cpu.flags.cf);
+    }
+
+    #[test]
+    fn scan_stops_at_the_end_of_the_string() {
+        let mut cpu = cpu();
+        cpu.mem.write_bytes(0x0050_0000, b"abc\0");
+        cpu.sr(Reg::Edi, 0x0050_0000);
+        cpu.sr(Reg::Ecx, 0xffff_ffff);
+        cpu.sr8(Reg::Eax, 0);
+        // repne scasb: it walks until the byte it looks for.
+        cpu.string_scan(1, cpu.r(Reg::Ecx), 0, 2);
+        assert_eq!(cpu.r(Reg::Edi), 0x0050_0004);
+        assert_eq!(cpu.r(Reg::Ecx), 0xffff_fffb);
     }
 
     #[test]
@@ -839,6 +1413,50 @@ mod tests {
         cpu.push_u32(0xdead_beef);
         assert_eq!(cpu.pop_u32(), 0xdead_beef);
         assert_eq!(cpu.r(Reg::Esp), 0x0050_0000);
+    }
+
+    #[test]
+    fn the_stack_of_the_numbers_keeps_its_order() {
+        let mut cpu = cpu();
+        cpu.fpu.push(1.0);
+        cpu.fpu.push(2.0);
+        assert_eq!(cpu.fpu.st(0), 2.0);
+        assert_eq!(cpu.fpu.st(1), 1.0);
+        assert_eq!(cpu.fpu.pop(), 2.0);
+        assert_eq!(cpu.fpu.st(0), 1.0);
+        cpu.fpu.set(1, 9.0);
+        assert_eq!(cpu.fpu.st(1), 9.0);
+    }
+
+    #[test]
+    fn the_flags_go_in_and_out_of_the_byte() {
+        let mut machine = cpu();
+        machine.flags.zf = true;
+        machine.flags.sf = true;
+        machine.flags.cf = true;
+        let byte = machine.flags_to_ah();
+        assert_eq!(byte, 0xc1);
+        let mut other = cpu();
+        other.flags_from_ah(byte);
+        assert!(other.flags.zf && other.flags.sf && other.flags.cf);
+    }
+
+    #[test]
+    fn the_product_of_two_numbers_has_two_halves() {
+        let mut cpu = cpu();
+        // The product does not fit in thirty-two bits: the flag says so.
+        let (low, high) = cpu.alu_imul_wide(0x4000_0000, 4);
+        assert_eq!(low, 0);
+        assert_eq!(high, 1);
+        assert!(cpu.flags.cf);
+        // And here it fits.
+        let (low, high) = cpu.alu_imul_wide(0xffff_ffff, 2);
+        assert_eq!(low, 0xffff_fffe);
+        assert_eq!(high, 0xffff_ffff);
+        assert!(!cpu.flags.cf);
+        let (low, high) = cpu.alu_mul_wide(0x0001_0000, 0x0001_0000);
+        assert_eq!(low, 0);
+        assert_eq!(high, 1);
     }
 
     #[test]

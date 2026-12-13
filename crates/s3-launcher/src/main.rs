@@ -19,16 +19,22 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// How many functions the translation takes on. More takes longer.
-const MAX_FUNCTIONS: usize = 2000;
+const MAX_FUNCTIONS: usize = 40000;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("");
     let mut folder: Option<PathBuf> = None;
     let mut language: Option<String> = None;
+    let mut max_functions = MAX_FUNCTIONS;
     for arg in args.iter().skip(2) {
         if let Some(path) = arg.strip_prefix("--game=") {
             folder = Some(PathBuf::from(path));
+            continue;
+        }
+        // How many functions the translation takes on: fewer is faster.
+        if let Some(value) = arg.strip_prefix("--max-functions=") {
+            max_functions = value.parse().unwrap_or(MAX_FUNCTIONS);
             continue;
         }
         if arg.starts_with("--") {
@@ -63,7 +69,9 @@ fn main() {
             gui::run(settings, data_dir);
             Ok(())
         }
-        "prepare" | "setup" => prepare_step(folder.as_deref(), &settings, &data_dir, &args),
+        "prepare" | "setup" => {
+            prepare_step(folder.as_deref(), &settings, &data_dir, &args, max_functions)
+        }
         "detect" | "info" => describe(folder.as_deref(), &settings),
         "run" => start(folder.as_deref(), &settings, &data_dir),
         "home" => show_home(folder.as_deref(), &settings, &data_dir),
@@ -88,6 +96,7 @@ fn prepare_step(
     settings: &config::Settings,
     data_dir: &Path,
     args: &[String],
+    max_functions: usize,
 ) -> Result<(), String> {
     let language = &settings.ui_language;
     let version = env!("CARGO_PKG_VERSION");
@@ -152,7 +161,7 @@ fn prepare_step(
         setup::Step::Line(line) => println!("{line}"),
     };
     let outcome = match &copy {
-        Some(game) => setup::run(game, data_dir, MAX_FUNCTIONS, &cargo, &mut progress)?,
+        Some(game) => setup::run(game, data_dir, max_functions, &cargo, &mut progress)?,
         None => setup::rebuild(data_dir, &cargo, &mut progress)?,
     };
 

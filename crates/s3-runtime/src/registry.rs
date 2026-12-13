@@ -1,0 +1,344 @@
+//! The registry of the guest: the settings the game keeps there.
+//!
+//! The game of 1999 keeps its options in the registry of Windows, under
+//! the key of Blue Byte. Here the registry is a table of values, with
+//! the settings the game expects to find. The names of the keys and of
+//! the values do not care about the case, as in Windows.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The kinds of value the registry holds.
+pub const REG_SZ: u32 = 1;
+pub const REG_BINARY: u32 = 3;
+pub const REG_DWORD: u32 = 4;
+
+/// The answers of Windows the game reads.
+pub const ERROR_SUCCESS: u32 = 0;
+pub const ERROR_FILE_NOT_FOUND: u32 = 2;
+pub const ERROR_MORE_DATA: u32 = 234;
+pub const ERROR_NO_MORE_ITEMS: u32 = 259;
+
+/// The keys of Windows the game can start from.
+const ROOTS: &[(u32, &str)] = &[
+    (0x8000_0000, "HKEY_CLASSES_ROOT"),
+    (0x8000_0001, "HKEY_CURRENT_USER"),
+    (0x8000_0002, "HKEY_LOCAL_MACHINE"),
+    (0x8000_0003, "HKEY_USERS"),
+    (0x8000_0005, "HKEY_CURRENT_CONFIG"),
+];
+
+/// The key of the game, with the settings it reads.
+const GAME_KEY: &str = "HKEY_LOCAL_MACHINE\\Software\\BlueByte\\Siedler3\\1.0";
+
+/// A value of the registry.
+#[derive(Clone)]
+pub struct Value {
+    pub kind: u32,
+    pub data: Vec<u8>,
+}
+
+impl Value {
+    /// A text. The zero that ends it is part of the value, as in Windows.
+    pub fn text(text: &str) -> Value {
+        let mut data = text.as_bytes().to_vec();
+        data.push(0);
+        Value {
+            kind: REG_SZ,
+            data,
+        }
+    }
+
+    pub fn number(value: u32) -> Value {
+        Value {
+            kind: REG_DWORD,
+            data: value.to_le_bytes().to_vec(),
+        }
+    }
+
+    pub fn binary(data: Vec<u8>) -> Value {
+        Value {
+            kind: REG_BINARY,
+            data,
+        }
+    }
+
+    /// The text of the value, without the zero that ends it.
+    pub fn as_text(&self) -> String {
+        let text = String::from_utf8_lossy(&self.data);
+        text.trim_end_matches('\0').to_string()
+    }
+}
+
+/// The registry of the guest.
+pub struct Registry {
+    /// The keys that exist, by their whole path in lower case.
+    keys: BTreeSet<String>,
+    /// The values of every key, by the path of the key and the name.
+    values: BTreeMap<String, BTreeMap<String, Value>>,
+    /// The keys that are open, by the handle the game uses.
+    open: BTreeMap<u32, String>,
+    /// The next handle to give.
+    next: u32,
+}
+
+impl Registry {
+    /// A registry with the settings the game expects.
+    pub fn new() -> Registry {
+        let mut registry = Registry {
+            keys: BTreeSet::new(),
+            values: BTreeMap::new(),
+            open: BTreeMap::new(),
+            next: 0x0001_0000,
+        };
+        let game = GAME_KEY.to_lowercase();
+        let general = format!("{game}\\general");
+        let patches = format!("{game}\\patches");
+        let index = format!("{game}\\index server");
+        registry.make(&general);
+        registry.make(&patches);
+        registry.make(&index);
+        for (name, value) in [
+            ("Playername", Value::text("Player")),
+            ("SingleNumber", Value::text("")),
+            ("SerialNumber", Value::text("")),
+            ("Font", Value::text("MS Sans Serif")),
+            ("Resolution", Value::number(0)),
+            ("NoAlpha", Value::number(0)),
+            ("NoFlip", Value::number(0)),
+            ("FogSpeed", Value::number(1)),
+            ("GDIMouse", Value::number(1)),
+            ("SystemBackBuffer", Value::number(0)),
+            ("WaitVBlank", Value::number(1)),
+            ("ScrollMode", Value::number(0)),
+            ("ScrollSpeed", Value::number(5)),
+            ("SoundFormat", Value::number(1)),
+            ("CDAudio", Value::number(2)),
+            ("VideoFormat", Value::number(1)),
+            ("MessageLevel", Value::number(9)),
+            ("Intro", Value::number(1)),
+            ("Language", Value::number(9)),
+            ("Tips&Tricks", Value::number(1)),
+            ("Plus", Value::number(1)),
+            ("ClanFlag", Value::number(0)),
+            ("Mission", Value::number(1)),
+            ("FontSize", Value::number(15)),
+            ("Newbie", Value::number(0)),
+            ("Gold", Value::number(1)),
+            ("BuildHelp", Value::number(1)),
+            ("GameZoneSelection", Value::number(511)),
+            ("FirstLogon", Value::number(1)),
+            ("BannerId", Value::number(0)),
+            ("BannerSubId", Value::number(0)),
+            ("Campaigns", Value::binary(Vec::new())),
+            ("CampaignsPlus", Value::binary(Vec::new())),
+        ] {
+            registry.set_value_at(&general, name, value);
+        }
+        registry.set_value_at(&patches, "convert", Value::text("0"));
+        // The game asks the key of the patches whether it is in a
+        // patched folder: the value has to be there, its text does not
+        // matter.
+        registry.set_value_at(&patches, "inpatch", Value::text("0"));
+        // The game asks the registry whether DirectDraw is there: the
+        // class of it is under HKEY_CLASSES_ROOT, with the file of the
+        // library in the default value of the key.
+        let library = "C:\\Windows\\SYSTEM\\ddraw.dll";
+        for name in [
+            "clsid\\{0e9f8400-d9a5-11cf-8f4d00804880b189}",
+            "clsid\\{0e9f8400-d9a5-11cf-8f4d-00804880b189}",
+            "clsid\\{d7b70ee0-4340-11cf-b063-0020afc2cd35}",
+        ] {
+            let class = format!("hkey_classes_root\\{name}");
+            registry.set_value_at(&class, "", Value::text(library));
+            registry.set_value_at(&class, "inprocserver32", Value::text(library));
+            registry.set_value_at(&format!("{class}\\inprocserver32"), "", Value::text(library));
+        }
+        // The game asks the class of DirectDraw for the seed of the
+        // network: the value has to be there, its number does not
+        // matter.
+        registry.set_value_at(
+            "hkey_classes_root\\clsid\\{0e9f8400-d9a5-11cf-8f4d00804880b189}",
+            "seed",
+            Value::number(0),
+        );
+        registry
+    }
+
+    /// The whole path of the key a handle stands for.
+    fn path(&self, handle: u32) -> Option<String> {
+        if let Some((_, name)) = ROOTS.iter().find(|(known, _)| *known == handle) {
+            return Some(name.to_lowercase());
+        }
+        self.open.get(&handle).cloned()
+    }
+
+    /// Joins a subkey to the key a handle stands for.
+    fn join(&self, handle: u32, subkey: &str) -> Option<String> {
+        let base = self.path(handle)?;
+        let mut out = base;
+        for part in subkey.split('\\') {
+            if part.is_empty() {
+                continue;
+            }
+            out.push('\\');
+            out.push_str(&part.to_lowercase());
+        }
+        Some(out)
+    }
+
+    /// Makes a key and the keys under it exist.
+    fn make(&mut self, path: &str) {
+        if let Some(index) = path.rfind('\\') {
+            let parent = path[..index].to_string();
+            self.make(&parent);
+        }
+        self.keys.insert(path.to_string());
+        self.values.entry(path.to_string()).or_default();
+    }
+
+    /// Writes a value of a key, by the path of the key.
+    fn set_value_at(&mut self, path: &str, name: &str, value: Value) {
+        self.make(path);
+        self.values
+            .get_mut(path)
+            .expect("the key is there")
+            .insert(name.to_lowercase(), value);
+    }
+
+    /// Gives a handle to a key that is open.
+    fn new_handle(&mut self, path: String) -> u32 {
+        let handle = self.next;
+        self.next += 4;
+        self.open.insert(handle, path);
+        handle
+    }
+
+    /// Opens a key that exists.
+    pub fn open(&mut self, handle: u32, subkey: &str) -> Result<u32, u32> {
+        let path = self.join(handle, subkey).ok_or(ERROR_FILE_NOT_FOUND)?;
+        if !self.keys.contains(&path) {
+            return Err(ERROR_FILE_NOT_FOUND);
+        }
+        Ok(self.new_handle(path))
+    }
+
+    /// Opens a key, making it if it is not there.
+    /// It says if the key was already there.
+    pub fn create(&mut self, handle: u32, subkey: &str) -> Result<(u32, bool), u32> {
+        let path = self.join(handle, subkey).ok_or(ERROR_FILE_NOT_FOUND)?;
+        let existed = self.keys.contains(&path);
+        self.make(&path);
+        Ok((self.new_handle(path), existed))
+    }
+
+    /// Reads a value of a key.
+    pub fn query(&self, handle: u32, name: &str) -> Option<&Value> {
+        let path = self.path(handle)?;
+        self.values.get(&path)?.get(&name.to_lowercase())
+    }
+
+    /// Writes a value of a key.
+    pub fn set_value(&mut self, handle: u32, name: &str, value: Value) -> bool {
+        let Some(path) = self.path(handle) else {
+            return false;
+        };
+        self.set_value_at(&path, name, value);
+        true
+    }
+
+    /// The names of the subkeys of a key.
+    pub fn subkeys(&self, handle: u32) -> Vec<String> {
+        let Some(path) = self.path(handle) else {
+            return Vec::new();
+        };
+        let prefix = format!("{path}\\");
+        let mut names: Vec<String> = self
+            .keys
+            .iter()
+            .filter_map(|key| key.strip_prefix(&prefix))
+            .filter(|rest| !rest.contains('\\'))
+            .map(|rest| rest.to_string())
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// The values of a key, by name.
+    pub fn value_list(&self, handle: u32) -> Vec<(String, Value)> {
+        let Some(path) = self.path(handle) else {
+            return Vec::new();
+        };
+        self.values
+            .get(&path)
+            .map(|values| values.iter().map(|(name, value)| (name.clone(), value.clone())).collect())
+            .unwrap_or_default()
+    }
+
+    /// Closes a key.
+    pub fn close(&mut self, handle: u32) {
+        self.open.remove(&handle);
+    }
+
+    /// Deletes a key and the keys under it.
+    pub fn delete(&mut self, handle: u32, subkey: &str) -> bool {
+        let Some(path) = self.join(handle, subkey) else {
+            return false;
+        };
+        let prefix = format!("{path}\\");
+        self.keys.retain(|key| key != &path && !key.starts_with(&prefix));
+        self.values.retain(|key, _| key != &path && !key.starts_with(&prefix));
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_game_finds_its_settings() {
+        let mut registry = Registry::new();
+        let handle = registry
+            .open(0x8000_0002, "Software\\BlueByte\\Siedler3\\1.0")
+            .unwrap();
+        assert_eq!(
+            registry.subkeys(handle),
+            vec!["general", "index server", "patches"]
+        );
+        let general = registry.open(handle, "General").unwrap();
+        assert_eq!(registry.query(general, "Playername").unwrap().as_text(), "Player");
+        // The values the game asks for and that were not there: the
+        // error of the last one stopped the game.
+        assert!(registry.query(general, "SystemBackBuffer").is_some());
+        assert_eq!(registry.query(general, "Language").unwrap().kind, REG_DWORD);
+    }
+
+    #[test]
+    fn the_names_do_not_care_about_the_case() {
+        let mut registry = Registry::new();
+        assert!(registry
+            .open(0x8000_0002, "software\\BLUEbyte\\siedler3\\1.0")
+            .is_ok());
+    }
+
+    #[test]
+    fn a_key_that_is_not_there_is_not_found() {
+        let mut registry = Registry::new();
+        assert_eq!(
+            registry.open(0x8000_0002, "Software\\Nothing"),
+            Err(ERROR_FILE_NOT_FOUND)
+        );
+    }
+
+    #[test]
+    fn the_values_the_game_writes_come_back() {
+        let mut registry = Registry::new();
+        let handle = registry
+            .open(0x8000_0002, "Software\\BlueByte\\Siedler3\\1.0")
+            .unwrap();
+        let general = registry.open(handle, "General").unwrap();
+        registry.set_value(general, "Playername", Value::text("Pietro"));
+        assert_eq!(registry.query(general, "Playername").unwrap().as_text(), "Pietro");
+    }
+}

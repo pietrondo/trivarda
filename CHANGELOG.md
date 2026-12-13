@@ -1,6 +1,96 @@
 # Changelog
 
+## Not released yet
+
+- The whole game is translated: 29040 functions, 103136 basic blocks and
+  12118296 instructions. The tables of the jumps and the addresses of the
+  methods that the game pushes as numbers are followed too, so nothing
+  of the game is left out.
+- The runtime answers the calls of Windows as Windows does: the locale
+  writes the code page in the buffer of the game, the types of the
+  characters go in the table of the game, the name of the program ends
+  with a zero and the environment comes in wide letters when it is asked
+  in wide letters.
+- The locale of the runtime is the whole one of Windows: the names of the
+  days and of the months, the separators of the numbers, the money and
+  the formats of the dates, with the values of en-US. The C library of
+  the game was stopping on the ones that were missing.
+- The registry of the game is in the runtime: the key of Blue Byte
+  with the settings the game reads and the ones it writes. The game was
+  stopping at the start-up, because it did not find its settings and
+  threw a C++ exception.
+- The sizes of the registry are read and written where Windows writes
+  them: `lpcbData` and `lpcchName` point to the size of the buffer, and
+  the runtime was reading the size of the size. The game was reading
+  the settings at the address 0.
+- The exceptions of C++: the runtime walks the chain of the handlers
+  of the thread, builds the record of the exception and the context of
+  the thread and gives them to the handler of the translated C
+  library, the way Windows does. The game goes on where the handler
+  says.
+- The handlers of the exceptions are found by the translator: the game
+  pushes them right before it sets the chain of the thread, and they
+  were left out when they did not start on a word. The functions that
+  set the chain are only reached by the exceptions themselves, so the
+  translator looks for them by their shape.
+- The game finds its data: it asks where its program is, and the
+  runtime answers with the whole path. The attributes of the files
+  and the listing of the folders are the ones of the machine, and the
+  long path of Windows is understood.
+- The stack of the guest is watched: when it leaves the place where it
+  belongs, the game stops there and says how it got there.
+- The licence of the project is GPL-2.0-or-later, so the code of the
+  other recompilers under GPL-2 can be used.
+- The launcher says where the game program is built, so it can be
+  started by hand too.
+- The code of the game is built as many crates: sixteen crates of
+  blocks, the core that runs them and the runtime, so the compiler
+  works on all of them at the same time. The build of the translated
+  game takes about three minutes.
+- The calls of Windows take their arguments off the stack, the way the
+  game expects: `wsprintfA` and `wvsprintfA` were left to the
+  caller, and the stack of the game went off by twelve bytes at every
+  call. The game was crashing while it wrote the report of its errors.
+- The maps of the multiplayer are found with the name of the mission:
+  the game asks for `448-2-Island 3.map` and the copy of the game has
+  `448-2-island_3.map`. The runtime looks for the file that answers
+  to the name of the mission.
+- The registry of the game has the three values that it asks for and
+  that were not there: `InPatch` of the key of the patches,
+  `SystemBackBuffer` of the general settings and `Seed` of the class
+  of DirectDraw. The query that failed left the error of a file that is
+  not there, and the game threw an exception at the start-up.
+- The size of a block of the heap is the size that was asked for, and a
+  block that grows keeps the content it had: the game asks the size of
+  the blocks thousands of times while it arranges the heap of its
+  library.
+- The memory that `VirtualAlloc` gives starts on a page, as Windows
+  does: the game counts the pages of its own pool with that alignment.
+- A fault of the guest says what the memory around the registers held,
+  so the reason of the fault can be read from the log of the run.
+
 ## 0.1.0, first milestone
+
+- The whole code of the game is translated: 22751 functions, 82980 basic
+  blocks, 1682681 instructions. The functions the game calls without a
+  name (the tables of the objects and the callbacks) are found by
+  reading the pointers of the data of the program.
+- The maths of the processor: the coprocessor of the numbers, with its
+  stack of eight numbers, the multiplications with the two halves, the
+  turns, and the flags that go in and out of the byte of the flags.
+- DirectDraw is in the runtime: the tables of the methods of the
+  version 1.0, the surfaces, the blit and the flip. The picture the game
+  draws is written in the data folder.
+- The window of the launcher shows the game: the picture it draws, and
+  the mouse and the keys of the player go to the game.
+- Every call of Windows the game imports has an answer: the number of
+  the arguments comes from a table, and the calls that do not matter
+  answer with a fixed value.
+- The runtime is a crate of its own: a change in it does not make the
+  whole translated game be built again.
+- The translation of the whole game takes about forty seconds and the
+  build about ten minutes: the code of the game is five megabytes of
+  Rust.
 
 - The translated game compiles again: the generated code is split in
   files, so the compiler works on them in parallel, and the whole build

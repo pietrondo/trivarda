@@ -9,13 +9,11 @@ Rust on the player's machine and runs without Wine and without an emulator.
 </p>
 
 <p align="center">
-<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/pietrondo/the-settlers-3-recomp?label=latest&labelColor=341804&color=FBC433"></a>
+<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"></a>
 <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
 <img alt="Platform: Linux on x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-FBC433?labelColor=341804&logo=linux&logoColor=white">
-<img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804">
+<img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-FBC433?labelColor=341804">
 </p>
-
-![The window of the launcher](docs/window.png)
 
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
@@ -24,35 +22,64 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Status
 
-This is the first milestone. The whole pipeline is in place and works:
+The first milestone is 0.1.0. What came after it is not released yet.
 
-- the window of the launcher finds the copy of the game, checks it,
-  translates it, builds it and starts it,
-- the recompiler reads the game, walks its code from the entry point and
-  writes Rust,
-- the runtime carries the guest state and the Win32 calls the game makes,
-- the translated game is built on the player's machine and started.
+The whole game is translated: 29040 functions, 103136 basic blocks and
+12118296 instructions, in the build measured on 12 December 2026. The
+numbers change with every change of the translator; the report of the
+last run is in `build/report.md`. 350 instructions are still not
+translated, and they are mostly the data of the program, which is never
+run.
 
-**The game does not run yet.** Every instruction the translator walks
-through is translated, and the runtime answers the calls of Windows one
-after the other: the heap, the memory of the program, the locale, the
-environment, the threads. The translated game starts the program of
-Windows and goes on with the game itself.
+The runtime answers the calls of Windows as Windows does:
 
-What stops it now is a jump whose target is only known at run time, the
-tables of the switch of the compiler:
+- the heap, the memory of the program, the environment and the threads,
+- the locale of Windows, all of it, with the values of en-US,
+- the registry of the game: the key of Blue Byte, with the settings the
+  game reads and the ones it writes,
+- the files of the game: the folder of the game for the reads, the data
+  folder of the launcher for the writes,
+- the exceptions of C++: the chain of the handlers of the thread, the
+  record of the exception and the context of the thread.
 
-```
-unsupported instruction at 0x0061EF6A
-```
+The translator finds the handlers of the exceptions, and the functions
+that set the chain, by their shape: the game reaches them only by
+throwing.
 
-With `RECOMP_TRACE=1` the guest says every call of the system it makes,
-with its arguments, so the next one is easy to find.
+DirectDraw is in the runtime too: the tables of the methods of the
+version 1.0, the surfaces, the blit and the flip. The picture the game
+draws is written in the data folder and the window of the launcher
+shows it; the mouse and the keys of the player go to the game.
+
+The launcher finds the copy of the game, checks it, translates it, builds
+it and starts it. It speaks English and Italian, and it says where the
+program of the game is built, so it can be started by hand too.
+
+**The game is not playable yet.** The next stop is the game itself: the
+first picture it draws and the first window it opens.
+
+What is still missing:
+
+- the sounds and the music, with the Miles sound system,
+- the formats of the files of the game: the pictures in `GFX`, the maps
+  and the data in `S3` and `S3QOTA`,
+- the campaigns of *The Settlers III* and of *Quest of the Amazons* from
+  the beginning to the end,
+- the map editor,
+- the multiplayer,
+- the sizes of the monitor, the modes of the game (640x480, 800x600,
+  1024x768) and the widescreen modes, and the surface that goes to the
+  graphics card.
+
+The stack of the guest is watched: when it leaves the place where it
+belongs, the game stops there and says how it got there.
 
 That is the rule of the project: what is not known stops the game loudly
-and says what it was. The [roadmap](docs/roadmap.md) says what is still
-open, and the [translation report](docs/roadmap.md#how-far-the-translation-gets)
-says how far the translation gets with the current build.
+and says what it was. With `RECOMP_TRACE=1` the guest says every call
+of the system it makes, with its arguments, so the next one is easy to
+find. The [roadmap](docs/roadmap.md) says what is still open, and the
+[translation report](docs/roadmap.md#how-far-the-translation-gets) says
+how far the translation gets with the current build.
 
 ## Languages
 
@@ -108,6 +135,8 @@ Under RecompLauncher the data folder is the one it gives the game
 | The settings | `settings.toml` |
 | The translated game | `build/` (the Rust source and the built program) |
 | The translation report | `build/report.md` |
+| The picture of the game | `frame.raw` |
+| What the player does | `input.txt` |
 
 Your game folder is only read. The launcher never writes into it.
 

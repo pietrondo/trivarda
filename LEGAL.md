@@ -3,7 +3,7 @@
 ## What this project ships
 
 Only its own code: the launcher, the recompiler and the runtime, under
-GPL-3.0-or-later. Nothing of *The Settlers III* is in the repository or in
+GPL-2.0-or-later. Nothing of *The Settlers III* is in the repository or in
 a release: no program of the game, no data, no picture, no sound, no video,
 no map, and no tool that copies them out of a copy.
 

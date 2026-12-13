@@ -17,6 +17,7 @@ the one of the
 | `settings` | The language of the launcher and the language of the game, in the launcher's page |
 | `folders` | The build, the saves and the logs of the player |
 | `actions` | Buttons that open the folder of the saves and of the logs |
+| `exit_codes` | What the player reads when the game stops with an error |
 
 ## The data folder
 

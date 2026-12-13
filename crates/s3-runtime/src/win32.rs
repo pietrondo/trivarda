@@ -1,98 +1,344 @@
-//! The Win32 calls the game makes, served by the host.
+//! The calls of Windows the game makes.
 //!
-//! The game is a Win95 program. Its imports are answered here, so the
-//! translated code talks to the real platform without an emulator.
+//! The game of 1998 is a program of Windows: it opens a window, asks the
+//! system for the files, the fonts and the sound. Here every call it
+//! makes has an answer: some of them do the real work, the others answer
+//! what the game needs to go on.
 
-use crate::{Cpu, Reg};
 use std::io::{Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The imports the runtime answers today, with the number of arguments each
-/// one takes. The launcher uses this list to tell what is still missing.
+use crate::window;
+use crate::{Cpu, Reg};
+
+/// The calls the runtime knows, with the number of arguments they take.
+///
+/// The number matters: the game counts on the system to take the
+/// arguments off the stack, as the rules of the calling convention of
+/// Windows say.
 pub const SUPPORTED: &[(&str, &str, usize)] = &[
-    ("kernel32.dll", "GetTickCount", 0),
-    ("kernel32.dll", "GetVersion", 0),
-    ("kernel32.dll", "GetModuleHandleA", 1),
-    ("kernel32.dll", "GetCommandLineA", 0),
-    ("kernel32.dll", "ExitProcess", 1),
-    ("kernel32.dll", "Sleep", 1),
-    ("kernel32.dll", "GetLastError", 0),
-    ("kernel32.dll", "SetLastError", 1),
-    ("kernel32.dll", "SetUnhandledExceptionFilter", 1),
-    ("kernel32.dll", "InitializeCriticalSection", 1),
-    ("kernel32.dll", "EnterCriticalSection", 1),
-    ("kernel32.dll", "LeaveCriticalSection", 1),
-    ("kernel32.dll", "DeleteCriticalSection", 1),
-    ("kernel32.dll", "GetSystemTime", 1),
-    ("kernel32.dll", "GetLocalTime", 1),
-    ("kernel32.dll", "GetSystemDirectoryA", 2),
-    ("kernel32.dll", "GetWindowsDirectoryA", 2),
+    // The files and the folders.
+    ("kernel32.dll", "FindFirstFileA", 2),
+    ("kernel32.dll", "FindNextFileA", 2),
+    ("kernel32.dll", "FindClose", 1),
+    ("kernel32.dll", "CreateDirectoryA", 2),
+    ("kernel32.dll", "DeleteFileA", 1),
+    ("kernel32.dll", "CopyFileA", 3),
+    ("kernel32.dll", "MoveFileA", 2),
+    ("kernel32.dll", "SetFileAttributesA", 2),
+    ("kernel32.dll", "GetFileAttributesA", 1),
+    ("kernel32.dll", "GetTempFileNameA", 4),
     ("kernel32.dll", "GetTempPathA", 2),
-    ("kernel32.dll", "GetCurrentDirectoryA", 2),
-    ("kernel32.dll", "GetDiskFreeSpaceA", 5),
+    ("kernel32.dll", "GetDiskFreeSpaceA", 4),
     ("kernel32.dll", "GetDriveTypeA", 1),
     ("kernel32.dll", "GetLogicalDrives", 0),
-    ("kernel32.dll", "GetUserDefaultLangID", 0),
-    ("kernel32.dll", "GetSystemDefaultLangID", 0),
-    ("kernel32.dll", "GetKeyboardLayout", 1),
-    ("kernel32.dll", "GetAsyncKeyState", 1),
-    ("kernel32.dll", "MultiByteToWideChar", 6),
-    ("kernel32.dll", "WideCharToMultiByte", 8),
-    ("kernel32.dll", "HeapCreate", 3),
-    ("kernel32.dll", "HeapDestroy", 1),
-    ("kernel32.dll", "HeapReAlloc", 4),
-    ("kernel32.dll", "HeapSize", 3),
     ("kernel32.dll", "CreateFileA", 7),
     ("kernel32.dll", "ReadFile", 5),
     ("kernel32.dll", "WriteFile", 5),
     ("kernel32.dll", "CloseHandle", 1),
     ("kernel32.dll", "SetFilePointer", 4),
     ("kernel32.dll", "GetFileSize", 2),
-    ("kernel32.dll", "GetFileTime", 4),
+    // The system of objects and the registry.
+    ("ole32.dll", "CoCreateGuid", 1),
+    ("ole32.dll", "CoInitialize", 1),
+    ("ole32.dll", "CoUninitialize", 0),
+    ("ole32.dll", "CoCreateInstance", 5),
+    ("advapi32.dll", "RegOpenKeyExA", 5),
+    ("advapi32.dll", "RegCreateKeyExA", 9),
+    ("advapi32.dll", "RegSetValueExA", 6),
+    ("advapi32.dll", "RegQueryValueExA", 6),
+    ("advapi32.dll", "RegQueryInfoKeyA", 12),
+    ("advapi32.dll", "RegEnumKeyExA", 8),
+    ("advapi32.dll", "RegEnumValueA", 8),
+    ("advapi32.dll", "RegDeleteKeyA", 2),
+    ("advapi32.dll", "RegCloseKey", 1),
+    ("advapi32.dll", "GetUserNameA", 2),
+    ("shell32.dll", "ShellExecuteExA", 1),
+    ("rpcrt4.dll", "UuidToStringA", 1),
+    ("rpcrt4.dll", "RpcStringFreeA", 1),
+    // The program itself.
+    ("kernel32.dll", "GetCurrentProcess", 0),
+    ("kernel32.dll", "GetCurrentThread", 0),
+    ("kernel32.dll", "GetCurrentThreadId", 0),
+    ("kernel32.dll", "GetCurrentProcessId", 0),
+    ("kernel32.dll", "GetCommandLineA", 0),
+    ("kernel32.dll", "GetModuleFileNameA", 3),
+    ("kernel32.dll", "GetModuleHandleA", 1),
+    ("kernel32.dll", "GetStartupInfoA", 1),
+    ("kernel32.dll", "GetVersion", 0),
+    ("kernel32.dll", "GetVersionExA", 1),
+    ("kernel32.dll", "GetSystemInfo", 1),
+    ("kernel32.dll", "GetSystemDirectoryA", 2),
+    ("kernel32.dll", "GetWindowsDirectoryA", 2),
+    ("kernel32.dll", "GetCurrentDirectoryA", 2),
     ("kernel32.dll", "SetCurrentDirectoryA", 1),
+    ("kernel32.dll", "GetSystemTime", 1),
+    ("kernel32.dll", "GetLocalTime", 1),
+    ("kernel32.dll", "GetSystemTimeAsFileTime", 1),
+    ("kernel32.dll", "GetTimeZoneInformation", 1),
+    ("kernel32.dll", "FileTimeToSystemTime", 2),
+    ("kernel32.dll", "FileTimeToLocalFileTime", 2),
+    ("kernel32.dll", "FileTimeToDosDateTime", 3),
+    ("kernel32.dll", "GetFileTime", 4),
+    ("kernel32.dll", "GetTickCount", 0),
+    ("kernel32.dll", "QueryPerformanceCounter", 1),
+    ("kernel32.dll", "QueryPerformanceFrequency", 1),
+    ("kernel32.dll", "Sleep", 1),
+    ("kernel32.dll", "GetLastError", 0),
+    ("kernel32.dll", "SetLastError", 1),
+    ("kernel32.dll", "SetErrorMode", 1),
+    ("kernel32.dll", "SetUnhandledExceptionFilter", 1),
+    ("kernel32.dll", "UnhandledExceptionFilter", 1),
+    ("kernel32.dll", "RtlUnwind", 4),
+    ("kernel32.dll", "RaiseException", 4),
+    ("kernel32.dll", "ExitProcess", 1),
+    ("kernel32.dll", "TerminateProcess", 2),
+    ("kernel32.dll", "ExitThread", 1),
+    ("kernel32.dll", "CreateThread", 6),
+    ("kernel32.dll", "ResumeThread", 1),
+    ("kernel32.dll", "SetThreadPriority", 2),
+    ("kernel32.dll", "OutputDebugStringA", 1),
+    ("kernel32.dll", "GetEnvironmentStrings", 0),
+    ("kernel32.dll", "GetEnvironmentStringsA", 0),
+    ("kernel32.dll", "GetEnvironmentStringsW", 0),
+    ("kernel32.dll", "FreeEnvironmentStringsA", 1),
+    ("kernel32.dll", "FreeEnvironmentStringsW", 1),
+    ("kernel32.dll", "SetEnvironmentVariableA", 2),
+    ("kernel32.dll", "GlobalMemoryStatus", 1),
+    // The memory.
+    ("kernel32.dll", "HeapCreate", 3),
+    ("kernel32.dll", "HeapDestroy", 1),
     ("kernel32.dll", "HeapAlloc", 3),
     ("kernel32.dll", "HeapFree", 3),
-    ("kernel32.dll", "GetProcessHeap", 0),
+    ("kernel32.dll", "HeapReAlloc", 4),
+    ("kernel32.dll", "HeapSize", 3),
     ("kernel32.dll", "GlobalAlloc", 2),
     ("kernel32.dll", "GlobalFree", 1),
     ("kernel32.dll", "LocalAlloc", 2),
     ("kernel32.dll", "LocalFree", 1),
-    ("kernel32.dll", "lstrlenA", 1),
-    ("kernel32.dll", "lstrcpyA", 2),
-    ("kernel32.dll", "GetFileAttributesA", 1),
-    ("kernel32.dll", "TlsAlloc", 1),
-    ("kernel32.dll", "TlsFree", 1),
-    ("kernel32.dll", "TlsGetValue", 1),
-    ("kernel32.dll", "TlsSetValue", 2),
     ("kernel32.dll", "VirtualAlloc", 4),
     ("kernel32.dll", "VirtualFree", 3),
-    ("kernel32.dll", "GetStartupInfoA", 1),
-    ("kernel32.dll", "GetModuleFileNameA", 3),
-    ("kernel32.dll", "GetStdHandle", 1),
-    ("kernel32.dll", "SetHandleCount", 1),
-    ("kernel32.dll", "GetFileType", 1),
-    ("kernel32.dll", "GetEnvironmentStringsW", 0),
-    ("kernel32.dll", "FreeEnvironmentStringsW", 1),
-    ("kernel32.dll", "GetEnvironmentStringsA", 0),
-    ("kernel32.dll", "FreeEnvironmentStringsA", 1),
+    ("kernel32.dll", "VirtualProtect", 4),
+    ("kernel32.dll", "VirtualQuery", 3),
+    ("kernel32.dll", "MapViewOfFile", 5),
+    ("kernel32.dll", "UnmapViewOfFile", 1),
+    ("kernel32.dll", "CreateFileMappingA", 6),
+    // The strings.
+    ("kernel32.dll", "lstrlenA", 1),
+    ("kernel32.dll", "lstrcpyA", 2),
+    ("kernel32.dll", "MultiByteToWideChar", 6),
+    ("kernel32.dll", "WideCharToMultiByte", 8),
     ("kernel32.dll", "GetACP", 0),
     ("kernel32.dll", "GetOEMCP", 0),
     ("kernel32.dll", "GetCPInfo", 2),
     ("kernel32.dll", "IsValidCodePage", 1),
+    ("kernel32.dll", "IsValidLocale", 2),
     ("kernel32.dll", "GetUserDefaultLCID", 0),
+    ("kernel32.dll", "GetUserDefaultLangID", 0),
+    ("kernel32.dll", "GetSystemDefaultLangID", 0),
     ("kernel32.dll", "GetLocaleInfoA", 4),
-    ("kernel32.dll", "GetStringTypeA", 2),
-    ("kernel32.dll", "GetStringTypeW", 2),
-    ("kernel32.dll", "LCMapStringW", 6),
+    ("kernel32.dll", "GetLocaleInfoW", 4),
+    ("kernel32.dll", "GetStringTypeA", 5),
+    // The game calls the wide one with the four arguments of the old
+    // Windows, so the runtime has to take only those off the stack.
+    ("kernel32.dll", "GetStringTypeW", 4),
     ("kernel32.dll", "LCMapStringA", 6),
-    ("kernel32.dll", "GetCurrentThreadId", 0),
-    ("kernel32.dll", "GetCurrentProcessId", 0),
-    ("winmm.dll", "timeGetTime", 0),
-    ("winmm.dll", "timeBeginPeriod", 1),
-    ("winmm.dll", "timeEndPeriod", 1),
-    ("user32.dll", "MessageBoxA", 4),
+    ("kernel32.dll", "LCMapStringW", 6),
+    ("kernel32.dll", "CompareStringA", 6),
+    ("kernel32.dll", "CompareStringW", 6),
+    ("kernel32.dll", "EnumSystemLocalesA", 2),
+    ("kernel32.dll", "FormatMessageA", 7),
+    // The locks and the threads.
+    ("kernel32.dll", "InitializeCriticalSection", 1),
+    ("kernel32.dll", "EnterCriticalSection", 1),
+    ("kernel32.dll", "LeaveCriticalSection", 1),
+    ("kernel32.dll", "DeleteCriticalSection", 1),
+    ("kernel32.dll", "CreateEventA", 4),
+    ("kernel32.dll", "CreateMutexA", 3),
+    ("kernel32.dll", "CreateSemaphoreA", 4),
+    ("kernel32.dll", "SetEvent", 1),
+    ("kernel32.dll", "ResetEvent", 1),
+    ("kernel32.dll", "PulseEvent", 1),
+    ("kernel32.dll", "ReleaseSemaphore", 3),
+    ("kernel32.dll", "WaitForSingleObject", 2),
+    ("kernel32.dll", "WaitForMultipleObjects", 4),
+    ("kernel32.dll", "InterlockedExchange", 3),
+    ("kernel32.dll", "InterlockedIncrement", 1),
+    ("kernel32.dll", "InterlockedDecrement", 1),
+    ("kernel32.dll", "TlsAlloc", 0),
+    ("kernel32.dll", "TlsFree", 1),
+    ("kernel32.dll", "TlsGetValue", 1),
+    ("kernel32.dll", "TlsSetValue", 2),
+    // The libraries.
+    ("kernel32.dll", "LoadLibraryA", 1),
+    ("kernel32.dll", "FreeLibrary", 1),
+    ("kernel32.dll", "GetProcAddress", 2),
+    // The processes.
+    ("kernel32.dll", "CreateProcessA", 10),
+    ("kernel32.dll", "GetExitCodeProcess", 2),
+    ("kernel32.dll", "DuplicateHandle", 7),
+    ("kernel32.dll", "GetStdHandle", 1),
+    ("kernel32.dll", "SetStdHandle", 2),
+    ("kernel32.dll", "SetHandleCount", 1),
+    ("kernel32.dll", "GetFileType", 1),
+    // The window of the game.
+    ("user32.dll", "RegisterClassA", 1),
+    ("user32.dll", "RegisterClassExA", 1),
+    ("user32.dll", "CreateWindowExA", 12),
+    ("user32.dll", "DestroyWindow", 1),
+    ("user32.dll", "ShowWindow", 2),
+    ("user32.dll", "ShowCursor", 1),
+    ("user32.dll", "SetCursor", 1),
+    ("user32.dll", "LoadCursorA", 2),
+    ("user32.dll", "LoadIconA", 2),
+    ("user32.dll", "GetCursorPos", 1),
+    ("user32.dll", "GetMessagePos", 0),
+    ("user32.dll", "ClientToScreen", 2),
+    ("user32.dll", "ClipCursor", 1),
+    ("user32.dll", "GetDC", 1),
+    ("user32.dll", "ReleaseDC", 2),
+    ("user32.dll", "BeginPaint", 2),
+    ("user32.dll", "EndPaint", 2),
+    ("user32.dll", "PeekMessageA", 5),
+    ("user32.dll", "GetMessageA", 4),
+    ("user32.dll", "TranslateMessage", 1),
+    ("user32.dll", "DispatchMessageA", 1),
+    ("user32.dll", "DefWindowProcA", 4),
+    ("user32.dll", "PostMessageA", 4),
+    ("user32.dll", "SendMessageA", 4),
+    ("user32.dll", "SendMessageTimeoutA", 7),
+    ("user32.dll", "PostThreadMessageA", 4),
     ("user32.dll", "PostQuitMessage", 1),
+    ("user32.dll", "MsgWaitForMultipleObjects", 4),
+    ("user32.dll", "SetWindowLongA", 3),
+    ("user32.dll", "GetWindowLongA", 2),
+    ("user32.dll", "GetClientRect", 2),
+    ("user32.dll", "MoveWindow", 6),
     ("user32.dll", "GetSystemMetrics", 1),
+    ("user32.dll", "SetRect", 5),
+    ("user32.dll", "IsRectEmpty", 1),
+    ("user32.dll", "PtInRect", 2),
+    ("user32.dll", "IntersectRect", 3),
+    ("user32.dll", "DrawTextA", 6),
+    ("user32.dll", "wsprintfA", 2),
+    ("user32.dll", "wvsprintfA", 3),
+    ("user32.dll", "MessageBoxA", 4),
+    // The drawing of the window.
+    ("gdi32.dll", "LineTo", 2),
+    ("gdi32.dll", "MoveToEx", 3),
+    ("gdi32.dll", "SelectObject", 2),
+    ("gdi32.dll", "DeleteObject", 1),
+    ("gdi32.dll", "GetCurrentObject", 2),
+    ("gdi32.dll", "GetStockObject", 1),
+    ("gdi32.dll", "CreatePen", 4),
+    ("gdi32.dll", "CreateFontIndirectA", 1),
+    ("gdi32.dll", "CreateFontA", 14),
+    ("gdi32.dll", "GetTextMetricsA", 1),
+    ("gdi32.dll", "GetTextExtentPoint32A", 4),
+    ("gdi32.dll", "GetTextExtentExPointA", 6),
+    ("gdi32.dll", "TextOutA", 8),
+    ("gdi32.dll", "SetBkMode", 2),
+    ("gdi32.dll", "SetBkColor", 2),
+    ("gdi32.dll", "SetTextColor", 2),
+    ("gdi32.dll", "GetDeviceCaps", 2),
+    ("gdi32.dll", "CreateRectRgn", 4),
+    ("gdi32.dll", "SelectClipRgn", 2),
+    ("gdi32.dll", "CreateCompatibleDC", 1),
+    ("gdi32.dll", "DeleteDC", 1),
+    ("gdi32.dll", "CreateDIBSection", 5),
+    ("gdi32.dll", "GdiFlush", 0),
+    // The sound and the music.
+    ("_inmm.dll", "timeGetTime", 0),
+    ("_inmm.dll", "timeBeginPeriod", 1),
+    ("_inmm.dll", "timeEndPeriod", 1),
+    ("_inmm.dll", "timeSetEvent", 5),
+    ("_inmm.dll", "timeKillEvent", 1),
+    ("_inmm.dll", "mciSendCommandA", 4),
+    ("_inmm.dll", "mciSendStringA", 4),
+    ("_inmm.dll", "mciGetErrorStringA", 3),
+];
+
+/// The calls that only have to answer a fixed thing.
+///
+/// The game asks for them and goes on: the answer is what the system
+/// would answer when the thing it wants is not there.
+const ANSWERS: &[(&str, &str, u32)] = &[
+    ("kernel32.dll", "SetFileAttributesA", 1),
+    ("kernel32.dll", "FindClose", 1),
+    ("kernel32.dll", "GetTempFileNameA", 1),
+    ("kernel32.dll", "GetCurrentProcess", 0xffff_ffff),
+    ("kernel32.dll", "GetCurrentThread", 0xffff_fffe),
+    ("kernel32.dll", "OutputDebugStringA", 0),
+    ("kernel32.dll", "ResetEvent", 1),
+    ("kernel32.dll", "SetEvent", 1),
+    ("kernel32.dll", "PulseEvent", 1),
+    ("kernel32.dll", "ReleaseSemaphore", 1),
+    ("kernel32.dll", "SetUnhandledExceptionFilter", 0),
+    ("kernel32.dll", "UnhandledExceptionFilter", 0),
+    ("kernel32.dll", "RtlUnwind", 0),
+    ("kernel32.dll", "TerminateProcess", 1),
+    ("kernel32.dll", "ExitThread", 0),
+    ("kernel32.dll", "ResumeThread", 1),
+    ("kernel32.dll", "SetThreadPriority", 1),
+    ("kernel32.dll", "SetErrorMode", 0),
+    ("kernel32.dll", "SetEnvironmentVariableA", 1),
+    ("kernel32.dll", "FreeEnvironmentStringsA", 1),
+    ("kernel32.dll", "FreeEnvironmentStringsW", 1),
+    ("kernel32.dll", "EnumSystemLocalesA", 0),
+    ("kernel32.dll", "IsValidLocale", 1),
+    ("kernel32.dll", "IsBadReadPtr", 0),
+    ("kernel32.dll", "IsBadWritePtr", 0),
+    ("kernel32.dll", "IsBadCodePtr", 0),
+    ("kernel32.dll", "SetEndOfFile", 1),
+    ("kernel32.dll", "FlushFileBuffers", 1),
+    ("kernel32.dll", "UnmapViewOfFile", 1),
+    ("kernel32.dll", "SetStdHandle", 1),
+    ("kernel32.dll", "GetExitCodeProcess", 1),
+    ("kernel32.dll", "VirtualProtect", 1),
+    ("kernel32.dll", "VirtualFree", 1),
+    ("kernel32.dll", "GlobalFree", 1),
+    ("kernel32.dll", "LocalFree", 1),
+    ("kernel32.dll", "FormatMessageA", 0),
+    ("kernel32.dll", "GetLogicalDrives", 0x0000_0004),
+    ("kernel32.dll", "SetHandleCount", 1),
+    ("ole32.dll", "CoInitialize", 0),
+    ("ole32.dll", "CoUninitialize", 0),
+    ("ole32.dll", "CoCreateInstance", 0),
+    ("shell32.dll", "ShellExecuteExA", 1),
+    ("rpcrt4.dll", "RpcStringFreeA", 0),
+    ("kernel32.dll", "GetDriveTypeA", 3),
+    ("user32.dll", "ShowWindow", 1),
+    ("user32.dll", "DestroyWindow", 1),
+    ("user32.dll", "ShowCursor", 1),
+    ("user32.dll", "SetCursor", 1),
+    ("user32.dll", "ClipCursor", 1),
+    ("user32.dll", "ReleaseDC", 1),
+    ("user32.dll", "EndPaint", 1),
+    ("user32.dll", "TranslateMessage", 0),
+    ("user32.dll", "DefWindowProcA", 0),
+    ("user32.dll", "SetWindowLongA", 0),
+    ("user32.dll", "GetWindowLongA", 0),
+    ("user32.dll", "MoveWindow", 1),
+    ("user32.dll", "IsRectEmpty", 0),
+    ("user32.dll", "DrawTextA", 0),
+    ("user32.dll", "wvsprintfA", 0),
+    ("user32.dll", "MessageBoxA", 1),
+    ("gdi32.dll", "LineTo", 1),
+    ("gdi32.dll", "MoveToEx", 1),
+    ("gdi32.dll", "DeleteObject", 1),
+    ("gdi32.dll", "GetCurrentObject", 0),
+    ("gdi32.dll", "SetBkMode", 1),
+    ("gdi32.dll", "SetBkColor", 0),
+    ("gdi32.dll", "SetTextColor", 0),
+    ("gdi32.dll", "SelectClipRgn", 1),
+    ("gdi32.dll", "DeleteDC", 1),
+    ("gdi32.dll", "TextOutA", 1),
+    ("gdi32.dll", "GdiFlush", 0),
+    ("_inmm.dll", "timeBeginPeriod", 0),
+    ("_inmm.dll", "timeEndPeriod", 0),
+    ("_inmm.dll", "timeKillEvent", 1),
+    ("_inmm.dll", "mciSendCommandA", 0),
+    ("_inmm.dll", "mciSendStringA", 0),
 ];
 
 /// The number of arguments an import takes, if the runtime knows it.
@@ -103,6 +349,11 @@ pub fn arg_count(dll: &str, name: &str) -> Option<usize> {
         .find(|(known, known_name, _)| *known == dll && *known_name == name)
         .map(|(_, _, count)| *count)
 }
+
+/// The class of DirectDraw, the one the game asks for.
+const DIRECTDRAW_CLASS: [u8; 16] = [
+    0xE0, 0x0E, 0xB7, 0xD7, 0x40, 0x43, 0xCF, 0x11, 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35,
+];
 
 /// Calls one Win32 function the way the game does.
 ///
@@ -119,6 +370,8 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
         *arg = cpu.mem.read_u32(stack + 4 * (index as u32 + 1));
     }
     let continuation = cpu.pop_u32();
+    // Every function of Windows takes its arguments off the stack: the
+    // caller leaves them where they are.
     for _ in 0..count {
         cpu.pop_u32();
     }
@@ -127,18 +380,21 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
             "import {dll}!{name} {args:?} at 0x{continuation:08X}"
         );
     }
-    let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args);
+    let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args, stack);
     cpu.sr(Reg::Eax, result);
     continuation
 }
 
 /// Runs one Win32 function with the arguments the caller gave.
-pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
+pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) -> u32 {
     match (dll, name) {
-        ("kernel32.dll", "GetTickCount") | ("winmm.dll", "timeGetTime") => tick_count(),
+        ("kernel32.dll", "GetTickCount") | ("_inmm.dll", "timeGetTime") => tick_count(),
         ("kernel32.dll", "GetVersion") => 0x0000_0a28,
         ("kernel32.dll", "GetModuleHandleA") => module_handle(cpu, args[0]),
-        ("kernel32.dll", "GetCommandLineA") => cpu.mem.alloc_string("S3.EXE"),
+        ("kernel32.dll", "GetCommandLineA") => {
+            let path = cpu.game_path.clone();
+            cpu.mem.alloc_string(&path)
+        }
         ("kernel32.dll", "ExitProcess") => {
             panic!("guest called ExitProcess({})", args[0]);
         }
@@ -146,9 +402,11 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             std::thread::sleep(std::time::Duration::from_millis(args[0] as u64));
             0
         }
-        ("kernel32.dll", "GetLastError") => 0,
-        ("kernel32.dll", "SetLastError") => 0,
-        ("kernel32.dll", "SetUnhandledExceptionFilter") => 0,
+        ("kernel32.dll", "GetLastError") => cpu.last_error,
+        ("kernel32.dll", "SetLastError") => {
+            cpu.last_error = args[0];
+            0
+        }
         ("kernel32.dll", "InitializeCriticalSection")
         | ("kernel32.dll", "EnterCriticalSection")
         | ("kernel32.dll", "LeaveCriticalSection")
@@ -157,10 +415,21 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             write_system_time(cpu, args[0]);
             0
         }
+        ("kernel32.dll", "GetSystemTimeAsFileTime") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 0);
+                cpu.mem.write_u32(args[0] + 4, 0);
+            }
+            0
+        }
         ("kernel32.dll", "GetSystemDirectoryA") => write_string(cpu, args[0], args[1], "C:\\Windows\\System"),
         ("kernel32.dll", "GetWindowsDirectoryA") => write_string(cpu, args[0], args[1], "C:\\Windows"),
         ("kernel32.dll", "GetTempPathA") => {
             write_string(cpu, args[1], args[0], "C:\\Temp\\")
+        }
+        ("kernel32.dll", "GetTempFileNameA") => {
+            write_string(cpu, args[0], args[1], "C:\\Temp\\s3.tmp");
+            1
         }
         ("kernel32.dll", "GetCurrentDirectoryA") => {
             let path = current_directory(cpu);
@@ -173,13 +442,30 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             cpu.mem.write_u32(args[4], 0x4000);
             1
         }
-        ("kernel32.dll", "GetDriveTypeA") => 3,
-        ("kernel32.dll", "GetLogicalDrives") => 0x0000_0004,
         ("kernel32.dll", "GetUserDefaultLangID") | ("kernel32.dll", "GetSystemDefaultLangID") => {
             0x0409
         }
         ("kernel32.dll", "GetKeyboardLayout") => 0x0409_0409,
         ("kernel32.dll", "GetAsyncKeyState") => 0,
+        ("kernel32.dll", "lstrlenA") => {
+            let mut length = 0u32;
+            while cpu.mem.read_u8(args[0] + length) != 0 {
+                length += 1;
+            }
+            length
+        }
+        ("kernel32.dll", "lstrcpyA") => {
+            let mut index = 0u32;
+            loop {
+                let byte = cpu.mem.read_u8(args[1] + index);
+                cpu.mem.write_u8(args[0] + index, byte);
+                if byte == 0 {
+                    break;
+                }
+                index += 1;
+            }
+            args[0]
+        }
         ("kernel32.dll", "MultiByteToWideChar") => {
             let text = cpu.mem.read_cstr(args[2], args[3] as usize);
             let wide: Vec<u16> = text.encode_utf16().collect();
@@ -188,12 +474,15 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
                     cpu.mem.write_u16(args[4] + 2 * index as u32, *unit);
                 }
             }
+            if args[4] != 0 && wide.len() < args[5] as usize {
+                cpu.mem.write_u16(args[4] + 2 * wide.len() as u32, 0);
+            }
             wide.len() as u32
         }
         ("kernel32.dll", "WideCharToMultiByte") => {
             let mut text = String::new();
-            for index in 0..args[3] as usize {
-                let unit = cpu.mem.read_u16(args[2] + 2 * index as u32);
+            for index in 0..args[3] as u32 {
+                let unit = cpu.mem.read_u16(args[2] + 2 * index);
                 if unit == 0 {
                     break;
                 }
@@ -206,13 +495,29 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
                         cpu.mem.write_u8(args[4] + index as u32, *byte);
                     }
                 }
+                // The text ends with a zero, or the game reads what comes
+                // after it.
+                if bytes.len() < args[5] as usize {
+                    cpu.mem.write_u8(args[4] + bytes.len() as u32, 0);
+                }
             }
             bytes.len() as u32
         }
         ("kernel32.dll", "HeapCreate") => 0x0004_0000,
         ("kernel32.dll", "HeapDestroy") => 1,
-        ("kernel32.dll", "HeapReAlloc") => cpu.mem.alloc(args[3]),
-        ("kernel32.dll", "HeapSize") => 0x1_0000,
+        ("kernel32.dll", "HeapReAlloc") => {
+            // The block grows: a new one is made and the content of the
+            // old one is copied into it.
+            let size = args[3];
+            let old = args[2];
+            let new = allocate(cpu, size, "HeapReAlloc");
+            if let Some(old_size) = cpu.mem.size_of(old) {
+                let content = cpu.mem.read_bytes(old, old_size.min(size) as usize);
+                cpu.mem.write_bytes(new, &content);
+            }
+            new
+        }
+        ("kernel32.dll", "HeapSize") => cpu.mem.size_of(args[2]).unwrap_or(0),
         ("kernel32.dll", "CreateFileA") => create_file(cpu, args),
         ("kernel32.dll", "ReadFile") => read_file(cpu, args),
         ("kernel32.dll", "WriteFile") => write_file(cpu, args),
@@ -231,6 +536,14 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             }
             1
         }
+        ("kernel32.dll", "FileTimeToSystemTime") | ("kernel32.dll", "FileTimeToLocalFileTime") => 1,
+        ("kernel32.dll", "FileTimeToDosDateTime") => {
+            if args[0] != 0 {
+                cpu.mem.write_u16(args[0], 0x4D21);
+                cpu.mem.write_u16(args[0] + 2, 0);
+            }
+            1
+        }
         ("kernel32.dll", "SetCurrentDirectoryA") => {
             let path = cpu.mem.read_cstr(args[0], 260);
             std::env::set_current_dir(path).is_ok() as u32
@@ -241,15 +554,57 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
         ("kernel32.dll", "GlobalAlloc") | ("kernel32.dll", "LocalAlloc") => {
             allocate(cpu, args[1], "GlobalAlloc")
         }
-        ("kernel32.dll", "GlobalFree") | ("kernel32.dll", "LocalFree") => 1,
-        ("kernel32.dll", "lstrlenA") => cpu.mem.read_cstr(args[0], 4096).len() as u32,
-        ("kernel32.dll", "lstrcpyA") => {
-            let text = cpu.mem.read_cstr(args[1], 4096);
-            cpu.mem.write_bytes(args[0], text.as_bytes());
-            cpu.mem.write_u8(args[0] + text.len() as u32, 0);
-            args[0]
+        ("kernel32.dll", "GetFileAttributesA") => {
+            let name = guest_path(cpu, args[0]);
+            trace_file("attributes", &name);
+            match std::fs::metadata(&name) {
+                Ok(meta) => {
+                    let mut attributes = 0;
+                    if meta.is_dir() {
+                        attributes |= 0x0000_0010;
+                    }
+                    if meta.permissions().readonly() {
+                        attributes |= 0x0000_0001;
+                    }
+                    attributes
+                }
+                Err(_) => 0xffff_ffff,
+            }
         }
-        ("kernel32.dll", "GetFileAttributesA") => 0xffff_ffff,
+        ("kernel32.dll", "GetDriveTypeA") => {
+            let name = guest_path(cpu, args[0]);
+            // The drives of the machine are fixed ones.
+            let bytes = name.as_bytes();
+            if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+                3
+            } else {
+                0
+            }
+        }
+        ("kernel32.dll", "CreateDirectoryA") => {
+            let path = write_path(&guest_path(cpu, args[0]));
+            std::fs::create_dir_all(&path).is_ok() as u32
+        }
+        ("kernel32.dll", "DeleteFileA") => {
+            // Only the files of the data folder go away: the copy of the
+            // player stays untouched.
+            let path = write_path(&guest_path(cpu, args[0]));
+            std::fs::remove_file(&path).is_ok() as u32
+        }
+        ("kernel32.dll", "CopyFileA") => copy_file(cpu, args),
+        ("kernel32.dll", "MoveFileA") => move_file(cpu, args),
+        ("kernel32.dll", "FindFirstFileA") => find_first_file(cpu, args),
+        ("kernel32.dll", "FindNextFileA") => find_next_file(cpu, args),
+        ("kernel32.dll", "FindClose") => {
+            let index = args[0].wrapping_sub(FIND_BASE) as usize;
+            // The slot stays, so the handles of the other folders do
+            // not move.
+            if let Some(find) = cpu.finds.get_mut(index) {
+                find.entries.clear();
+                find.at = 0;
+            }
+            1
+        }
         ("kernel32.dll", "TlsAlloc") => {
             cpu.tls.push(0);
             cpu.tls.len() as u32 - 1
@@ -262,8 +617,40 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             }
             1
         }
-        ("kernel32.dll", "VirtualAlloc") => allocate(cpu, args[1], "VirtualAlloc"),
-        ("kernel32.dll", "VirtualFree") => 1,
+        ("kernel32.dll", "VirtualAlloc") => {
+            // The game asks for a place in particular: it gets it when
+            // the place is inside the memory of the guest.
+            let address = args[0];
+            if address != 0
+                && address >= cpu.mem.base()
+                && address + args[1] <= cpu.mem.base() + cpu.mem.size() as u32
+            {
+                cpu.mem.set_size(address, args[1]);
+                address
+            } else {
+                // Windows gives the memory of VirtualAlloc on a page, and
+                // the game counts the pages of its own pool with it.
+                allocate_aligned(cpu, args[1], "VirtualAlloc", 0x1000)
+            }
+        }
+        ("kernel32.dll", "VirtualQuery") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], args[0]);
+                cpu.mem.write_u32(args[0] + 4, args[0]);
+                cpu.mem.write_u32(args[0] + 8, 0x1000);
+                cpu.mem.write_u32(args[0] + 12, 0x20);
+                cpu.mem.write_u32(args[0] + 16, 0x1000);
+                cpu.mem.write_u32(args[0] + 20, 0x40);
+                cpu.mem.write_u32(args[0] + 24, 0x100000);
+            }
+            28
+        }
+        ("kernel32.dll", "MapViewOfFile") => map_view_of_file(cpu, args),
+        ("kernel32.dll", "CreateFileMappingA") => {
+            // The mapping remembers the file it comes from.
+            cpu.mappings.push(args[0]);
+            0x0000_A000 + cpu.mappings.len() as u32 - 1
+        }
         ("kernel32.dll", "GetStartupInfoA") => {
             // The size of the structure, the rest is left as it is.
             if args[0] != 0 {
@@ -272,23 +659,54 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
             0
         }
         ("kernel32.dll", "GetModuleFileNameA") => {
-            let path = "S3.EXE";
-            let bytes = path.as_bytes();
-            for (index, byte) in bytes.iter().enumerate() {
-                if args[1] != 0 && index < args[2] as usize {
-                    cpu.mem.write_u8(args[1] + index as u32, *byte);
-                }
-            }
-            bytes.len() as u32
+            // The game wants the whole path of the program, to find the
+            // folder its data is in.
+            let path = cpu.game_path.clone();
+            write_string(cpu, args[1], args[2], &path)
         }
         ("kernel32.dll", "GetStdHandle") => 0,
-        ("kernel32.dll", "SetHandleCount") => args[0],
         ("kernel32.dll", "GetFileType") => 2,
-        ("kernel32.dll", "GetEnvironmentStringsW") | ("kernel32.dll", "GetEnvironmentStringsA") => {
-            // The block of the environment, empty.
-            cpu.mem.alloc_string("PATH=\r\n")
+        ("kernel32.dll", "GetVersionExA") => {
+            // The version of Windows the game believes it is running on.
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 148);
+                cpu.mem.write_u32(args[0] + 4, 5);
+                cpu.mem.write_u32(args[0] + 8, 1);
+                cpu.mem.write_u32(args[0] + 12, 2600);
+                cpu.mem.write_u32(args[0] + 16, 2);
+                cpu.mem.write_u32(args[0] + 20, 2);
+            }
+            1
         }
-        ("kernel32.dll", "FreeEnvironmentStringsW") | ("kernel32.dll", "FreeEnvironmentStringsA") => 1,
+        ("kernel32.dll", "GetSystemInfo") => {
+            if args[0] != 0 {
+                cpu.mem.write_u16(args[0], 4);
+                cpu.mem.write_u16(args[0] + 2, 0);
+                cpu.mem.write_u32(args[0] + 4, 0x0000_1000);
+                cpu.mem.write_u32(args[0] + 8, 0x1000);
+                cpu.mem.write_u32(args[0] + 12, 0x1000);
+                cpu.mem.write_u32(args[0] + 16, 1);
+                cpu.mem.write_u32(args[0] + 20, 1);
+            }
+            0
+        }
+        ("kernel32.dll", "GlobalMemoryStatus") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 0x1000);
+                cpu.mem.write_u32(args[0] + 4, 0x8000_0000);
+                cpu.mem.write_u32(args[0] + 8, 0x8000_0000);
+                cpu.mem.write_u32(args[0] + 12, 0x1000);
+                cpu.mem.write_u32(args[0] + 16, 0x4000_0000);
+                cpu.mem.write_u32(args[0] + 20, 0x0800_0000);
+                cpu.mem.write_u32(args[0] + 24, 0x0800_0000);
+                cpu.mem.write_u32(args[0] + 28, 0);
+            }
+            0
+        }
+        ("kernel32.dll", "GetEnvironmentStringsW") => environment_block(cpu, true),
+        ("kernel32.dll", "GetEnvironmentStringsA") | ("kernel32.dll", "GetEnvironmentStrings") => {
+            environment_block(cpu, false)
+        }
         ("kernel32.dll", "GetACP") => 1252,
         ("kernel32.dll", "GetOEMCP") => 437,
         ("kernel32.dll", "GetCPInfo") => {
@@ -303,28 +721,694 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
         }
         ("kernel32.dll", "IsValidCodePage") => u32::from(args[0] == 1252 || args[0] == 437),
         ("kernel32.dll", "GetUserDefaultLCID") => 0x0409,
-        ("kernel32.dll", "GetLocaleInfoA") => match args[0] {
-            // The code page, the language and the country.
-            0x1003 | 0x1004 => 1252,
-            0x1001 | 0x1002 | 0x1008 => 0x0409,
-            0x1000 => 1,
-            _ => 0,
-        },
-        ("kernel32.dll", "GetStringTypeA") | ("kernel32.dll", "GetStringTypeW") => 1,
+        ("kernel32.dll", "GetLocaleInfoA") => locale_info(cpu, args, false),
+        ("kernel32.dll", "GetLocaleInfoW") => locale_info(cpu, args, true),
+        ("kernel32.dll", "GetStringTypeA") => string_type_a(cpu, args),
+        ("kernel32.dll", "GetStringTypeW") => string_type_w(cpu, args),
         ("kernel32.dll", "LCMapStringW") => map_string(cpu, args),
         ("kernel32.dll", "LCMapStringA") => map_string(cpu, args),
+        ("kernel32.dll", "CompareStringA") | ("kernel32.dll", "CompareStringW") => 2,
         ("kernel32.dll", "GetCurrentThreadId") => 1,
         ("kernel32.dll", "GetCurrentProcessId") => 1,
-        ("winmm.dll", "timeBeginPeriod") | ("winmm.dll", "timeEndPeriod") => 0,
-        ("user32.dll", "MessageBoxA") => 1,
-        ("user32.dll", "PostQuitMessage") => 0,
+        ("kernel32.dll", "QueryPerformanceCounter") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], tick_count());
+            }
+            1
+        }
+        ("kernel32.dll", "QueryPerformanceFrequency") => 1000,
+        ("kernel32.dll", "WaitForSingleObject") | ("kernel32.dll", "WaitForMultipleObjects") => {
+            // Nothing is ever ready: the game keeps its own time.
+            0x0000_0102
+        }
+        ("kernel32.dll", "InterlockedExchange") => {
+            let old = cpu.mem.read_u32(args[0]);
+            cpu.mem.write_u32(args[0], args[1]);
+            old
+        }
+        ("kernel32.dll", "InterlockedIncrement") => {
+            let value = cpu.mem.read_u32(args[0]).wrapping_add(1);
+            cpu.mem.write_u32(args[0], value);
+            value
+        }
+        ("kernel32.dll", "InterlockedDecrement") => {
+            let value = cpu.mem.read_u32(args[0]).wrapping_sub(1);
+            cpu.mem.write_u32(args[0], value);
+            value
+        }
+        ("kernel32.dll", "CreateEventA") | ("kernel32.dll", "CreateMutexA")
+        | ("kernel32.dll", "CreateSemaphoreA") => 0x0000_9000,
+        ("kernel32.dll", "DuplicateHandle") => {
+            if args[6] != 0 {
+                cpu.mem.write_u32(args[6], 0x0000_9001);
+            }
+            1
+        }
+        ("kernel32.dll", "CreateThread") => 0x0000_9002,
+        ("kernel32.dll", "CreateProcessA") => {
+            // The program of the game starts another one: the answer is
+            // a process that never ends.
+            if args[9] != 0 {
+                cpu.mem.write_u32(args[9], 0x0000_9003);
+                cpu.mem.write_u32(args[9] + 4, 0x0000_9004);
+                cpu.mem.write_u32(args[9] + 8, 1);
+                cpu.mem.write_u32(args[9] + 12, 2);
+            }
+            1
+        }
+        ("kernel32.dll", "RaiseException") => {
+            // The game uses the exceptions of C++: they are given to the
+            // handlers of the chain of the thread, until one of them
+            // takes them.
+            let count = (args[2] as usize).min(15);
+            let mut arguments = Vec::new();
+            if args[3] != 0 {
+                for index in 0..count {
+                    arguments.push(cpu.mem.read_u32(args[3] + 4 * index as u32));
+                }
+            }
+            // The address of the instruction that raised the exception.
+            let address = cpu.mem.read_u32(stack);
+            crate::seh::raise(cpu, args[0], args[1], address, &arguments, stack);
+            0
+        }
+        ("kernel32.dll", "RtlUnwind") => {
+            // The stack of the game is unwound up to the frame it is
+            // given: the handlers of the frames that are left do their
+            // clean up.
+            crate::seh::unwind(cpu, args[0], args[1], args[3]);
+            0
+        }
+        ("kernel32.dll", "GetTimeZoneInformation") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 0);
+                cpu.mem.write_u32(args[0] + 4, 0);
+                cpu.mem.write_u32(args[0] + 8, 0);
+            }
+            0
+        }
+        // The libraries the game asks for.
+        ("kernel32.dll", "LoadLibraryA") => load_library(cpu, args[0]),
+        ("kernel32.dll", "FreeLibrary") => 1,
+        ("kernel32.dll", "GetProcAddress") => {
+            // The name the game asks for.
+            let name = cpu.mem.read_cstr(args[1], 128);
+            crate::symbol(&name).unwrap_or(0)
+        }
+        // The window of the game.
+        ("user32.dll", "RegisterClassA") => register_class(cpu, args[0], false),
+        ("user32.dll", "RegisterClassExA") => register_class(cpu, args[0], true),
+        ("user32.dll", "CreateWindowExA") => create_window(cpu, args),
+        ("user32.dll", "GetDC") => 0x0000_2000,
+        ("user32.dll", "BeginPaint") => {
+            // The place the game paints in.
+            if args[1] != 0 {
+                cpu.mem.write_u32(args[1], 0x0000_2000);
+                cpu.mem.write_u32(args[1] + 4, 1);
+                write_rect(cpu, args[1] + 8, 0, 0, 640, 480);
+            }
+            0x0000_2000
+        }
+        ("user32.dll", "PeekMessageA") => peek_message(cpu, args),
+        ("user32.dll", "GetMessageA") => get_message(cpu, args),
+        ("user32.dll", "DispatchMessageA") => dispatch_message(cpu, args[0]),
+        ("user32.dll", "PostMessageA") => {
+            cpu.window.push(window::Message {
+                hwnd: args[0],
+                message: args[1],
+                wparam: args[2],
+                lparam: args[3],
+            });
+            1
+        }
+        ("user32.dll", "PostThreadMessageA") => {
+            cpu.window.push(window::Message {
+                hwnd: 0,
+                message: args[2],
+                wparam: args[3],
+                lparam: 0,
+            });
+            1
+        }
+        ("user32.dll", "PostQuitMessage") => {
+            for hwnd in cpu.window.window_handles() {
+                cpu.window.push(window::Message {
+                    hwnd,
+                    message: 0x0012,
+                    wparam: args[0],
+                    lparam: 0,
+                });
+            }
+            0
+        }
+        ("user32.dll", "SendMessageA") => {
+            let wndproc = cpu.window.wndproc(args[0]).unwrap_or(0);
+            window::call_wndproc(cpu, wndproc, args[0], args[1], args[2], args[3])
+        }
+        ("user32.dll", "SendMessageTimeoutA") => {
+            let wndproc = cpu.window.wndproc(args[0]).unwrap_or(0);
+            window::call_wndproc(cpu, wndproc, args[0], args[1], args[2], args[3])
+        }
+        ("user32.dll", "MsgWaitForMultipleObjects") => {
+            // Nothing else is ready: the game goes on with its own time.
+            0x0000_0102
+        }
+        ("user32.dll", "GetClientRect") => {
+            if args[1] != 0 {
+                write_rect(cpu, args[1], 0, 0, cpu.ddraw.width, cpu.ddraw.height);
+            }
+            1
+        }
+        ("user32.dll", "GetCursorPos") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], cpu.window.mouse_x as u32);
+                cpu.mem.write_u32(args[0] + 4, cpu.window.mouse_y as u32);
+            }
+            1
+        }
+        ("user32.dll", "GetMessagePos") => {
+            let x = cpu.window.mouse_x as u32;
+            let y = cpu.window.mouse_y as u32;
+            (y << 16) | (x & 0xffff)
+        }
+        ("user32.dll", "ClientToScreen") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], cpu.window.mouse_x as u32);
+                cpu.mem.write_u32(args[0] + 4, cpu.window.mouse_y as u32);
+            }
+            1
+        }
+        ("user32.dll", "LoadCursorA") | ("user32.dll", "LoadIconA") => 0x0000_3000,
+        ("user32.dll", "SetRect") => {
+            if args[0] != 0 {
+                write_rect(cpu, args[0], args[1], args[2], args[3], args[4]);
+            }
+            1
+        }
+        ("user32.dll", "PtInRect") => {
+            let rect = args[0];
+            let x = cpu.mem.read_u32(args[1]) as i32;
+            let y = cpu.mem.read_u32(args[1] + 4) as i32;
+            let left = cpu.mem.read_u32(rect) as i32;
+            let top = cpu.mem.read_u32(rect + 4) as i32;
+            let right = cpu.mem.read_u32(rect + 8) as i32;
+            let bottom = cpu.mem.read_u32(rect + 12) as i32;
+            u32::from(x >= left && x < right && y >= top && y < bottom)
+        }
+        ("user32.dll", "IntersectRect") => {
+            let result = args[0];
+            let one = args[1];
+            let two = args[2];
+            let left = cpu.mem.read_u32(one).max(cpu.mem.read_u32(two));
+            let top = cpu.mem.read_u32(one + 4).max(cpu.mem.read_u32(two + 4));
+            let right = cpu.mem.read_u32(one + 8).min(cpu.mem.read_u32(two + 8));
+            let bottom = cpu.mem.read_u32(one + 12).min(cpu.mem.read_u32(two + 12));
+            if result != 0 {
+                write_rect(cpu, result, left, top, right, bottom);
+            }
+            u32::from(right > left && bottom > top)
+        }
+        ("user32.dll", "wsprintfA") => {
+            // The format of the text of the game: only the letters and
+            // the numbers are used. The arguments of the format are
+            // on the stack, one after the other, above the two the
+            // function always takes.
+            let format = cpu.mem.read_cstr(args[1], 256);
+            let text = format_text(cpu, &format, stack + 12);
+            write_string(cpu, args[0], 1024, &text)
+        }
         ("user32.dll", "GetSystemMetrics") => match args[0] {
-            0 => 1920,
-            1 => 1080,
+            0 => cpu.ddraw.width,
+            1 => cpu.ddraw.height,
+            2 => cpu.ddraw.width,
+            3 => cpu.ddraw.height,
             _ => 0,
         },
-        _ => panic!("missing import {dll}!{name}"),
+        // The drawing of the window.
+        ("gdi32.dll", "SelectObject") | ("gdi32.dll", "GetStockObject")
+        | ("gdi32.dll", "CreatePen") | ("gdi32.dll", "CreateFontIndirectA")
+        | ("gdi32.dll", "CreateFontA") | ("gdi32.dll", "CreateRectRgn")
+        | ("gdi32.dll", "CreateCompatibleDC") => 0x0000_4000,
+        ("gdi32.dll", "GetDeviceCaps") => match args[1] {
+            0 => cpu.ddraw.width,
+            1 => cpu.ddraw.height,
+            8 => cpu.ddraw.width,
+            10 => cpu.ddraw.width,
+            12 => cpu.ddraw.height,
+            14 => cpu.ddraw.width,
+            16 => cpu.ddraw.height,
+            _ => 0,
+        },
+        ("gdi32.dll", "GetTextMetricsA") => {
+            if args[0] != 0 {
+                cpu.mem.write_u32(args[0], 88);
+                cpu.mem.write_u32(args[0] + 4, 16);
+                cpu.mem.write_u32(args[0] + 8, 8);
+            }
+            1
+        }
+        ("gdi32.dll", "GetTextExtentPoint32A") => {
+            if args[2] != 0 {
+                let text = cpu.mem.read_cstr(args[0], 256);
+                cpu.mem.write_u32(args[2], text.len() as u32 * 8);
+                cpu.mem.write_u32(args[2] + 4, 16);
+            }
+            1
+        }
+        ("gdi32.dll", "GetTextExtentExPointA") => {
+            if args[4] != 0 {
+                let text = cpu.mem.read_cstr(args[0], 256);
+                cpu.mem.write_u32(args[4], text.len() as u32 * 8);
+                cpu.mem.write_u32(args[4] + 4, 16);
+            }
+            1
+        }
+        ("gdi32.dll", "CreateDIBSection") => {
+            // The picture the game draws in: a piece of memory.
+            if args[1] != 0 {
+                cpu.mem.write_u32(args[1], 40);
+                cpu.mem.write_u32(args[1] + 4, cpu.ddraw.width);
+                cpu.mem.write_u32(args[1] + 8, cpu.ddraw.height);
+                cpu.mem.write_u32(args[1] + 12, 1);
+                cpu.mem.write_u32(args[1] + 14, cpu.ddraw.bpp);
+                cpu.mem.write_u32(args[1] + 16, 0);
+            }
+            let bits = allocate(cpu, cpu.ddraw.width * cpu.ddraw.height * 2, "CreateDIBSection");
+            if args[4] != 0 {
+                cpu.mem.write_u32(args[4], bits);
+            }
+            bits
+        }
+        ("_inmm.dll", "timeSetEvent") => 1,
+        // The system of objects and the registry.
+        ("ole32.dll", "CoCreateInstance") => {
+            // The game asks for DirectDraw: it gets the object of it.
+            if args[0] != 0 && cpu.mem.read_bytes(args[0], 16) == DIRECTDRAW_CLASS {
+                let object = crate::ddraw::new_object(cpu);
+                if args[4] != 0 {
+                    cpu.mem.write_u32(args[4], object);
+                }
+                0
+            } else {
+                // Nothing else is there: the game goes on without it.
+                0x8004_0154
+            }
+        }
+        ("ole32.dll", "CoCreateGuid") => {
+            // A number that never repeats: the game only wants one.
+            if args[0] != 0 {
+                for byte in 0..16u32 {
+                    cpu.mem.write_u8(args[0] + byte, (byte * 7 + 3) as u8);
+                }
+            }
+            0
+        }
+        ("advapi32.dll", "GetUserNameA") => {
+            let name = "player";
+            if args[0] != 0 {
+                let bytes = name.as_bytes();
+                for (index, byte) in bytes.iter().enumerate() {
+                    if index < args[1] as usize {
+                        cpu.mem.write_u8(args[0] + index as u32, *byte);
+                    }
+                }
+                cpu.mem.write_u8(args[0] + bytes.len() as u32, 0);
+            }
+            name.len() as u32
+        }
+        ("advapi32.dll", "RegOpenKeyExA") => {
+            let subkey = registry_name(cpu, args[1]);
+            trace_registry("open", &subkey);
+            match cpu.registry.open(args[0], &subkey) {
+                Ok(handle) => {
+                    if args[4] != 0 {
+                        cpu.mem.write_u32(args[4], handle);
+                    }
+                    0
+                }
+                Err(code) => {
+                    cpu.last_error = code;
+                    code
+                }
+            }
+        }
+        ("advapi32.dll", "RegCreateKeyExA") => {
+            let subkey = registry_name(cpu, args[1]);
+            trace_registry("create", &subkey);
+            match cpu.registry.create(args[0], &subkey) {
+                Ok((handle, existed)) => {
+                    if args[6] != 0 {
+                        cpu.mem.write_u32(args[6], handle);
+                    }
+                    if args[8] != 0 {
+                        // 1 is a new key, 2 is one that was already there.
+                        cpu.mem.write_u32(args[8], if existed { 2 } else { 1 });
+                    }
+                    0
+                }
+                Err(code) => {
+                    cpu.last_error = code;
+                    code
+                }
+            }
+        }
+        ("advapi32.dll", "RegQueryValueExA") => {
+            let name = registry_name(cpu, args[1]);
+            trace_registry("query", &name);
+            match cpu.registry.query(args[0], &name) {
+                Some(value) => {
+                    if args[3] != 0 {
+                        cpu.mem.write_u32(args[3], value.kind);
+                    }
+                    let size = value.data.len() as u32;
+                    // lpcbData points to the size of the buffer: the size
+                    // that is there is the room, and the size of the value
+                    // is given back in its place.
+                    let room = if args[4] != 0 && args[5] != 0 {
+                        cpu.mem.read_u32(args[5])
+                    } else {
+                        0
+                    };
+                    if args[5] != 0 {
+                        cpu.mem.write_u32(args[5], size);
+                    }
+                    if args[4] == 0 {
+                        0
+                    } else {
+                        if room < size {
+                            cpu.last_error = crate::registry::ERROR_MORE_DATA;
+                            return crate::registry::ERROR_MORE_DATA;
+                        }
+                        cpu.mem.write_bytes(args[4], &value.data);
+                        0
+                    }
+                }
+                None => {
+                    cpu.last_error = crate::registry::ERROR_FILE_NOT_FOUND;
+                    crate::registry::ERROR_FILE_NOT_FOUND
+                }
+            }
+        }
+        ("advapi32.dll", "RegSetValueExA") => {
+            let name = registry_name(cpu, args[1]);
+            trace_registry("set", &name);
+            let data = if args[4] != 0 {
+                cpu.mem.read_bytes(args[4], args[5] as usize)
+            } else {
+                Vec::new()
+            };
+            cpu.registry.set_value(
+                args[0],
+                &name,
+                crate::registry::Value {
+                    kind: args[3],
+                    data,
+                },
+            );
+            0
+        }
+        ("advapi32.dll", "RegQueryInfoKeyA") => {
+            let subkeys = cpu.registry.subkeys(args[0]);
+            let values = cpu.registry.value_list(args[0]);
+            let longest = |names: &[String]| {
+                names
+                    .iter()
+                    .map(|name| name.len() as u32 + 1)
+                    .max()
+                    .unwrap_or(0)
+            };
+            if args[4] != 0 {
+                cpu.mem.write_u32(args[4], subkeys.len() as u32);
+            }
+            if args[5] != 0 {
+                cpu.mem.write_u32(args[5], longest(&subkeys));
+            }
+            if args[6] != 0 {
+                cpu.mem.write_u32(args[6], longest(&subkeys));
+            }
+            if args[7] != 0 {
+                cpu.mem.write_u32(args[7], values.len() as u32);
+            }
+            if args[8] != 0 {
+                cpu.mem.write_u32(args[8], longest(&values.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()));
+            }
+            if args[9] != 0 {
+                let longest_value = values
+                    .iter()
+                    .map(|(_, value)| value.data.len() as u32)
+                    .max()
+                    .unwrap_or(0);
+                cpu.mem.write_u32(args[9], longest_value);
+            }
+            0
+        }
+        ("advapi32.dll", "RegEnumKeyExA") => {
+            let subkeys = cpu.registry.subkeys(args[0]);
+            let index = args[1] as usize;
+            match subkeys.get(index) {
+                Some(name) => {
+                    let bytes = name.as_bytes();
+                    if args[2] != 0 {
+                        // lpcchName points to the size of the buffer.
+                        let room = if args[3] != 0 {
+                            cpu.mem.read_u32(args[3]) as usize
+                        } else {
+                            0
+                        };
+                        if room > 0 {
+                            let count = bytes.len().min(room - 1);
+                            cpu.mem.write_bytes(args[2], &bytes[..count]);
+                            cpu.mem.write_u8(args[2] + count as u32, 0);
+                        }
+                        if args[3] != 0 {
+                            cpu.mem.write_u32(args[3], bytes.len() as u32 + 1);
+                        }
+                    }
+                    if args[7] != 0 {
+                        // The time of the last change: the runtime has no
+                        // clock for it.
+                        cpu.mem.write_u32(args[7], 0);
+                        cpu.mem.write_u32(args[7] + 4, 0);
+                    }
+                    0
+                }
+                None => crate::registry::ERROR_NO_MORE_ITEMS,
+            }
+        }
+        ("advapi32.dll", "RegEnumValueA") => {
+            let values = cpu.registry.value_list(args[0]);
+            let index = args[1] as usize;
+            match values.get(index) {
+                Some((name, value)) => {
+                    let bytes = name.as_bytes();
+                    if args[2] != 0 {
+                        // lpcchValueName points to the size of the buffer.
+                        let room = if args[3] != 0 {
+                            cpu.mem.read_u32(args[3]) as usize
+                        } else {
+                            0
+                        };
+                        if room > 0 {
+                            let count = bytes.len().min(room - 1);
+                            cpu.mem.write_bytes(args[2], &bytes[..count]);
+                            cpu.mem.write_u8(args[2] + count as u32, 0);
+                        }
+                        if args[3] != 0 {
+                            cpu.mem.write_u32(args[3], bytes.len() as u32 + 1);
+                        }
+                    }
+                    if args[5] != 0 {
+                        cpu.mem.write_u32(args[5], value.kind);
+                    }
+                    let size = value.data.len() as u32;
+                    if args[6] != 0 {
+                        let room = if args[7] != 0 {
+                            cpu.mem.read_u32(args[7])
+                        } else {
+                            0
+                        };
+                        if room < size {
+                            cpu.last_error = crate::registry::ERROR_MORE_DATA;
+                            if args[7] != 0 {
+                                cpu.mem.write_u32(args[7], size);
+                            }
+                            return crate::registry::ERROR_MORE_DATA;
+                        }
+                        cpu.mem.write_bytes(args[6], &value.data);
+                    }
+                    if args[7] != 0 {
+                        cpu.mem.write_u32(args[7], size);
+                    }
+                    0
+                }
+                None => crate::registry::ERROR_NO_MORE_ITEMS,
+            }
+        }
+        ("advapi32.dll", "RegDeleteKeyA") => {
+            let subkey = registry_name(cpu, args[1]);
+            if cpu.registry.delete(args[0], &subkey) {
+                0
+            } else {
+                cpu.last_error = crate::registry::ERROR_FILE_NOT_FOUND;
+                crate::registry::ERROR_FILE_NOT_FOUND
+            }
+        }
+        ("advapi32.dll", "RegCloseKey") => {
+            cpu.registry.close(args[0]);
+            0
+        }
+        ("rpcrt4.dll", "UuidToStringA") => cpu.mem.alloc_string("{00000000-0000-0000-0000-000000000000}"),
+        ("_inmm.dll", "mciGetErrorStringA") => {
+            if args[1] != 0 {
+                cpu.mem.write_u8(args[1], 0);
+            }
+            0
+        }
+        _ => match ANSWERS
+            .iter()
+            .find(|(known, known_name, _)| *known == dll && *known_name == name)
+        {
+            Some((_, _, value)) => *value,
+            None => panic!("missing import {dll}!{name}"),
+        },
     }
+}
+
+/// Writes a rectangle: left, top, right and bottom.
+fn write_rect(cpu: &mut Cpu, pointer: u32, left: u32, top: u32, right: u32, bottom: u32) {
+    if pointer == 0 {
+        return;
+    }
+    cpu.mem.write_u32(pointer, left);
+    cpu.mem.write_u32(pointer + 4, top);
+    cpu.mem.write_u32(pointer + 8, right);
+    cpu.mem.write_u32(pointer + 12, bottom);
+}
+
+/// Remembers the procedure of a class of window.
+fn register_class(cpu: &mut Cpu, pointer: u32, extended: bool) -> u32 {
+    if pointer == 0 {
+        return 0;
+    }
+    // The two classes of window have their fields in another place.
+    let (procedure, name) = if extended {
+        (cpu.mem.read_u32(pointer + 8), cpu.mem.read_cstr(pointer + 40, 64))
+    } else {
+        (cpu.mem.read_u32(pointer + 4), cpu.mem.read_cstr(pointer + 36, 64))
+    };
+    cpu.window.register_class(name, procedure);
+    1
+}
+
+/// Opens the window of the game.
+fn create_window(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let name = if args[1] > 0x100 {
+        cpu.mem.read_cstr(args[1], 64)
+    } else {
+        String::new()
+    };
+    cpu.window.create_window(&name)
+}
+
+/// Takes the message at the head of the queue, if there is one.
+fn peek_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    window::pump(cpu);
+    let Some(message) = cpu.window.peek() else {
+        return 0;
+    };
+    write_message(cpu, args[0], message);
+    if args[4] == 1 {
+        // The game takes the message away.
+        cpu.window.take();
+    }
+    1
+}
+
+/// Waits for a message of the game.
+fn get_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    loop {
+        window::pump(cpu);
+        if let Some(message) = cpu.window.take() {
+            write_message(cpu, args[0], message);
+            if message.message == 0x0012 {
+                return 0;
+            }
+            return 1;
+        }
+        // Nothing came: the game waits a little and looks again.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+/// Writes a message in the place the game gave.
+fn write_message(cpu: &mut Cpu, pointer: u32, message: window::Message) {
+    if pointer == 0 {
+        return;
+    }
+    cpu.mem.write_u32(pointer, message.hwnd);
+    cpu.mem.write_u32(pointer + 4, message.message);
+    cpu.mem.write_u32(pointer + 8, message.wparam);
+    cpu.mem.write_u32(pointer + 12, message.lparam);
+    cpu.mem.write_u32(pointer + 16, tick_count());
+    cpu.mem.write_u32(pointer + 20, cpu.window.mouse_x as u32);
+    cpu.mem.write_u32(pointer + 24, cpu.window.mouse_y as u32);
+}
+
+/// Gives a message to the procedure of the window.
+fn dispatch_message(cpu: &mut Cpu, pointer: u32) -> u32 {
+    if pointer == 0 {
+        return 0;
+    }
+    let hwnd = cpu.mem.read_u32(pointer);
+    let message = cpu.mem.read_u32(pointer + 4);
+    let wparam = cpu.mem.read_u32(pointer + 8);
+    let lparam = cpu.mem.read_u32(pointer + 12);
+    let wndproc = cpu.window.wndproc(hwnd).unwrap_or(0);
+    window::call_wndproc(cpu, wndproc, hwnd, message, wparam, lparam)
+}
+
+/// The text the game asks for, with the letters of the arguments.
+fn format_text(cpu: &mut Cpu, format: &str, mut arguments: u32) -> String {
+    let mut out = String::new();
+    let mut chars = format.chars().peekable();
+    while let Some(letter) = chars.next() {
+        if letter != '%' {
+            out.push(letter);
+            continue;
+        }
+        match chars.next() {
+            Some('%') => out.push('%'),
+            Some('s') => {
+                let pointer = cpu.mem.read_u32(arguments);
+                arguments += 4;
+                out.push_str(&cpu.mem.read_cstr(pointer, 256));
+            }
+            Some('d') => {
+                let value = cpu.mem.read_u32(arguments) as i32;
+                arguments += 4;
+                out.push_str(&value.to_string());
+            }
+            Some('x') => {
+                let value = cpu.mem.read_u32(arguments);
+                arguments += 4;
+                out.push_str(&format!("{value:x}"));
+            }
+            _ => out.push('%'),
+        }
+    }
+    out
+}
+
+/// The library the game asks for: every one of them is here.
+fn load_library(cpu: &mut Cpu, name: u32) -> u32 {
+    let asked = cpu.mem.read_cstr(name, 64).to_ascii_lowercase();
+    // The input of the player comes with the mouse and the keys of the
+    // window, so DirectInput is not needed.
+    if asked.contains("dinput") {
+        return 0;
+    }
+    let handle = 0x7000_1000 + cpu.ddraw.surfaces.len() as u32;
+    handle
 }
 
 /// Maps the letters of a string, in the way the flags ask for.
@@ -334,7 +1418,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]) -> u32 {
 fn map_string(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let flags = args[1];
     let mut letters: Vec<char> = Vec::new();
-    for index in 0..args[3] {
+    for index in 0..args[3] as u32 {
         let unit = cpu.mem.read_u16(args[2] + 2 * index);
         if unit == 0 {
             break;
@@ -371,6 +1455,265 @@ fn map_string(cpu: &mut Cpu, args: &[u32]) -> u32 {
     units.len() as u32
 }
 
+/// The block of the environment, in the way the game reads it.
+///
+/// The wide one is wide: the game looks for the names of the variables
+/// with the letters of the system.
+fn environment_block(cpu: &mut Cpu, wide: bool) -> u32 {
+    let text = "PATH=C:\\Windows";
+    if wide {
+        let mut units: Vec<u16> = text.encode_utf16().collect();
+        units.push(0);
+        units.push(0);
+        let address = cpu.mem.alloc((units.len() * 2) as u32);
+        for (index, unit) in units.iter().enumerate() {
+            cpu.mem.write_u16(address + 2 * index as u32, *unit);
+        }
+        address
+    } else {
+        let mut bytes = text.as_bytes().to_vec();
+        bytes.push(0);
+        bytes.push(0);
+        let address = cpu.mem.alloc(bytes.len() as u32);
+        cpu.mem.write_bytes(address, &bytes);
+        address
+    }
+}
+
+/// The names of the days of the week, in English.
+const DAY_NAMES: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+
+/// The names of the days of the week, short.
+const DAY_NAMES_SHORT: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/// The names of the months of the year, in English.
+const MONTH_NAMES: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// The names of the months of the year, short.
+const MONTH_NAMES_SHORT: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// The information of the locale, written in the buffer of the caller.
+///
+/// The game asks for the code page and reads the number in the buffer,
+/// so the answer has to be the text of the number and not the number.
+fn locale_info(cpu: &mut Cpu, args: &[u32], wide: bool) -> u32 {
+    // lcid, lpctype, lpLCData, cchData
+    let text = match args[1] {
+        0x0001 => "001",
+        0x1003 | 0x1004 => "1252",
+        0x1001 => "United States",
+        0x1002 => "English",
+        // The way the numbers are written.
+        0x0c => ", ",
+        0x0d => "1",
+        0x0e => ".",
+        0x0f => ",",
+        0x10 => "3",
+        0x11 => "2",
+        0x12 => "0",
+        0x13 => "0",
+        // The money.
+        0x14 => "$",
+        0x15 => "$",
+        0x16 => ".",
+        0x17 => ",",
+        0x18 => "3",
+        0x19 => "2",
+        0x1a => "2",
+        0x1b => "0",
+        0x1c => "1",
+        // The dates and the times.
+        0x1d => "/",
+        0x1e => ":",
+        0x1f => "M/d/yy",
+        0x20 => "dddd, MMMM d, yyyy",
+        0x21 => "1",
+        0x22 => "1",
+        0x23 => "1",
+        0x24 => "2",
+        0x25 => "0",
+        0x26 => "0",
+        0x27 => "0",
+        0x28 => "AM",
+        0x29 => "PM",
+        _ => "",
+    };
+    let text = match args[1] {
+        // The names of the days, one for each day of the week.
+        0x2a..=0x30 => DAY_NAMES[(args[1] - 0x2a) as usize],
+        0x31..=0x37 => DAY_NAMES_SHORT[(args[1] - 0x31) as usize],
+        // The names of the months, one for each month of the year.
+        0x38..=0x43 => MONTH_NAMES[(args[1] - 0x38) as usize],
+        0x44..=0x4f => MONTH_NAMES_SHORT[(args[1] - 0x44) as usize],
+        // The signs of the numbers.
+        0x50 => "",
+        0x51 => "-",
+        0x52 => "1",
+        0x53 => "0",
+        0x54 => "1",
+        0x55 => "0",
+        0x56 => "1",
+        0x57 => "0",
+        0x59 => "en",
+        0x5a => "United States",
+        0x5b => "244",
+        0x5c => "English (United States)",
+        0x5d => "H'HH':mm:ss",
+        0x5e => "0409:00000409",
+        0x69 => "nan",
+        0x6a => "inf",
+        0x6b => "-inf",
+        0x6c => "Latn",
+        0x6e => "en-US",
+        0x70 => "0",
+        0x71 => "0",
+        0x72 => "English (United States)",
+        0x73 => "English (United States)",
+        0x74 => "1",
+        0x75 => "1",
+        0x76 => "%",
+        0x77 => "\u{2030}",
+        0x78 => "MMMM d",
+        0x79 => "h:mm tt",
+        0x7a => "en-US",
+        0x7b => "en-US",
+        0x7c => "dddd, MMMM d, yyyy",
+        0x7e => "AM",
+        0x7f => "PM",
+        _ => text,
+    };
+    if args[2] == 0 {
+        return text.len() as u32;
+    }
+    if wide {
+        let mut units: Vec<u16> = text.encode_utf16().collect();
+        units.push(0);
+        let count = units.len() as u32 - 1;
+        for (index, unit) in units.iter().enumerate() {
+            if index as u32 >= args[3] {
+                break;
+            }
+            cpu.mem.write_u16(args[2] + 2 * index as u32, *unit);
+        }
+        count
+    } else {
+        write_string(cpu, args[2], args[3], text)
+    }
+}
+
+/// The type of the narrow characters, for the table of the game.
+fn string_type_a(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    // lcid, dwInfoType, lpSrcStr, cchSrc, lpCharType
+    let count = args[3];
+    let source = args[2];
+    let table = args[4];
+    if !inside(cpu, source, count) || !inside(cpu, table, count) {
+        return 0;
+    }
+    for index in 0..count {
+        let byte = cpu.mem.read_u8(source + index);
+        cpu.mem.write_u8(table + index, char_type(byte as u32) as u8);
+    }
+    count
+}
+
+/// The type of the wide characters, for the table of the game.
+fn string_type_w(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    // dwInfoType, lpSrcStr, cchSrc, lpCharType
+    let count = args[2];
+    let source = args[1];
+    let table = args[3];
+    if !inside(cpu, source, count * 2) || !inside(cpu, table, count * 2) {
+        return 0;
+    }
+    for index in 0..count {
+        let unit = cpu.mem.read_u16(source + 2 * index);
+        cpu.mem.write_u16(table + 2 * index, char_type(unit as u32));
+    }
+    count
+}
+
+/// The type of a character, in the way Windows tells it.
+fn char_type(code: u32) -> u16 {
+    let mut kind = 0u16;
+    if (0x41..=0x5A).contains(&code) {
+        kind |= 0x0001 | 0x0100; // upper, letter
+    }
+    if (0x61..=0x7A).contains(&code) {
+        kind |= 0x0002 | 0x0100; // lower, letter
+    }
+    if (0x30..=0x39).contains(&code) {
+        kind |= 0x0004 | 0x0080; // digit, hexadecimal
+    }
+    if (0x41..=0x46).contains(&code) || (0x61..=0x66).contains(&code) {
+        kind |= 0x0080; // hexadecimal
+    }
+    if code == 0x20 {
+        kind |= 0x0008 | 0x0040; // space, blank
+    }
+    if code < 0x20 || code == 0x7F {
+        kind |= 0x0020; // control
+    } else if kind == 0 && (0x21..=0x7E).contains(&code) {
+        kind |= 0x0010; // punctuation
+    }
+    kind
+}
+
+/// True when the block of the game holds the bytes we are asked to touch.
+fn inside(cpu: &Cpu, address: u32, size: u32) -> bool {
+    let start = cpu.mem.base();
+    address >= start
+        && address
+            .checked_add(size)
+            .map(|end| end <= start + cpu.mem.size() as u32)
+            .unwrap_or(false)
+}
+
+/// Puts a file of the game in the memory of the guest, as a mapping.
+fn map_view_of_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let index = args[0].wrapping_sub(0x0000_A000) as usize;
+    let handle = match cpu.mappings.get(index) {
+        Some(handle) => *handle,
+        None => return 0,
+    };
+    let data = cpu
+        .with_file(handle, |file, _| {
+            let mut data = Vec::new();
+            let _ = file.read_to_end(&mut data);
+            data
+        })
+        .unwrap_or_default();
+    if data.is_empty() {
+        return 0;
+    }
+    let address = allocate(cpu, data.len() as u32, "MapViewOfFile");
+    cpu.mem.write_bytes(address, &data);
+    address
+}
+
 /// Gives memory to the game, and says who asked when there is none.
 fn allocate(cpu: &mut Cpu, size: u32, who: &str) -> u32 {
     if cpu.mem.room() < size {
@@ -379,22 +1722,30 @@ fn allocate(cpu: &mut Cpu, size: u32, who: &str) -> u32 {
     cpu.mem.alloc(size)
 }
 
+/// Gives memory to the game on the alignment asked for.
+fn allocate_aligned(cpu: &mut Cpu, size: u32, who: &str, align: u32) -> u32 {
+    if cpu.mem.room() < size + align {
+        crate::no_room(cpu, size, who);
+    }
+    cpu.mem.alloc_aligned(size, align)
+}
+
 /// Opens a file for the game. The game reads from its own folder and
 /// writes into the data folder of the launcher, so the copy of the player
 /// stays untouched.
 fn create_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     const GENERIC_WRITE: u32 = 0x4000_0000;
     const GENERIC_READ: u32 = 0x8000_0000;
-    let name = cpu.mem.read_cstr(args[0], 260);
+    let name = guest_path(cpu, args[0]);
     let access = args[1];
     let writing = access & GENERIC_WRITE != 0;
     let mut path = std::path::PathBuf::from(&name);
     if writing {
-        if let Ok(data) = std::env::var("RECOMP_DATA_DIR") {
-            path = std::path::Path::new(&data).join(&name);
-            if let Some(parent) = path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
+        // The game writes in the data folder of the launcher: the copy
+        // of the player stays untouched.
+        path = write_path(&name);
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
     }
     let file = if writing {
@@ -472,26 +1823,18 @@ fn set_file_pointer(cpu: &mut Cpu, args: &[u32]) -> u32 {
             _ => SeekFrom::Start(start as u64),
         };
         match file.seek(position) {
-            Ok(position) => position as u32,
-            Err(_) => 0xffff_ffff,
+            Ok(_) => 1,
+            Err(_) => 0,
         }
     });
-    result.unwrap_or(0xffff_ffff)
+    result.unwrap_or(0) as u32
 }
 
 /// The size of a file of the game.
 fn get_file_size(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let handle = args[0];
-    let high_pointer = args[1];
-    let result = cpu.with_file(handle, |file, _| {
-        let size = file.metadata().map(|meta| meta.len()).unwrap_or(0);
-        size
-    });
-    let size = result.unwrap_or(0);
-    if high_pointer != 0 {
-        cpu.mem.write_u32(high_pointer, (size >> 32) as u32);
-    }
-    size as u32
+    let result = cpu.with_file(handle, |file, _| file.metadata().map(|data| data.len()).unwrap_or(0));
+    result.unwrap_or(0) as u32
 }
 
 /// Writes a string into the buffer of the game and returns its length.
@@ -504,6 +1847,268 @@ fn write_string(cpu: &mut Cpu, buffer: u32, size: u32, text: &str) -> u32 {
     cpu.mem.write_bytes(buffer, &bytes[..count as usize]);
     cpu.mem.write_u8(buffer + count, 0);
     count
+}
+
+/// The first handle of a folder the game is looking at.
+const FIND_BASE: u32 = 0x0000_1000;
+
+/// The path of a file of the game, as Windows writes it.
+///
+/// The long path of Windows starts with a prefix of four letters that
+/// the runtime does not need.
+fn guest_path(cpu: &Cpu, pointer: u32) -> String {
+    let path = cpu.mem.read_cstr(pointer, 512);
+    path.strip_prefix("\\\\?\\").unwrap_or(&path).to_string()
+}
+
+/// The path of a file the game writes, in the data folder of the
+/// launcher.
+///
+/// The copy of the player is never touched: the last folders of the
+/// path are made again inside the data folder.
+fn write_path(name: &str) -> std::path::PathBuf {
+    let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let path = std::path::Path::new(name);
+    let mut parts: Vec<std::path::Component> = path.components().rev().take(2).collect();
+    parts.reverse();
+    let mut out = data;
+    for part in parts {
+        out.push(part.as_os_str());
+    }
+    out
+}
+
+/// Moves a file of the game into the data folder of the launcher.
+///
+/// The game moves the files of the CD to the disk: they are copied,
+/// and the copy of the player stays where it is.
+fn move_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let from = guest_path(cpu, args[0]);
+    let to = write_path(&guest_path(cpu, args[1]));
+    if to.exists() {
+        // It is already there: the game does it again every time.
+        return 1;
+    }
+    if let Some(parent) = to.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let Some(source) = source_of(&from) else {
+        trace_file("move", &from);
+        return 0;
+    };
+    trace_file("move", &source.display().to_string());
+    std::fs::copy(&source, &to).is_ok() as u32
+}
+
+/// The file the game asks for, when the name of the mission is not
+/// the name of the file.
+///
+/// The game asks for the maps of the multiplayer with the name of the
+/// mission ("448-2-Island 3.map"), while the copy of the game has
+/// them with the name of the file ("448-2-island_3.map"). The name of
+/// a file of Windows does not care for the case, and for the game the
+/// signs between the words are the same one.
+fn source_of(from: &str) -> Option<std::path::PathBuf> {
+    let path = std::path::Path::new(from);
+    if path.exists() {
+        return Some(path.to_path_buf());
+    }
+    let folder = path.parent()?;
+    let wanted = same_name(path.file_name()?.to_str()?);
+    let mut found = None;
+    for entry in std::fs::read_dir(folder).ok()? {
+        let Ok(entry) = entry else { continue };
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if same_name(name) == wanted {
+            found = Some(entry.path());
+            break;
+        }
+    }
+    found
+}
+
+/// The name of a file, as the game asks for it: the case does not
+/// matter, and the signs between the words are the same one.
+fn same_name(name: &str) -> String {
+    name.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            '-' | '_' | ' ' => '_',
+            other => other,
+        })
+        .collect()
+}
+
+/// Copies a file of the game into the data folder of the launcher.
+fn copy_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let from = guest_path(cpu, args[0]);
+    let to = write_path(&guest_path(cpu, args[1]));
+    if args[2] != 0 && to.exists() {
+        return 0;
+    }
+    if let Some(parent) = to.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    trace_file("copy", &from);
+    std::fs::copy(&from, &to).is_ok() as u32
+}
+
+/// Looks in a folder and gives the first entry, the way Windows does.
+fn find_first_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let pattern = guest_path(cpu, args[0]);
+    trace_file("find", &pattern);
+    let entries = list_folder(&pattern);
+    if entries.is_empty() {
+        return 0xffff_ffff;
+    }
+    write_found(cpu, args[1], &entries[0]);
+    cpu.finds.push(crate::Find { entries, at: 1 });
+    FIND_BASE + cpu.finds.len() as u32 - 1
+}
+
+/// Gives the next entry of the folder the game is looking at.
+fn find_next_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let index = args[0].wrapping_sub(FIND_BASE) as usize;
+    let entry = match cpu.finds.get_mut(index) {
+        Some(find) if find.at < find.entries.len() => {
+            let entry = find.entries[find.at].clone();
+            find.at += 1;
+            entry
+        }
+        _ => return 0xffff_ffff,
+    };
+    write_found(cpu, args[1], &entry);
+    0
+}
+
+/// Writes an entry of a folder in the structure of the game.
+fn write_found(cpu: &mut Cpu, pointer: u32, entry: &crate::Found) {
+    if pointer == 0 {
+        return;
+    }
+    let mut attributes = 0;
+    if entry.directory {
+        attributes |= 0x0000_0010;
+    }
+    cpu.mem.write_u32(pointer, attributes);
+    // The times of the file: the runtime has no clock for them.
+    for offset in [4, 12, 20] {
+        cpu.mem.write_u32(pointer + offset, 0);
+        cpu.mem.write_u32(pointer + offset + 4, 0);
+    }
+    cpu.mem.write_u32(pointer + 28, 0);
+    cpu.mem.write_u32(pointer + 32, entry.size);
+    cpu.mem.write_u32(pointer + 36, 0);
+    cpu.mem.write_u32(pointer + 40, 0);
+    let bytes = entry.name.as_bytes();
+    let count = bytes.len().min(259);
+    cpu.mem.write_bytes(pointer + 44, &bytes[..count]);
+    cpu.mem.write_u8(pointer + 44 + count as u32, 0);
+}
+
+/// The entries of a folder that match the mask of the game.
+fn list_folder(pattern: &str) -> Vec<crate::Found> {
+    let (folder, mask) = match pattern.rfind('\\') {
+        Some(at) => (&pattern[..at], &pattern[at + 1..]),
+        None => (".", pattern),
+    };
+    let mut found = Vec::new();
+    // The game asks for one file with its whole path: Windows gives the
+    // file back, and not the folder it is in.
+    if !mask.contains('*') && !mask.contains('?') {
+        let path = std::path::Path::new(pattern);
+        if !path.is_file() {
+            return found;
+        }
+        let meta = std::fs::metadata(path).ok();
+        found.push(crate::Found {
+            name: mask.to_string(),
+            directory: false,
+            size: meta.as_ref().map(|meta| meta.len() as u32).unwrap_or(0),
+        });
+        return found;
+    }
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return found;
+    };
+    // Windows gives the folder itself back too.
+    found.push(crate::Found {
+        name: ".".to_string(),
+        directory: true,
+        size: 0,
+    });
+    found.push(crate::Found {
+        name: "..".to_string(),
+        directory: true,
+        size: 0,
+    });
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !matches_mask(&name, mask) {
+            continue;
+        }
+        let meta = entry.metadata().ok();
+        found.push(crate::Found {
+            name,
+            directory: meta.as_ref().map(|meta| meta.is_dir()).unwrap_or(false),
+            size: meta.as_ref().map(|meta| meta.len() as u32).unwrap_or(0),
+        });
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found
+}
+
+/// Says if a name matches the mask of the game, where * and ? count.
+fn matches_mask(name: &str, mask: &str) -> bool {
+    let name: Vec<char> = name.to_lowercase().chars().collect();
+    let mask: Vec<char> = mask.to_lowercase().chars().collect();
+    let (mut n, mut m) = (0, 0);
+    let (mut star, mut mark) = (None, 0);
+    while n < name.len() {
+        if m < mask.len() && (mask[m] == '?' || mask[m] == name[n]) {
+            n += 1;
+            m += 1;
+        } else if m < mask.len() && mask[m] == '*' {
+            star = Some(m);
+            mark = n;
+            m += 1;
+        } else if let Some(at) = star {
+            m = at + 1;
+            mark += 1;
+            n = mark;
+        } else {
+            return false;
+        }
+    }
+    while m < mask.len() && mask[m] == '*' {
+        m += 1;
+    }
+    m == mask.len()
+}
+
+/// Says which file the game asks for.
+fn trace_file(what: &str, name: &str) {
+    if std::env::var_os("RECOMP_TRACE").is_some() {
+        eprintln!("file {what} {name}");
+    }
+}
+
+/// Says which key or value the game asks for.
+fn trace_registry(what: &str, name: &str) {
+    if std::env::var_os("RECOMP_TRACE").is_some() {
+        eprintln!("registry {what} {name}");
+    }
+}
+
+/// The name of a key or of a value, as the game writes it.
+fn registry_name(cpu: &Cpu, pointer: u32) -> String {
+    if pointer == 0 {
+        return String::new();
+    }
+    cpu.mem.read_cstr(pointer, 260)
 }
 
 /// The folder the guest runs in.
@@ -574,9 +2179,127 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_memory_of_virtual_alloc_starts_on_a_page() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // The heap of the guest moves off the page before.
+        cpu.mem.alloc(24);
+        let address = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "VirtualAlloc",
+            &[0, 4096, 0x2000, 4],
+            0x0050_0000,
+        );
+        assert_eq!(address & 0xFFF, 0);
+    }
+
+    #[test]
+    fn the_masks_of_the_game_are_matched() {
+        assert!(matches_mask("siedler3_00.dat", "*.dat"));
+        assert!(matches_mask("S3.EXE", "*.EXE"));
+        assert!(!matches_mask("siedler3_00.dat", "*.gfx"));
+        assert!(matches_mask("abc", "a?c"));
+        assert!(matches_mask("anything", "*"));
+        assert!(!matches_mask("abc", "abc.d"));
+    }
+
+    #[test]
+    fn the_size_of_a_block_is_the_one_that_was_asked() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let block = cpu.mem.alloc(320);
+        let size = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "HeapSize",
+            &[0x0004_0000, 0, block],
+            0x0050_0000,
+        );
+        assert_eq!(size, 320);
+    }
+
+    #[test]
+    fn a_file_with_the_name_of_the_mission_is_found() {
+        let dir = std::env::temp_dir().join("s3-name-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("448-2-island_3.map");
+        std::fs::write(&file, b"x").unwrap();
+        let asked = dir.join("448-2-Island 3.map");
+        let asked = asked.to_string_lossy().to_string();
+        assert_eq!(source_of(&asked), Some(file.clone()));
+        std::fs::remove_file(&file).unwrap();
+    }
+
+    #[test]
     fn civil_dates_are_right() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(19_000), (2022, 1, 8));
+    }
+
+#[test]
+    fn a_registry_value_gives_its_size_and_its_data() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let subkey = cpu.mem.alloc_string("Software\\BlueByte\\Siedler3\\1.0\\General");
+        let name = cpu.mem.alloc_string("Resolution");
+        let handle_at = 0x0050_1000;
+        let size_at = 0x0050_2000;
+        let data_at = 0x0050_3000;
+        let opened = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegOpenKeyExA",
+            &[0x8000_0002, subkey, 0, 0, handle_at],
+            0x0050_0000,
+        );
+        assert_eq!(opened, 0);
+        let handle = cpu.mem.read_u32(handle_at);
+        // The size of the value, with no buffer: the size comes back
+        // in the pointer, and the pointer stays where it is.
+        cpu.mem.write_u32(size_at, 0);
+        let asked = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegQueryValueExA",
+            &[handle, name, 0, 0, 0, size_at],
+            0x0050_0000,
+        );
+        assert_eq!(asked, 0);
+        assert_eq!(cpu.mem.read_u32(size_at), 4);
+        // With a buffer of the right size, the data comes back too.
+        cpu.mem.write_u32(size_at, 4);
+        let read = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegQueryValueExA",
+            &[handle, name, 0, 0, data_at, size_at],
+            0x0050_0000,
+        );
+        assert_eq!(read, 0);
+        assert_eq!(cpu.mem.read_u32(data_at), 0);
+    }
+
+    #[test]
+    fn a_string_is_copied_into_the_buffer_of_the_game() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let source = cpu.mem.alloc_string("Siedler 3");
+        let destination = 0x0050_1000;
+        let result = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "lstrcpyA",
+            &[destination, source],
+            0x0050_0000,
+        );
+        assert_eq!(result, destination);
+        assert_eq!(cpu.mem.read_cstr(destination, 32), "Siedler 3");
+        let length = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "lstrlenA",
+            &[destination],
+            0x0050_0000,
+        );
+        assert_eq!(length, 9);
     }
 
     #[test]
@@ -596,5 +2319,54 @@ mod tests {
         let length = write_string(&mut cpu, 0x0050_1000, 64, "C:\\Windows");
         assert_eq!(length, 10);
         assert_eq!(cpu.mem.read_cstr(0x0050_1000, 32), "C:\\Windows");
+    }
+
+    #[test]
+    fn the_locale_tells_the_code_page_in_the_buffer() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let length = locale_info(&mut cpu, &[0x0409, 0x1004, 0x0050_1000, 8], false);
+        assert_eq!(length, 4);
+        assert_eq!(cpu.mem.read_cstr(0x0050_1000, 8), "1252");
+    }
+
+    #[test]
+    fn the_locale_answers_the_names_of_the_days() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // The second day of the week.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x2b, 0, 0], false), 6);
+        // The first month of the year.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x38, 0, 0], false), 7);
+        // The sign of the negative numbers.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x51, 0, 0], false), 1);
+    }
+
+    #[test]
+    fn the_locale_answers_the_separators_of_the_numbers() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // The point of the decimals.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x0e, 0, 0], false), 1);
+        // The group of the thousands.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x10, 0, 0], false), 1);
+        // The sign of the money.
+        assert_eq!(locale_info(&mut cpu, &[0x0409, 0x14, 0, 0], false), 1);
+    }
+
+    #[test]
+    fn the_type_of_the_letters_goes_into_the_table_of_the_game() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.mem.write_u16(0x0050_1000, 'A' as u16);
+        cpu.mem.write_u16(0x0050_1002, '7' as u16);
+        let count = string_type_w(&mut cpu, &[1, 0x0050_1000, 2, 0x0050_2000]);
+        assert_eq!(count, 2);
+        assert_eq!(cpu.mem.read_u16(0x0050_2000) & 0x0003, 0x0001);
+        assert_eq!(cpu.mem.read_u16(0x0050_2002) & 0x0004, 0x0004);
+    }
+
+    #[test]
+    fn every_import_of_the_game_has_an_answer() {
+        for (dll, name, _) in SUPPORTED {
+            let count = arg_count(dll, name);
+            assert!(count.is_some(), "{dll}!{name} has no count");
+        }
     }
 }

@@ -8,9 +8,21 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::copy::GameCopy;
+use s3_recomp::codegen::Part;
 
-const RUNTIME_SRC: &str = include_str!("../../s3-runtime/src/lib.rs");
-const WIN32_SRC: &str = include_str!("../../s3-runtime/src/win32.rs");
+/// The files of the runtime, the crate the translated game is built
+/// against: a change in them does not make the whole game be built
+/// again.
+const RUNTIME_FILES: &[(&str, &str)] = &[
+    ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
+    ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
+    ("window.rs", include_str!("../../s3-runtime/src/window.rs")),
+    ("ddraw.rs", include_str!("../../s3-runtime/src/ddraw.rs")),
+    ("ddraw_table.rs", include_str!("../../s3-runtime/src/ddraw_table.rs")),
+    ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
+    ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
+    ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
+];
 const PE_SRC: &str = include_str!("../../s3-recomp/src/pe.rs");
 
 pub struct Outcome {
@@ -53,21 +65,40 @@ pub fn run(
     let translation = s3_recomp::translate(&exe, max_functions)?;
 
     progress(Step::Progress(0.5, "Writing the translated code".to_string()));
+    // The runtime is a crate of its own.
+    let runtime = build.join("runtime");
+    std::fs::create_dir_all(runtime.join("src")).map_err(|error| error.to_string())?;
+    for (name, text) in RUNTIME_FILES {
+        write(&runtime.join("src").join(name), text)?;
+    }
+    write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)?;
     write(
         &src.join("lib.rs"),
-        &format!(
-            "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\n{RUNTIME_SRC}\npub mod pe;\npub mod guest;\n"
-        ),
+        // The names of the blocks are the addresses of the game: they are
+        // not in snake case, and the warning of every one of them would
+        // cost the build more than the code itself.
+        "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\npub use s3_runtime::*;\npub mod pe;\npub mod guest;\n",
     )?;
-    write(&src.join("win32.rs"), WIN32_SRC)?;
     write(&src.join("pe.rs"), PE_SRC)?;
-    // The blocks are written in many files, so the compiler works on them
-    // in parallel.
+    // The blocks are written in many crates, so the compiler works on
+    // all of them at the same time.
     for part in &translation.parts {
-        write(&src.join(format!("{}.rs", part.name)), &part.source)?;
+        if part.is_crate {
+            let dir = build.join(&part.name);
+            std::fs::create_dir_all(dir.join("src")).map_err(|error| error.to_string())?;
+            let manifest = if part.name == "core" {
+                CORE_CARGO_TOML.to_string()
+            } else {
+                PART_CARGO_TOML.replace("PART_NAME", &part.name)
+            };
+            write(&dir.join("Cargo.toml"), &manifest)?;
+            write(&dir.join("src").join("lib.rs"), &part.source)?;
+        } else {
+            write(&src.join(format!("{}.rs", part.name)), &part.source)?;
+        }
     }
     write(&src.join("main.rs"), MAIN_SRC)?;
-    write(&build.join("Cargo.toml"), CARGO_TOML)?;
+    write(&build.join("Cargo.toml"), &cargo_toml(&translation.parts))?;
 
     let mut report = String::new();
     report.push_str("# Translation report\n\n");
@@ -170,7 +201,52 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
-const CARGO_TOML: &str = r#"[package]
+/// The manifest of the crate of the core, the one that runs the blocks.
+const CORE_CARGO_TOML: &str = r#"[package]
+name = "s3-core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+s3-runtime = { path = "../runtime" }
+"#;
+
+/// The manifest of a crate of blocks. The name of the crate is in it.
+const PART_CARGO_TOML: &str = r#"[package]
+name = "PART_NAME"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+s3-runtime = { path = "../runtime" }
+s3-core = { path = "../core" }
+"#;
+
+/// The manifest of the crate of the game.
+///
+/// The crates of the build are members of a workspace, so that the
+/// profile is the same for all of them: the runtime keeps the one it has
+/// today, the blocks of the game the one they had.
+fn cargo_toml(parts: &[Part]) -> String {
+    let mut members = vec!["\"runtime\"".to_string(), "\"core\"".to_string()];
+    let mut deps = String::new();
+    for part in parts {
+        if part.is_crate && part.name != "core" {
+            members.push(format!("\"{}\"", part.name));
+            deps.push_str(&format!("\n{} = {{ path = \"{}\" }}", part.name, part.name));
+        }
+    }
+    format!(
+        r#"[workspace]
+members = [{}]
+
+[package]
 name = "s3-guest"
 version = "0.1.0"
 edition = "2021"
@@ -182,8 +258,30 @@ path = "src/lib.rs"
 name = "s3-guest"
 path = "src/main.rs"
 
+[dependencies]
+s3-runtime = {{ path = "runtime" }}
+s3-core = {{ path = "core" }}{}
+
 [profile.release]
 opt-level = 2
+
+[profile.release.package.s3-runtime]
+opt-level = 3
+"#,
+        members.join(", "),
+        deps
+    )
+}
+
+/// The manifest of the crate of the runtime, the one the translated
+/// game is built against.
+const RUNTIME_CARGO_TOML: &str = r#"[package]
+name = "s3-runtime"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+path = "src/lib.rs"
 "#;
 
 const MAIN_SRC: &str = r#"
@@ -209,6 +307,10 @@ fn main() {
     };
     let mut cpu =
         s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x2000_0000);
+    // The game asks where its program is, to find the folder of its
+    // data.
+    let game = std::fs::canonicalize(&exe).unwrap_or_else(|_| std::path::PathBuf::from(&exe));
+    cpu.game_path = game.display().to_string();
     let image = module.image(&data);
     cpu.mem.write_bytes(module.image_base, &image);
     // The import table of the file still holds the names of the functions
@@ -219,7 +321,11 @@ fn main() {
         cpu.mem.write_u32(module.image_base + import.iat_rva, address);
     }
     cpu.sr(s3_guest::Reg::Esp, cpu.mem.stack_top());
-    let end = s3_guest::guest::run_from(&mut cpu, module.entry_address());
+    // The game asks for the functions of DirectDraw at run time: they
+    // are registered here, with the names the game knows.
+    s3_guest::guest::register_blocks();
+    s3_guest::guest::register_symbols();
+    let end = s3_core::run_from(&mut cpu, module.entry_address());
     println!("the guest stopped at 0x{end:08X}");
 }
 "#;

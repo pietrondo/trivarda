@@ -99,6 +99,11 @@ const WORDS: &[(&str, &str, &str)] = &[
     ),
     ("gui_data_dir", "Data folder", "Cartella dei dati"),
     (
+        "gui_exe",
+        "The game program: {}",
+        "Il programma del gioco: {}",
+    ),
+    (
         "gui_need_rust",
         "The Rust toolchain is needed to build the translated game.",
         "Serve la toolchain Rust per compilare il gioco tradotto.",
@@ -139,6 +144,13 @@ const WORDS: &[(&str, &str, &str)] = &[
         "gui_tagline",
         "The recomp, written in Rust",
         "Il recomp, scritto in Rust",
+    ),
+    ("gui_stop", "Stop the game", "Ferma il gioco"),
+    ("gui_back", "Back to the launcher", "Torna al launcher"),
+    (
+        "gui_waiting",
+        "The game is starting...",
+        "Il gioco sta partendo...",
     ),
 ];
 

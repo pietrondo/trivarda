@@ -1,0 +1,258 @@
+//! The windows of the game, the messages that come to them and the
+//! place the mouse is at.
+//!
+//! The game of 1998 opens a window of its own and works with the messages
+//! of Windows. Here the window is a number, its procedure is the one the
+//! game gave, and the messages come from the file the launcher writes.
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+use crate::{Cpu, Reg};
+
+/// A message of the window: what happened, and the details.
+#[derive(Clone, Copy)]
+pub struct Message {
+    pub hwnd: u32,
+    pub message: u32,
+    pub wparam: u32,
+    pub lparam: u32,
+}
+
+/// The state of the windows of the game.
+pub struct Window {
+    /// The windows the game opened.
+    windows: Vec<WindowInfo>,
+    /// The procedure of each class of window.
+    classes: Vec<(String, u32)>,
+    /// The messages that are waiting to be taken.
+    messages: VecDeque<Message>,
+    /// Where the mouse is.
+    pub mouse_x: i32,
+    pub mouse_y: i32,
+    /// The keys that are down.
+    pub keys: Vec<u32>,
+    /// How much of the file of the input has been read.
+    input_read: u64,
+}
+
+/// A window the game opened.
+struct WindowInfo {
+    handle: u32,
+    class: String,
+    wndproc: u32,
+}
+
+impl Window {
+    pub fn new() -> Window {
+        Window {
+            windows: Vec::new(),
+            classes: Vec::new(),
+            messages: VecDeque::new(),
+            mouse_x: 320,
+            mouse_y: 240,
+            keys: Vec::new(),
+            input_read: 0,
+        }
+    }
+
+    /// Remembers the procedure of a class of window.
+    pub fn register_class(&mut self, class: String, wndproc: u32) {
+        self.classes.push((class, wndproc));
+    }
+
+    /// Opens a window of a class and gives the game its number.
+    pub fn create_window(&mut self, class: &str) -> u32 {
+        let wndproc = self
+            .classes
+            .iter()
+            .find(|(known, _)| known == class)
+            .map(|(_, proc)| *proc)
+            .unwrap_or(0);
+        let handle = 0x0001_0000 + self.windows.len() as u32;
+        self.windows.push(WindowInfo {
+            handle,
+            class: class.to_string(),
+            wndproc,
+        });
+        handle
+    }
+
+    /// The procedure of a window, if the game opened it.
+    pub fn wndproc(&self, handle: u32) -> Option<u32> {
+        self.windows
+            .iter()
+            .find(|window| window.handle == handle)
+            .map(|window| window.wndproc)
+    }
+
+    /// The class of a window.
+    pub fn class_of(&self, handle: u32) -> Option<&str> {
+        self.windows
+            .iter()
+            .find(|window| window.handle == handle)
+            .map(|window| window.class.as_str())
+    }
+
+    /// Puts a message in the queue of the windows.
+    pub fn push(&mut self, message: Message) {
+        self.messages.push_back(message);
+    }
+
+    /// The message at the head of the queue, without taking it.
+    pub fn peek(&self) -> Option<Message> {
+        self.messages.front().copied()
+    }
+
+    /// Takes the message at the head of the queue.
+    pub fn take(&mut self) -> Option<Message> {
+        self.messages.pop_front()
+    }
+
+    /// How many messages are waiting.
+    pub fn waiting(&self) -> usize {
+        self.messages.len()
+    }
+
+    /// Says a key went down or up.
+    pub fn key(&mut self, code: u32, down: bool) {
+        if down {
+            if !self.keys.contains(&code) {
+                self.keys.push(code);
+            }
+        } else {
+            self.keys.retain(|known| *known != code);
+        }
+    }
+}
+
+/// The file the launcher writes the input of the player into.
+fn input_path() -> Option<PathBuf> {
+    crate::data_dir().map(|folder| folder.join("input.txt"))
+}
+
+/// Reads what the launcher wrote and turns it into messages.
+///
+/// The file is read from the end of the last time: the launcher writes
+/// more lines while the game runs.
+pub fn pump(cpu: &mut Cpu) {
+    let path = match input_path() {
+        Some(path) => path,
+        None => return,
+    };
+    let data = match std::fs::read(&path) {
+        Ok(data) => data,
+        Err(_) => return,
+    };
+    let read = cpu.window.input_read as usize;
+    if data.len() <= read {
+        return;
+    }
+    let fresh = String::from_utf8_lossy(&data[read..]).to_string();
+    cpu.window.input_read = data.len() as u64;
+    for line in fresh.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(kind) = parts.next() else {
+            continue;
+        };
+        let number = |index: usize| -> i32 {
+            parts
+                .clone()
+                .nth(index)
+                .and_then(|text| text.parse().ok())
+                .unwrap_or(0)
+        };
+        match kind {
+            // The mouse moved.
+            "m" => {
+                cpu.window.mouse_x = number(0);
+                cpu.window.mouse_y = number(1);
+            }
+            // A button of the mouse went down or up.
+            "d" | "u" => {
+                cpu.window.mouse_x = number(1);
+                cpu.window.mouse_y = number(2);
+                let button = number(0);
+                let down = kind == "d";
+                let message = match button {
+                    2 => if down { 0x0204 } else { 0x0205 },
+                    3 => if down { 0x0208 } else { 0x0209 },
+                    _ => if down { 0x0201 } else { 0x0202 },
+                };
+                for hwnd in cpu.window.window_handles() {
+                    cpu.window.push(Message {
+                        hwnd,
+                        message,
+                        wparam: button as u32,
+                        lparam: position(cpu),
+                    });
+                }
+            }
+            // A key went down or up.
+            "k" => {
+                let code = number(0) as u32;
+                let down = number(1) != 0;
+                cpu.window.key(code, down);
+                let message = if down { 0x0100 } else { 0x0101 };
+                for hwnd in cpu.window.window_handles() {
+                    cpu.window.push(Message {
+                        hwnd,
+                        message,
+                        wparam: code,
+                        lparam: 1,
+                    });
+                }
+            }
+            // The player wants to leave.
+            "q" => {
+                for hwnd in cpu.window.window_handles() {
+                    cpu.window.push(Message {
+                        hwnd,
+                        message: 0x0012,
+                        wparam: 0,
+                        lparam: 0,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The place of the mouse, as Windows tells it.
+fn position(cpu: &Cpu) -> u32 {
+    let x = cpu.window.mouse_x as u32;
+    let y = cpu.window.mouse_y as u32;
+    (y << 16) | (x & 0xffff)
+}
+
+/// The messages of the windows of the game, in the order they came.
+impl Window {
+    /// The handles of the windows the game opened.
+    pub fn window_handles(&self) -> Vec<u32> {
+        self.windows.iter().map(|window| window.handle).collect()
+    }
+}
+
+/// Calls the procedure of a window, like Windows does when a message
+/// comes to it.
+///
+/// The procedure is the code of the game: it is called with the four
+/// arguments it expects, and it gives back what it answers.
+pub fn call_wndproc(cpu: &mut Cpu, wndproc: u32, hwnd: u32, message: u32, wparam: u32, lparam: u32) -> u32 {
+    if wndproc == 0 {
+        return 0;
+    }
+    // The address the game comes back to: the runtime knows it.
+    const BACK: u32 = 0x7FFF_FF00;
+    cpu.push_u32(lparam);
+    cpu.push_u32(wparam);
+    cpu.push_u32(message);
+    cpu.push_u32(hwnd);
+    cpu.push_u32(BACK);
+    let back = crate::run_guest(cpu, wndproc);
+    if back != BACK {
+        return 0;
+    }
+    cpu.r(Reg::Eax)
+}

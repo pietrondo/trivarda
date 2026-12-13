@@ -31,7 +31,7 @@ pub struct Analysis {
 
 const JCC: &[&str] = &[
     "je", "jne", "jz", "jnz", "jl", "jle", "jg", "jge", "js", "jns", "ja", "jae", "jb", "jbe",
-    "jna", "jnae", "jnb", "jnbe", "jng", "jnge", "jnl", "jnle", "jpo", "jpe", "jc", "jnc",
+    "jna", "jnae", "jnb", "jnbe", "jng", "jnge", "jnl", "jnle", "jpo", "jpe", "jc", "jnc", "jo", "jp", "jnp",
 ];
 
 pub fn is_conditional_jump(mnemonic: &str) -> bool {
@@ -51,6 +51,7 @@ struct Analyzer<'a> {
     cache: HashMap<u32, Insn>,
     functions: Vec<Function>,
     starts: HashSet<u32>,
+    blocks: HashSet<u32>,
     queue: Vec<u32>,
     unsupported: Vec<Unsupported>,
     instructions: usize,
@@ -75,15 +76,53 @@ impl<'a> Analyzer<'a> {
         let available = (section.virtual_size.max(section.raw_size) - offset_in_section) as usize;
         let bytes = self
             .pe
-            .bytes_at_rva(self.data, rva, available.min(64))?;
+            .bytes_at_rva(self.data, rva, available.min(80))?;
         let decoded = crate::decode::disassemble(bytes, addr).ok()?;
+        // Every instruction of the window is kept: the walk goes from
+        // one instruction to the next, and does not decode the same
+        // bytes again and again. Only the ones that follow the first
+        // without a gap are kept: after a byte that is not an
+        // instruction the decoding starts again from the byte after
+        // it, and the instructions that come out are not the ones the
+        // game wrote.
+        let mut expected = addr;
+        for insn in &decoded {
+            if insn.addr != expected {
+                break;
+            }
+            self.cache.entry(insn.addr).or_insert_with(|| insn.clone());
+            expected += insn.len as u32;
+        }
         let insn = decoded.into_iter().find(|i| i.addr == addr)?;
         self.cache.insert(addr, insn.clone());
         Some(insn)
     }
 
+    /// The addresses of a table of jumps.
+    ///
+    /// The game uses tables of addresses to make a switch: the jump
+    /// reads one of them and goes there. The table ends when the
+    /// addresses stop being code.
+    fn jump_table(&self, disp: u32) -> Vec<u32> {
+        let mut targets = Vec::new();
+        let rva = disp.wrapping_sub(self.pe.image_base);
+        for index in 0..1024u32 {
+            let bytes = match self.pe.bytes_at_rva(self.data, rva + index * 4, 4) {
+                Some(bytes) => bytes,
+                None => break,
+            };
+            let value = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+            if !self.in_code(value) {
+                break;
+            }
+            targets.push(value);
+        }
+        targets
+    }
+
     fn walk(&mut self, start: u32) -> Option<Function> {
         let mut leaders = vec![start];
+        self.blocks.insert(start);
         let mut seen: HashSet<u32> = HashSet::new();
         let mut blocks: Vec<Block> = Vec::new();
         while let Some(leader) = leaders.pop() {
@@ -92,6 +131,9 @@ impl<'a> Analyzer<'a> {
             }
             let mut insns: Vec<Insn> = Vec::new();
             let mut current = leader;
+            // The address that was pushed just before, to know if it is
+            // the handler of an exception.
+            let mut pushed: Option<u32> = None;
             loop {
                 let insn = self.decode_at(current)?;
                 self.instructions += 1;
@@ -102,10 +144,27 @@ impl<'a> Analyzer<'a> {
                     insns.push(insn);
                     match direct_target(&insns[insns.len() - 1]) {
                         Some(target) => leaders.push(target),
-                        None => self.unsupported.push(Unsupported {
-                            addr: current,
-                            text: format!("jmp {}", insns[insns.len() - 1].op_str),
-                        }),
+                        None => {
+                            // The jump reads a table of addresses: every
+                            // address of it is a block of its own.
+                            let table = insns[insns.len() - 1].ops.first().and_then(|op| {
+                                match &op.kind {
+                                    OpKind::Mem { base: None, index: Some(_), disp, .. } => {
+                                        Some(self.jump_table(*disp as u32))
+                                    }
+                                    _ => None,
+                                }
+                            });
+                            match table {
+                                Some(targets) if !targets.is_empty() => {
+                                    leaders.extend(targets);
+                                }
+                                _ => self.unsupported.push(Unsupported {
+                                    addr: current,
+                                    text: format!("jmp {}", insns[insns.len() - 1].op_str),
+                                }),
+                            }
+                        }
                     }
                     break;
                 }
@@ -125,6 +184,41 @@ impl<'a> Analyzer<'a> {
                     insns.push(insn);
                     break;
                 }
+                if mnemonic == "push" {
+                    // The tables of the objects are built with the
+                    // addresses of their functions, pushed as they are.
+                    // The functions of the game start on a word, so a
+                    // pushed address that is not one is a number.
+                    if let Some(target) = direct_target(&insn) {
+                        pushed = Some(target);
+                        if target % 4 == 0
+                            && self.in_code(target)
+                            && !self.starts.contains(&target)
+                            && !self.blocks.contains(&target)
+                        {
+                            self.queue.push(target);
+                        }
+                    }
+                } else {
+                    let chain = is_thread_chain(&insn);
+                    if chain {
+                        // The chain of the handlers of the thread is set
+                        // right after the handler is pushed: the handler
+                        // is a function of the game, and it does not
+                        // always start on a word.
+                        if let Some(target) = pushed {
+                            if self.in_code(target)
+                                && !self.starts.contains(&target)
+                                && !self.blocks.contains(&target)
+                            {
+                                self.queue.push(target);
+                            }
+                        }
+                    }
+                    if !chain {
+                        pushed = None;
+                    }
+                }
                 if mnemonic == "call" {
                     insns.push(insn);
                     let last = insns[insns.len() - 1].clone();
@@ -138,15 +232,108 @@ impl<'a> Analyzer<'a> {
                 }
                 insns.push(insn);
                 current = next;
-                if !self.in_code(current) {
+                if !self.in_code(current) || insns.len() > 1000 {
                     break;
                 }
             }
+            self.blocks.insert(leader);
             blocks.push(Block { addr: leader, insns });
         }
         blocks.sort_by_key(|block| block.addr);
         Some(Function { start, blocks })
     }
+}
+
+/// The functions that set the chain of the handlers of the thread.
+///
+/// The C library of the game sets the chain of the thread when it enters
+/// a function that can throw. Those functions are only reached by the
+/// exceptions themselves, so the walk of the game does not find them:
+/// they are looked for by their shape.
+fn exception_prologues(pe: &Pe, data: &[u8]) -> Vec<u32> {
+    let mut found = Vec::new();
+    for section in &pe.sections {
+        if !section.is_code() {
+            continue;
+        }
+        let Some(bytes) = pe.bytes_at_rva(data, section.virtual_address, section.raw_size as usize)
+        else {
+            continue;
+        };
+        let base = pe.image_base + section.virtual_address;
+        // The chain of the thread is read with "mov eax, fs:[0]".
+        for index in 0..bytes.len().saturating_sub(11) {
+            if bytes[index..index + 6] != [0x64, 0xA1, 0x00, 0x00, 0x00, 0x00] {
+                continue;
+            }
+            // The handler is pushed right before it.
+            if index < 5 || bytes[index - 5] != 0x68 {
+                continue;
+            }
+            // The function starts with the level of the exceptions, or
+            // with the prologue of the compiler.
+            let mut start = index - 5;
+            if start >= 2 && bytes[start - 2] == 0x6A && bytes[start - 1] == 0xFF {
+                start -= 2;
+            }
+            if start >= 3
+                && bytes[start - 3] == 0x55
+                && bytes[start - 2] == 0x8B
+                && bytes[start - 1] == 0xEC
+            {
+                start -= 3;
+            }
+            found.push(base + start as u32);
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// Says if the instruction reads the chain of the handlers of the
+/// thread of the game.
+fn is_thread_chain(insn: &Insn) -> bool {
+    if insn.mnemonic != "mov" {
+        return false;
+    }
+    // The chain is the second operand of the move, when the first
+    // one is the register it goes into.
+    insn.ops.iter().any(|op| match &op.kind {
+        OpKind::Mem { disp, segment, .. } => *disp == 0 && segment.as_deref() == Some("fs"),
+        _ => false,
+    })
+}
+
+/// The addresses of the functions of the game that the data holds.
+///
+/// The tables of the objects and the callbacks of the game are in its
+/// data: they are called without a name, so the walk finds them here.
+fn data_pointers(pe: &Pe, data: &[u8]) -> Vec<u32> {
+    let mut found: Vec<u32> = Vec::new();
+    for section in &pe.sections {
+        let bytes = match pe.bytes_at_rva(data, section.virtual_address, section.raw_size as usize) {
+            Some(bytes) => bytes,
+            None => continue,
+        };
+        for index in (0..bytes.len().saturating_sub(4)).step_by(4) {
+            let value = u32::from_le_bytes([
+                bytes[index],
+                bytes[index + 1],
+                bytes[index + 2],
+                bytes[index + 3],
+            ]);
+            let rva = value.wrapping_sub(pe.image_base);
+            if let Some(other) = pe.section_of(rva) {
+                if other.is_code() {
+                    found.push(value);
+                }
+            }
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// Walks the game from its entry point.
@@ -157,7 +344,15 @@ pub fn analyze(pe: &Pe, data: &[u8], max_functions: usize) -> Analysis {
         cache: HashMap::new(),
         functions: Vec::new(),
         starts: HashSet::new(),
-        queue: vec![pe.entry_address()],
+        blocks: HashSet::new(),
+        // The functions the data points to are walked last: the ones
+        // the game reaches by name come first.
+        queue: {
+            let mut queue = data_pointers(pe, data);
+            queue.extend(exception_prologues(pe, data));
+            queue.push(pe.entry_address());
+            queue
+        },
         unsupported: Vec::new(),
         instructions: 0,
     };

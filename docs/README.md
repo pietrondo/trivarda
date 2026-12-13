@@ -14,6 +14,7 @@ changes, the text where it stands is replaced, never added to with a date.
 | [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |
 | [development.md](development.md) | how to build and how to work on it |
 | [roadmap.md](roadmap.md) | what is open, what is done |
+| [benchmark.md](benchmark.md) | how far we are from ReSettlered IV and ReSettlered II |
 
 The rules for the work are in [AGENTS.md](../AGENTS.md) at the root. The
 [README](../README.md) is for players: it says how to start the window of
