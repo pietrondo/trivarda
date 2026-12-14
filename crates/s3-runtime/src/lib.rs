@@ -1246,10 +1246,14 @@ pub fn set_guest_run(dispatcher: GuestRun) {
 
 /// Runs the code of the game from an address, until it returns.
 pub fn run_guest(cpu: &mut Cpu, start: u32) -> u32 {
-    match *GUEST_RUN.lock().unwrap() {
-        Some(dispatcher) => dispatcher(cpu, start),
-        None => 0,
-    }
+    // The lock is let go before the game runs: a handler of the game
+    // runs while another one is running, and the game can call itself
+    // again from there.
+    let dispatcher = match *GUEST_RUN.lock().unwrap() {
+        Some(dispatcher) => dispatcher,
+        None => return 0,
+    };
+    dispatcher(cpu, start)
 }
 
 /// The stack of the guest, so that a fault says how it got there.

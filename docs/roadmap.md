@@ -38,13 +38,10 @@ that is being worked on comes first.
       window of the launcher shows the picture the game draws.
 - [x] The registry of the game: the key of Blue Byte, with the settings
       it reads and the ones it writes.
-- [ ] The unwinding of the stack reaches the frames that are between
-      the exception and the `catch`, and their clean up runs. The game
-      does not stop any more at 0x00623DEE: it stops inside the handler
-      of the game (0x00652D3A), that is asked with the flag of the
-      unwinding, and it does not come back. The state of the unwinding,
-      that the C library reads from the frame, is the next thing to look
-      at.
+- [ ] The second search of the `catch` stops the game at 0x00623DEE,
+      with the register esi at zero. The clean up of the frames between
+      the exception and the `catch` runs now: the game leaves its
+      sections and closes the keys of the registry before it stops.
 - [ ] The sounds and the music.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
@@ -424,14 +421,36 @@ same as before.
     dispatcher of the system. The game goes on to the clean up of the
     frames: it stops inside the handler of the game (`0x00652D3A`), that
     is asked with the flag of the unwinding and does not come back.
+23. The game can run the game. The dispatcher of the translated
+    program lives in a lock, and the runtime was keeping it for the
+    whole run of the game: `run_guest` holds the lock while the
+    dispatcher runs. A handler of an exception is code of the game, so
+    a handler can run while another one is running: the unwinding of
+    the stack asks a handler from inside a handler, and the game
+    stopped there, without a word. The trace shows the unwinding asking
+    the handler of the game (`0x00652D3A`) and the game running no
+    block at all after it: the lock was the wall. The lock is let go
+    before the game runs now, and the game runs from inside the game.
+24. The handlers of the frames that the unwinding leaves are asked
+    with the frame they belong to, the way Windows does: every handler
+    of the stack is called with the frame of that frame, and the C
+    library of the game reads the level of the frame from it
+    (`FUN_00623FA7` reads it at `[arg1+8]`). The runtime was asking
+    them with the frame where the unwinding stops, and the level it
+    read was the level of another frame: the game read the object of
+    the exception from a place that was empty and stopped on a pointer
+    that was not there (`0x00401D2A`). With the frame that belongs to
+    the handler, the clean up of the frames between the exception and
+    the `catch` runs: the game leaves its sections and closes the keys
+    of the registry.
 
-The next stop is the exception of C++ that no handler takes: the game
-throws it at `0x0061F05B`, the four handlers of the chain of the
-thread answer that they do not take it, the game shows the message box
-of the error and goes out with `ExitProcess(-1)`. The stops that come
-are the ones of the instructions and of the addresses that the game
-names at run time, before the game draws its first picture and opens its
-first window. The work of ReSettlered IV
+The next stop is the second search of the `catch`: the game finds it
+and runs the clean up of the frames that are between the exception and
+the `catch`, and the search starts again with the registers of another
+frame, and stops at `0x00623DEE` with the register `esi` at zero. The
+stops that come are the ones of the instructions and of the addresses
+that the game names at run time, before the game draws its first
+picture and opens its first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
 exception and the context, and lets the handler of the translated C

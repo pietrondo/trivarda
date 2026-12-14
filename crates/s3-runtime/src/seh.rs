@@ -328,9 +328,10 @@ mod tests {
         assert_eq!(saw(UNWIND_ONE).map(|(head, _, _)| head), Some(second));
         // The handler is asked with the context of the thread.
         assert_ne!(saw(UNWIND_ONE).map(|(_, context, _)| context), Some(0));
-        // The handler is asked with the frame the unwinding stops at: the
-        // state of the unwinding is there.
-        assert_eq!(saw(UNWIND_ONE).map(|(_, _, frame)| frame), Some(target));
+        // The handler is asked with the frame it belongs to: Windows asks
+        // every handler with its own frame, and the C library of the game
+        // reads the level of the frame from it.
+        assert_eq!(saw(UNWIND_ONE).map(|(_, _, frame)| frame), Some(first));
     }
 
     #[test]
@@ -373,9 +374,10 @@ pub fn unwind(cpu: &mut Cpu, establisher: u32, record: u32, dispatcher: u32) -> 
         // handler has to find the chain without its own frame.
         let next = cpu.mem.read_u32(frame);
         cpu.mem.write_u32(cpu.mem.tib(), next);
-        // The handler is asked with the frame the unwinding stops at:
-        // the state of the unwinding is there.
-        call_handler(cpu, handler, record, establisher, context, dispatcher);
+        // The handler is asked with its own frame: Windows asks every
+        // handler with the frame it belongs to, and the C library of the
+        // game reads the level of the frame from it.
+        call_handler(cpu, handler, record, frame, context, dispatcher);
         frame = next;
     }
     0

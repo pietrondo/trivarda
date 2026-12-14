@@ -164,6 +164,18 @@
   is still not taken by any handler of the chain of the thread: the four
   handlers answer that they do not take it, the game shows the message
   box of the error and goes out.
+- The game can run the game: the lock that holds the dispatcher of
+  the translated program is let go before the game runs, and a handler
+  of an exception can run while another one is running. The runtime
+  was keeping the lock for the whole run of the game, and the
+  unwinding of the stack stopped there, without a word: the game did
+  not come back from the handler of `0x00652D3A` and the run hung.
+- The unwinding of the stack asks the handlers of the frames that are
+  left with the frame they belong to, the way Windows does: the C
+  library of the game reads the level of the frame from it, and it was
+  reading the level of the frame where the unwinding stops. The clean
+  up of the frames between the exception and the `catch` runs now: the
+  game leaves its sections and closes the keys of the registry.
 
 - The game can be read with a decompiler: Ghidra with the server of
   `rea`, which writes the pseudocode of the functions of the game in
