@@ -1026,9 +1026,7 @@ fn fpu_reversed(name: &str) -> bool {
                     terminated = true;
                 }
                 Ok(Stmt::Call { target, next }) => {
-                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
-                    lines.push(format!("s3_core::run_from(cpu, 0x{target:08X});"));
-                    lines.push(REDIRECT.to_string());
+                    lines.extend(call_lines(&format!("0x{target:08X}"), next));
                     lines.push(format!("s3_runtime::set_ip(0x{next:08X});"));
                     fallthrough = next;
                 }
@@ -1037,9 +1035,7 @@ fn fpu_reversed(name: &str) -> bool {
                     // return goes on the stack: the guest may read the
                     // stack to know where to call.
                     lines.push(format!("let __target = {target};"));
-                    lines.push(format!("cpu.push_u32(0x{next:08X});"));
-                    lines.push("s3_core::run_from(cpu, __target);".into());
-                    lines.push(REDIRECT.to_string());
+                    lines.extend(call_lines("__target", next));
                     fallthrough = next;
                 }
                 Ok(Stmt::IndirectJump { target }) => {
@@ -1090,6 +1086,24 @@ fn fpu_reversed(name: &str) -> bool {
             block.addr
         )
     }
+}
+
+/// The lines of a call of the game.
+///
+/// The stack of the guest is watched: a function of the game can go
+/// on by itself, the way the catch of an exception does, and the
+/// frame of the caller is then gone with it: the caller must not go
+/// on, and the game goes on where the function it called went.
+fn call_lines(target: &str, next: u32) -> Vec<String> {
+    vec![
+        format!("cpu.push_u32(0x{next:08X});"),
+        format!("let __back = s3_core::run_from(cpu, {target});"),
+        // The function that was called can go on by itself, the way the
+        // catch of an exception does: the frame of the caller is then
+        // gone with it, and the game goes on where the function it
+        // called went.
+        format!("if !s3_runtime::call_back(cpu, 0x{next:08X}, __back) {{ return Flow::Redirect; }}"),
+    ]
 }
 
 /// Where the trampolines of the imports live.
@@ -1414,6 +1428,18 @@ mod tests {
         let (left, right) = imul_operands("cpu.r(Reg::Ecx)", "cpu.r(Reg::Ecx)", Some(516));
         assert_eq!(left, "cpu.r(Reg::Ecx)");
         assert_eq!(right, "516u32");
+    }
+
+    #[test]
+    fn the_caller_watches_the_frame_of_the_function_it_calls() {
+        // A function of the game can go on by itself, the way the
+        // catch of an exception does: the frame of the caller is then
+        // gone with it, and the caller must not go on.
+        let code = call_lines("0x0061EB95", 0x0040_1005).join("\n");
+        assert!(code.contains("cpu.push_u32(0x00401005);"));
+        assert!(code.contains(
+            "if !s3_runtime::call_back(cpu, 0x00401005, __back) { return Flow::Redirect; }"
+        ));
     }
 
     #[test]

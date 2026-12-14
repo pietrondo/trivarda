@@ -53,9 +53,11 @@ pub fn raise(
         let answer = call_handler(cpu, handler, record, frame, context, 0);
         trace_answer(answer);
         if answer == CONTINUE_EXECUTION {
-            // The handler took the exception: the game goes on where
-            // the context says.
-            restore(cpu, context);
+            if cpu.redirect.is_none() {
+                // The handler took the exception: the game goes on where
+                // the context says.
+                restore(cpu, context);
+            }
             return 0;
         }
         // The handler did not take it: the next one is asked. The chain
@@ -149,7 +151,11 @@ fn call_handler(
     let back = crate::run_guest(cpu, handler);
     if back != BACK {
         // The handler did not come back: it took the exception and went
-        // on by itself.
+        // on by itself. The game goes on where it went. When the game
+        // has already been sent elsewhere, that place wins.
+        if cpu.redirect.is_none() {
+            cpu.redirect = Some(back);
+        }
         return CONTINUE_EXECUTION;
     }
     // The handler leaves the arguments on the stack.
@@ -219,6 +225,10 @@ mod tests {
     const UNWIND_TWO: u32 = 0x0050_2002;
     /// The handler of the frame the unwinding stops at: it is not asked.
     const TARGET_HANDLER: u32 = 0x0050_2301;
+    /// The handler of a frame that goes on by itself.
+    const GONE_HANDLER: u32 = 0x0050_2401;
+    /// The address the game goes on to when the handler goes on by itself.
+    const GONE: u32 = 0x0050_3000;
 
     /// What the handlers of the tests saw: the address they were called
     /// at, the head of the chain and the context they were given.
@@ -265,6 +275,13 @@ mod tests {
                 note_call(cpu, start);
                 cpu.sr(Reg::Eax, CONTINUE_SEARCH);
                 BACK
+            }
+            GONE_HANDLER => {
+                note_call(cpu, start);
+                // The handler goes on by itself: it leaves the frame
+                // of the caller and the game goes on where it went.
+                cpu.sr(Reg::Eax, 0x9999);
+                GONE
             }
             _ => 0,
         }
@@ -335,6 +352,44 @@ mod tests {
     }
 
     #[test]
+    fn the_handler_that_goes_on_by_itself_takes_the_game_with_it() {
+        // The catch of an exception goes on by itself: the game goes
+        // on where it went, and the context of the thread is not
+        // restored.
+        crate::set_guest_run(fake_guest);
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let frame = 0x0050_2400;
+        cpu.mem.write_u32(frame, END_OF_CHAIN);
+        cpu.mem.write_u32(frame + 4, GONE_HANDLER);
+        cpu.mem.write_u32(cpu.mem.tib(), frame);
+        let stack = cpu.mem.stack_top();
+        cpu.sr(Reg::Esp, stack);
+        raise(&mut cpu, CXX, 1, 0x0040_1000, &[], stack);
+        // The game goes on where the handler went.
+        assert_eq!(cpu.redirect, Some(GONE));
+        // The context of the thread is not restored: the handler took
+        // the game with it.
+        assert_eq!(cpu.r(Reg::Eax), 0x9999);
+    }
+
+    #[test]
+    fn the_place_the_game_is_sent_to_wins_over_the_handler() {
+        // The handler went on by itself, but the game has already been
+        // sent somewhere else: that other place is the right one.
+        crate::set_guest_run(fake_guest);
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let frame = 0x0050_2400;
+        cpu.mem.write_u32(frame, END_OF_CHAIN);
+        cpu.mem.write_u32(frame + 4, GONE_HANDLER);
+        cpu.mem.write_u32(cpu.mem.tib(), frame);
+        let stack = cpu.mem.stack_top();
+        cpu.sr(Reg::Esp, stack);
+        cpu.redirect = Some(0x0050_4000);
+        raise(&mut cpu, CXX, 1, 0x0040_1000, &[], stack);
+        assert_eq!(cpu.redirect, Some(0x0050_4000));
+    }
+
+    #[test]
     fn the_context_holds_the_registers_of_the_game() {
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let stack = cpu.mem.stack_top() - 0x100;
@@ -378,6 +433,11 @@ pub fn unwind(cpu: &mut Cpu, establisher: u32, record: u32, dispatcher: u32) -> 
         // handler with the frame it belongs to, and the C library of the
         // game reads the level of the frame from it.
         call_handler(cpu, handler, record, frame, context, dispatcher);
+        if cpu.redirect.is_some() {
+            // The handler took the exception and the game went on by
+            // itself: the frames that are left stay as they are.
+            break;
+        }
         frame = next;
     }
     0

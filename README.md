@@ -57,9 +57,11 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The next stop is the game itself: the
 first picture it draws and the first window it opens. The translated
-game throws an exception of C++ that no handler of the chain of the
-thread takes, shows the message box of the error and goes out with
-`ExitProcess(-1)`, where the runtime stops it.
+game finds the `catch` of its exception of C++ and runs the clean up of
+the frames that are between the exception and the `catch`: it leaves
+its sections and closes the keys of the registry. It stops at
+`0x00623DEE`, in the second search of the `catch`, with the register
+`esi` at zero.
 
 What is still missing:
 

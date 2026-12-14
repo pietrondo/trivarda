@@ -1256,6 +1256,41 @@ pub fn run_guest(cpu: &mut Cpu, start: u32) -> u32 {
     dispatcher(cpu, start)
 }
 
+/// Says if the caller can go on after the function it called.
+///
+/// A function of the game can go on by itself, the way the catch of
+/// an exception does: the frame of the caller is then gone with it,
+/// and the game goes on where the function it called went.
+///
+/// The place the game goes on is often the place where the call comes
+/// back to: then the caller goes on with its own code, and the game is
+/// already there.
+pub fn call_back(cpu: &mut Cpu, next: u32, back: u32) -> bool {
+    match cpu.redirect {
+        Some(place) => {
+            if place != next {
+                // The game is somewhere else: the frame of the caller
+                // is gone with it.
+                return false;
+            }
+            // The game is where this call comes back to: the caller
+            // goes on with its own code.
+            cpu.redirect = None;
+            true
+        }
+        None => {
+            if back != next {
+                // The function that was called did not come back through
+                // the address that was pushed on the stack: it went on
+                // by itself. The game goes on where it went.
+                cpu.redirect = Some(back);
+                return false;
+            }
+            true
+        }
+    }
+}
+
 /// The stack of the guest, so that a fault says how it got there.
 pub static CURRENT_ESP: AtomicU32 = AtomicU32::new(0);
 
@@ -1349,6 +1384,46 @@ mod tests {
 
     fn cpu() -> Cpu {
         Cpu::new(0x0040_0000, 0x0100_0000)
+    }
+
+    #[test]
+    fn the_caller_goes_on_when_the_function_came_back() {
+        // The function that was called came back through the address
+        // that was pushed on the stack: nothing happened.
+        let mut cpu = cpu();
+        assert!(call_back(&mut cpu, 0x0040_1000, 0x0040_1000));
+        assert_eq!(cpu.redirect, None);
+    }
+
+    #[test]
+    fn the_caller_stops_when_the_function_went_on_by_itself() {
+        // The function that was called went on by itself: the frame of
+        // the caller is gone with it, and the game goes on where the
+        // function it called went.
+        let mut cpu = cpu();
+        assert!(!call_back(&mut cpu, 0x0040_1000, 0x0040_2000));
+        assert_eq!(cpu.redirect, Some(0x0040_2000));
+    }
+
+    #[test]
+    fn the_caller_goes_on_when_the_game_is_where_the_call_comes_back() {
+        // The game has been sent to the place where this call comes
+        // back to: the caller goes on with its own code, and the game
+        // is already there.
+        let mut cpu = cpu();
+        cpu.redirect = Some(0x0040_1000);
+        assert!(call_back(&mut cpu, 0x0040_1000, 0));
+        assert_eq!(cpu.redirect, None);
+    }
+
+    #[test]
+    fn the_caller_stops_when_the_game_is_elsewhere() {
+        // The game has been sent somewhere else: the frame of the
+        // caller is gone with it.
+        let mut cpu = cpu();
+        cpu.redirect = Some(0x0040_3000);
+        assert!(!call_back(&mut cpu, 0x0040_1000, 0));
+        assert_eq!(cpu.redirect, Some(0x0040_3000));
     }
 
     #[test]
