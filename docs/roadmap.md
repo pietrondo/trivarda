@@ -38,6 +38,10 @@ that is being worked on comes first.
       window of the launcher shows the picture the game draws.
 - [x] The registry of the game: the key of Blue Byte, with the settings
       it reads and the ones it writes.
+- [ ] The `catch` of C++ is found when the exception is unwound: after
+      `RtlUnwind` the handler of the C library looks for it again, and the
+      register that carries the record of the exception is zero. The game
+      stops at 0x00623DEE; the reason is not found yet.
 - [ ] The sounds and the music.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data

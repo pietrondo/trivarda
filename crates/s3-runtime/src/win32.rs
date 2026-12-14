@@ -1071,8 +1071,10 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             trace_registry("create", &subkey);
             match cpu.registry.create(args[0], &subkey) {
                 Ok((handle, existed)) => {
-                    if args[6] != 0 {
-                        cpu.mem.write_u32(args[6], handle);
+                    // The handle comes back through the eighth argument,
+                    // the disposition through the ninth.
+                    if args[7] != 0 {
+                        cpu.mem.write_u32(args[7], handle);
                     }
                     if args[8] != 0 {
                         // 1 is a new key, 2 is one that was already there.
@@ -2307,6 +2309,66 @@ mod tests {
         );
         assert_eq!(read, 0);
         assert_eq!(cpu.mem.read_u32(data_at), 0);
+    }
+
+    #[test]
+    fn a_key_that_is_created_gives_its_handle_back() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let subkey = cpu.mem.alloc_string("Software\\BlueByte\\Siedler3\\1.0\\Patches");
+        let handle_at = 0x0050_1000;
+        let disposition_at = 0x0050_2000;
+        let security_at = 0x0050_3000;
+        cpu.mem.write_u32(security_at, 0xAAAA_AAAA);
+        let created = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegCreateKeyExA",
+            &[
+                0x8000_0002,
+                subkey,
+                0,
+                0,
+                0,
+                0x0000_F003,
+                security_at,
+                handle_at,
+                disposition_at,
+            ],
+            0x0050_0000,
+        );
+        assert_eq!(created, 0);
+        // The handle comes back through the eighth argument, the
+        // disposition through the ninth. The security attributes are
+        // the seventh: the runtime has nothing to write there.
+        let handle = cpu.mem.read_u32(handle_at);
+        assert_ne!(handle, 0);
+        assert_eq!(cpu.mem.read_u32(security_at), 0xAAAA_AAAA);
+        assert_eq!(cpu.mem.read_u32(disposition_at), 2);
+        // The key is there: the game can ask for the values of it.
+        let name = cpu.mem.alloc_string("inpatch");
+        let size_at = 0x0050_4000;
+        let data_at = 0x0050_5000;
+        cpu.mem.write_u32(size_at, 0);
+        let asked = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegQueryValueExA",
+            &[handle, name, 0, 0, 0, size_at],
+            0x0050_0000,
+        );
+        assert_eq!(asked, 0);
+        assert_eq!(cpu.mem.read_u32(size_at), 2);
+        cpu.mem.write_u32(size_at, 2);
+        let read = dispatch(
+            &mut cpu,
+            "advapi32.dll",
+            "RegQueryValueExA",
+            &[handle, name, 0, 0, data_at, size_at],
+            0x0050_0000,
+        );
+        assert_eq!(read, 0);
+        assert_eq!(cpu.mem.read_cstr(data_at, 8), "0");
     }
 
     #[test]

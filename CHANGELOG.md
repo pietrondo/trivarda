@@ -60,6 +60,13 @@
   `SystemBackBuffer` of the general settings and `Seed` of the class
   of DirectDraw. The query that failed left the error of a file that is
   not there, and the game threw an exception at the start-up.
+- The handle of a key that the game creates comes back in the eighth
+  argument, where Windows puts it. The runtime wrote it in the seventh,
+  the place of the security attributes: the game read zero as the handle
+  of the key of the patches, asked the registry with it, and the C library
+  of the game threw a C++ exception at the start-up. The game goes on
+  now: it reads its settings, opens the key of the patches and looks for
+  the files of the patch.
 - The size of a block of the heap is the size that was asked for, and a
   block that grows keeps the content it had: the game asks the size of
   the blocks thousands of times while it arranges the heap of its
