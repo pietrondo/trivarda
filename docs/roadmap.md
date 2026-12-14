@@ -158,6 +158,16 @@ stops it went through, in order:
     The query that failed left the error 2 in the runtime, the game
     read it as the error of a file that is not there and threw an
     exception.
+
+    The `Seed` was read in the program of the game: it opens the class
+    `CLSID{0e9f8400-d9a5-11cf-8f4d00804880b189}` of DirectDraw, the
+    one without the dash after `8f4d`, and asks for the value `Seed`.
+    The query has to succeed: the error 2 (the value is not there) is
+    read as a no, any other error is thrown. The runtime writes the
+    same key with the same spelling, so the query of the game goes
+    through. The value itself, a number, is not compared with a real
+    Windows. The game reads it just before it throws the exception, so
+    it is on the way of the exception.
 12. The heap of the library of the game: the game asks the size of a
     block thousands of times while it arranges the heap, and it asks
     for a block that grows. The runtime answers the real size now and
@@ -293,10 +303,70 @@ same as before.
     zero). The exception is the one of C++ (`0xE06D7363`) that the game
     throws at `0x0061F05B`: the runtime walks the chain of the handlers
     and every one of them lets the exception go on to the next.
-The next stop is the exception of C++ that nobody takes: the runtime
-answers what the game asked so far, and the stops that come are the
-ones of the exceptions, before the game draws its first picture and
-opens its first window. The work of ReSettlered IV
+18. The record of the exception and the context of the thread: the
+    runtime was writing them four bytes further than Windows does and
+    the context was smaller than the one of Windows, so the C library
+    of the game did not recognize the exception of C++ and let it go on
+    to the next handler. The record has now the layout of Windows (the
+    address of the exception at the twelfth byte, the number of the
+    parameters at the sixteenth, the parameters from the twentieth) and
+    the context is the whole one, with the registers where Windows puts
+    them (`Edi` at `0x9C`, `Eip` at `0xB8`, `Esp` at `0xC4`). The
+    game recognizes the exception (`0xE06D7363`, three parameters, the
+    magic `0x19930520` at the first of them), gives it to the four
+    handlers of the chain of the thread, and the fourth one finds its
+    `catch`. The pointers that the C library checks before it copies
+    the object of the exception are answered too: `IsBadReadPtr`,
+    `IsBadWritePtr` and `IsBadCodePtr`.
+19. The copy of the object of the exception, inside the `catch` that
+    takes it (`0x0061EAA0`, the `memmove` of the game). The exception
+    is a real one of the game: `__CxxThrowException` throws it at
+    `0x0061F05B` from `0x0061103D`, with the table of the types that
+    can be caught at `0x0068EA98` and the scope table of the game at
+    `0x0068E340` (the magic `0x19930520` and the five records of the
+    `catch`). The object of the exception is whole (the file, the
+    function and the line of the assert), and the record of the
+    exception, the context, the table of the types and the scope table
+    are the same in the memory of the guest as in the original program:
+    they were read there and they are the same. What was wrong was the
+    size of the copy: the game reads it from the record of the `catch`
+    and it took `0xC483FFFF`, that are the bytes of an instruction of
+    the code of the game, and not `4`, that is the size of the object.
+    The reason was the number of the arguments of `IsBadReadPtr` and
+    `IsBadWritePtr`: Windows takes two, and the third value that the C
+    library pushes under them is the register that it saves, not an
+    argument. The runtime took three arguments, and the stack of the
+    game went off by four bytes at every call of the C library: the
+    `pop` of the saved register took the address of the return, and the
+    `catch` read the size of the copy from that leftover. The number of
+    the arguments is the one of Windows now, and the game goes on: it
+    finds the `catch`, copies the object of the exception with its copy
+    constructor (`0x0060E33F`) and continues.
+
+20. The game stops now at `0x0060F010`, on an instruction that the
+    translator does not know: the `push` of a number of one byte
+    (`0x6A`), that opens the frame of the exceptions of the C library.
+    It is the first instruction that is not translated and that is code
+    that runs: the report of the translation counts 350 of them, and
+    the rest is the data of the program, that is never run. The
+    instruction is at the beginning of the function of the C library
+    that reports the exception to the player, so it is the next work.
+
+    The suspicion that the address `0x00622942`, that the C library
+    calls as if it gave a pointer, was a thunk of an import is out: the
+    program of the game has no `jmp` to the table of the imports for
+    `GetLastError`, it calls the table directly (`call [0x0065527C]`,
+    that is `TlsGetValue`), and `0x00622942` is a function of the C
+    library that gives the pointer to the data of the thread. The
+    runtime answers the calls of the thread-local storage as Windows
+    does, and the C library keeps its own block at `0x105F4000`: the
+    handler of the exceptions reads and writes there the record of the
+    exception and the context, and it finds both.
+
+The next stop is the instruction that the translator does not know yet,
+at `0x0060F010`: the exceptions of C++ are whole now, and the stops
+that come are the ones of the instructions, before the game draws its
+first picture and opens its first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
 exception and the context, and lets the handler of the translated C

@@ -90,6 +90,34 @@
   Windows gives it: the runtime was saying that a region was 32 bytes
   long, a size that Windows never gives.
 
+- The record of the exception and the context of the thread have the
+  layout of Windows: the address of the exception is at the twelfth
+  byte of the record, the number of the parameters at the sixteenth and
+  the parameters from the twentieth, and the context is the whole one,
+  with the registers where Windows puts them. The runtime was writing
+  everything four bytes further and the context was too small, so the
+  C library of the game did not recognize the exception of C++ and let
+  it go on to the next handler.
+- The pointers that the C library of the game checks before it copies
+  the object of the exception are answered: `IsBadReadPtr`,
+  `IsBadWritePtr` and `IsBadCodePtr`. The game recognizes now the
+  exception of C++ (`0xE06D7363`, three parameters, the magic
+  `0x19930520`), gives it to the four handlers of the chain of the
+  thread, and the fourth one finds its `catch`.
+- The number of the arguments of `IsBadReadPtr` and `IsBadWritePtr` is
+  the one of Windows, that is two: the third value that the C library
+  pushes under them is the register that it saves, not an argument. The
+  runtime took three arguments, the stack of the game went off by four
+  bytes at every call of the C library, and the `catch` read the size
+  of the copy of the object of the exception from a leftover of the
+  stack. The game goes on now: it finds the `catch`, copies the object
+  of the exception with its copy constructor and goes on.
+- The game stops now at `0x0060F010`, on an instruction that the
+  translator does not know yet: the `push` of a number of one byte
+  (`0x6A`), that opens the frame of the exceptions of the C library. It
+  is the first instruction that is not translated and that is code that
+  runs; the report of the translation counts 350 of them.
+
 - The game can be read with a decompiler: Ghidra with the server of
   `rea`, which writes the pseudocode of the functions of the game in
   the data folder.

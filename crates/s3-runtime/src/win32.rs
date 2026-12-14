@@ -91,6 +91,9 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "UnhandledExceptionFilter", 1),
     ("kernel32.dll", "RtlUnwind", 4),
     ("kernel32.dll", "RaiseException", 4),
+    ("kernel32.dll", "IsBadReadPtr", 2),
+    ("kernel32.dll", "IsBadWritePtr", 2),
+    ("kernel32.dll", "IsBadCodePtr", 1),
     ("kernel32.dll", "ExitProcess", 1),
     ("kernel32.dll", "TerminateProcess", 2),
     ("kernel32.dll", "ExitThread", 1),
@@ -383,6 +386,11 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args, stack);
     cpu.sr(Reg::Eax, result);
     continuation
+}
+
+/// Tells if the pointer of the game is outside of its memory.
+fn bad_pointer(cpu: &mut Cpu, addr: u32, len: u32) -> u32 {
+    u32::from(!cpu.mem.is_readable(addr, len as usize))
 }
 
 /// Runs one Win32 function with the arguments the caller gave.
@@ -776,6 +784,12 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             }
             1
         }
+        ("kernel32.dll", "IsBadReadPtr") | ("kernel32.dll", "IsBadWritePtr") => {
+            // The memory of the game is one block: the pointer is bad
+            // only when it is outside of it.
+            bad_pointer(cpu, args[0], args[1])
+        }
+        ("kernel32.dll", "IsBadCodePtr") => bad_pointer(cpu, args[0], 1),
         ("kernel32.dll", "RaiseException") => {
             // The game uses the exceptions of C++: they are given to the
             // handlers of the chain of the thread, until one of them
@@ -2344,6 +2358,26 @@ mod tests {
         let length = locale_info(&mut cpu, &[0x0409, 0x1004, 0x0050_1000, 8], false);
         assert_eq!(length, 4);
         assert_eq!(cpu.mem.read_cstr(0x0050_1000, 8), "1252");
+    }
+
+    #[test]
+    fn the_pointers_of_the_game_are_checked_the_way_windows_checks_them() {
+        // The functions of the system take their arguments off the stack
+        // themselves: the number of the arguments is the one of the real
+        // function, or the stack of the game goes off by four bytes.
+        assert_eq!(arg_count("kernel32.dll", "IsBadReadPtr"), Some(2));
+        assert_eq!(arg_count("kernel32.dll", "IsBadWritePtr"), Some(2));
+        assert_eq!(arg_count("kernel32.dll", "IsBadCodePtr"), Some(1));
+    }
+
+    #[test]
+    fn a_pointer_outside_of_the_memory_of_the_game_is_a_bad_one() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // The memory of the game is there.
+        assert_eq!(bad_pointer(&mut cpu, 0x0040_1000, 4), 0);
+        // The pointers that are not there are bad.
+        assert_eq!(bad_pointer(&mut cpu, 0x0000_0000, 4), 1);
+        assert_eq!(bad_pointer(&mut cpu, 0x0500_0000, 4), 1);
     }
 
     #[test]

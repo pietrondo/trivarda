@@ -144,6 +144,12 @@ impl Memory {
         self.heap_end
     }
 
+    /// Tells if the bytes of the address are in the memory of the game.
+    pub fn is_readable(&self, addr: u32, len: usize) -> bool {
+        let offset = addr as i64 - self.base as i64;
+        offset >= 0 && offset as usize + len <= self.data.len()
+    }
+
     fn check(&self, addr: u32, len: usize) -> usize {
         let offset = addr as i64 - self.base as i64;
         if offset < 0 || offset as usize + len > self.data.len() {

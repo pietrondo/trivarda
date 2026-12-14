@@ -23,9 +23,9 @@ pub const UNWINDING: u32 = 0x2;
 const END_OF_CHAIN: u32 = 0xffff_ffff;
 
 /// The size of the record of the exception.
-const RECORD: u32 = 0x58;
+const RECORD: u32 = 0x50;
 /// The size of the context of the thread.
-const CONTEXT: u32 = 0x260;
+const CONTEXT: u32 = 0x2cc;
 
 /// The address the runtime knows the game comes back to.
 const BACK: u32 = 0x7FFF_FF00;
@@ -90,10 +90,13 @@ fn record(cpu: &mut Cpu, code: u32, flags: u32, address: u32, arguments: &[u32])
     cpu.mem.write_u32(record + 4, flags);
     // The record of the exception that is being handled: there is none.
     cpu.mem.write_u32(record + 8, 0);
-    cpu.mem.write_u32(record + 16, address);
-    cpu.mem.write_u32(record + 20, arguments.len() as u32);
+    // The address of the exception is at the twelfth byte, the number
+    // of the parameters at the sixteenth and the parameters themselves
+    // from the twentieth: the game reads them where Windows puts them.
+    cpu.mem.write_u32(record + 12, address);
+    cpu.mem.write_u32(record + 16, arguments.len() as u32);
     for (index, argument) in arguments.iter().enumerate() {
-        cpu.mem.write_u32(record + 28 + 4 * index as u32, *argument);
+        cpu.mem.write_u32(record + 20 + 4 * index as u32, *argument);
     }
     record
 }
@@ -106,15 +109,19 @@ fn context(cpu: &mut Cpu, stack: u32) -> u32 {
     let context = cpu.mem.alloc(CONTEXT);
     // The context has everything of it.
     cpu.mem.write_u32(context, 0x0001_001f);
-    cpu.mem.write_u32(context + 0x30, cpu.r(Reg::Edi));
-    cpu.mem.write_u32(context + 0x34, cpu.r(Reg::Esi));
-    cpu.mem.write_u32(context + 0x38, cpu.r(Reg::Ebx));
-    cpu.mem.write_u32(context + 0x3c, cpu.r(Reg::Edx));
-    cpu.mem.write_u32(context + 0x40, cpu.r(Reg::Ecx));
-    cpu.mem.write_u32(context + 0x44, cpu.r(Reg::Eax));
-    cpu.mem.write_u32(context + 0x48, cpu.r(Reg::Ebp));
-    cpu.mem.write_u32(context + 0x4c, cpu.eip);
-    cpu.mem.write_u32(context + 0x58, stack);
+    // The registers are where Windows puts them: the game reads them
+    // there when it writes the report of the exception.
+    cpu.mem.write_u32(context + 0x9c, cpu.r(Reg::Edi));
+    cpu.mem.write_u32(context + 0xa0, cpu.r(Reg::Esi));
+    cpu.mem.write_u32(context + 0xa4, cpu.r(Reg::Ebx));
+    cpu.mem.write_u32(context + 0xa8, cpu.r(Reg::Edx));
+    cpu.mem.write_u32(context + 0xac, cpu.r(Reg::Ecx));
+    cpu.mem.write_u32(context + 0xb0, cpu.r(Reg::Eax));
+    cpu.mem.write_u32(context + 0xb4, cpu.r(Reg::Ebp));
+    cpu.mem.write_u32(context + 0xb8, cpu.eip);
+    cpu.mem.write_u32(context + 0xc4, stack);
+    // The size of the context, as Windows writes it.
+    cpu.mem.write_u32(context + 0xcc, CONTEXT);
     context
 }
 
@@ -146,15 +153,15 @@ fn call_handler(cpu: &mut Cpu, handler: u32, record: u32, frame: u32, context: u
 /// Gives the registers of the game back as the context says, and says
 /// where the game goes on.
 fn restore(cpu: &mut Cpu, context: u32) {
-    cpu.sr(Reg::Edi, cpu.mem.read_u32(context + 0x30));
-    cpu.sr(Reg::Esi, cpu.mem.read_u32(context + 0x34));
-    cpu.sr(Reg::Ebx, cpu.mem.read_u32(context + 0x38));
-    cpu.sr(Reg::Edx, cpu.mem.read_u32(context + 0x3c));
-    cpu.sr(Reg::Ecx, cpu.mem.read_u32(context + 0x40));
-    cpu.sr(Reg::Eax, cpu.mem.read_u32(context + 0x44));
-    cpu.sr(Reg::Ebp, cpu.mem.read_u32(context + 0x48));
-    cpu.sr(Reg::Esp, cpu.mem.read_u32(context + 0x58));
-    cpu.redirect = Some(cpu.mem.read_u32(context + 0x4c));
+    cpu.sr(Reg::Edi, cpu.mem.read_u32(context + 0x9c));
+    cpu.sr(Reg::Esi, cpu.mem.read_u32(context + 0xa0));
+    cpu.sr(Reg::Ebx, cpu.mem.read_u32(context + 0xa4));
+    cpu.sr(Reg::Edx, cpu.mem.read_u32(context + 0xa8));
+    cpu.sr(Reg::Ecx, cpu.mem.read_u32(context + 0xac));
+    cpu.sr(Reg::Eax, cpu.mem.read_u32(context + 0xb0));
+    cpu.sr(Reg::Ebp, cpu.mem.read_u32(context + 0xb4));
+    cpu.sr(Reg::Esp, cpu.mem.read_u32(context + 0xc4));
+    cpu.redirect = Some(cpu.mem.read_u32(context + 0xb8));
 }
 
 #[cfg(test)]
@@ -167,10 +174,28 @@ mod tests {
         let record = record(&mut cpu, CXX, 1, 0x0040_1000, &[7, 9]);
         assert_eq!(cpu.mem.read_u32(record), CXX);
         assert_eq!(cpu.mem.read_u32(record + 4), 1);
-        assert_eq!(cpu.mem.read_u32(record + 16), 0x0040_1000);
-        assert_eq!(cpu.mem.read_u32(record + 20), 2);
-        assert_eq!(cpu.mem.read_u32(record + 28), 7);
-        assert_eq!(cpu.mem.read_u32(record + 32), 9);
+        assert_eq!(cpu.mem.read_u32(record + 12), 0x0040_1000);
+        assert_eq!(cpu.mem.read_u32(record + 16), 2);
+        assert_eq!(cpu.mem.read_u32(record + 20), 7);
+        assert_eq!(cpu.mem.read_u32(record + 24), 9);
+    }
+
+    #[test]
+    fn the_game_recognizes_the_exception_of_c_plus_plus() {
+        // The game looks at the record the way Windows writes it: the
+        // code of C++ at the first word, three parameters at the fifth
+        // word and the magic of C++ at the sixth.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let record = record(
+            &mut cpu,
+            CXX,
+            1,
+            0x0040_1000,
+            &[0x1993_0520, 0x0040_2000, 0x0040_3000],
+        );
+        assert_eq!(cpu.mem.read_u32(record), 0xE06D_7363);
+        assert_eq!(cpu.mem.read_u32(record + 16), 3);
+        assert_eq!(cpu.mem.read_u32(record + 20), 0x1993_0520);
     }
 
     #[test]
@@ -181,10 +206,10 @@ mod tests {
         cpu.sr(Reg::Ebp, frame);
         cpu.sr(Reg::Esp, stack);
         let context = context(&mut cpu, stack);
-        assert_eq!(cpu.mem.read_u32(context + 0x48), frame);
-        assert_eq!(cpu.mem.read_u32(context + 0x58), stack);
+        assert_eq!(cpu.mem.read_u32(context + 0xb4), frame);
+        assert_eq!(cpu.mem.read_u32(context + 0xc4), stack);
         // The game goes on where the context says.
-        cpu.mem.write_u32(context + 0x4c, 0x0040_2000);
+        cpu.mem.write_u32(context + 0xb8, 0x0040_2000);
         restore(&mut cpu, context);
         assert_eq!(cpu.redirect, Some(0x0040_2000));
         assert_eq!(cpu.r(Reg::Ebp), frame);
