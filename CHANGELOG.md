@@ -2,8 +2,8 @@
 
 ## Not released yet
 
-- The whole game is translated: 29040 functions, 103136 basic blocks and
-  12118296 instructions. The tables of the jumps and the addresses of the
+- The whole game is translated: 29867 functions, 106792 basic blocks and
+  12170623 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing
   of the game is left out.
 - The runtime answers the calls of Windows as Windows does: the locale
@@ -112,11 +112,28 @@
   of the copy of the object of the exception from a leftover of the
   stack. The game goes on now: it finds the `catch`, copies the object
   of the exception with its copy constructor and goes on.
-- The game stops now at `0x0060F010`, on an instruction that the
-  translator does not know yet: the `push` of a number of one byte
-  (`0x6A`), that opens the frame of the exceptions of the C library. It
-  is the first instruction that is not translated and that is code that
-  runs; the report of the translation counts 350 of them.
+- The game does not stop at `0x0060F010` any more. The block of the
+  handler of the exceptions of the game was missing: the walk of the
+  translator stopped at the first byte it could not read, and the table
+  of jumps that comes after the function of the handler is data, not
+  code. The whole function was lost with it, and the game stopped on
+  its address. The walk of the translator ends the block where the code
+  ends now: the handler is translated, and the game goes on to the
+  message box of the error it did not handle and to the exit of the C
+  library.
+- The cases of a switch are found even when the table of the jumps does
+  not begin at the address the jump names: the compiler of the C library
+  puts the table next to it, and the jump reads it with an index that
+  starts before it. The table was given up at the first word that was
+  not code, and the cases of six switches of the `memmove` and of the
+  `memcpy` were never visited.
+- The game stops now at `0x0061E6E2`, on a call that the C library makes
+  through a pointer: the address is the one of a handler of the exit
+  that the library registers with a `push`, and the translator follows
+  only the addresses that start on a word. The report of the translation
+  counts 416 instructions that are not translated; none of them is on
+  the path that the game runs, they are the data of the program that
+  the walk of the translator reads as code.
 
 - The game can be read with a decompiler: Ghidra with the server of
   `rea`, which writes the pseudocode of the functions of the game in

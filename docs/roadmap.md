@@ -15,8 +15,9 @@ that is being worked on comes first.
 - [x] The maths of the processor: the coprocessor of the numbers,
       the multiplications with the two halves, the turns.
 - [ ] The remaining instructions. The list is in the translation report of
-      the data folder; what is left is mostly the data of the program,
-      which is never run.
+      the data folder: 416 of them. None of them is on the path that the
+      game runs; they are the data of the program that the walk of the
+      translator reads as code.
 - [x] The exceptions of C++: the chain of `fs:[0]`, the record of the
       exception and the context, so that the handler of the translated C
       library finds the `catch` of the game.
@@ -25,6 +26,12 @@ that is being worked on comes first.
       reading the pointers of the data of the program.
 - [x] The game can be read with a decompiler: Ghidra with the server of
       `rea`, that writes the pseudocode of the functions of the game.
+- [ ] The calls that the game makes through a pointer: the address is
+      known only when the game runs, and the translator has to find the
+      function it names. The translator follows the addresses that the
+      game pushes, but only the ones that start on a word. The game
+      stops at `0x0061E6E2`, on such a call of the exit of the C
+      library.
 
 ## The game
 
@@ -85,14 +92,14 @@ the community and the other recomps do are in
 The numbers below are for the build the recompiler knows
 (`S3.EXE`, sha256
 `00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b`),
-measured on 12 December 2026.
+measured on 14 December 2026.
 
 | What | How many |
 |---|---|
-| Functions found | 29040 |
-| Basic blocks | 103136 |
-| Instructions | 12118296 |
-| Instructions not translated yet | 350 |
+| Functions found | 29867 |
+| Basic blocks | 106792 |
+| Instructions | 12170623 |
+| Instructions not translated yet | 416 |
 
 The numbers change with every change of the translator. The report of the
 last run is in `build/report.md` in the data folder of the player.
@@ -363,9 +370,11 @@ same as before.
     handler of the exceptions reads and writes there the record of the
     exception and the context, and it finds both.
 
-The next stop is the instruction that the translator does not know yet,
-at `0x0060F010`: the exceptions of C++ are whole now, and the stops
-that come are the ones of the instructions, before the game draws its
+The next stop is the call that the C library makes through a pointer,
+at `0x0061E6E2`: the address is known only when the game runs, and the
+translator has not translated it. The exceptions of C++ are whole now,
+and the stops that come are the ones of the instructions and of the
+addresses that the game names at run time, before the game draws its
 first picture and opens its first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
