@@ -135,7 +135,12 @@ impl<'a> Analyzer<'a> {
             // the handler of an exception.
             let mut pushed: Option<u32> = None;
             loop {
-                let insn = self.decode_at(current)?;
+                let Some(insn) = self.decode_at(current) else {
+                    // The bytes that follow the code are not
+                    // instructions: the block ends here, and the
+                    // function is not lost.
+                    break;
+                };
                 self.instructions += 1;
                 let next = current + insn.len as u32;
                 let mnemonic = insn.mnemonic.clone();
@@ -237,7 +242,11 @@ impl<'a> Analyzer<'a> {
                 }
             }
             self.blocks.insert(leader);
-            blocks.push(Block { addr: leader, insns });
+            // A block that holds no instruction is the data a jump
+            // points to: it is not code, and it is not emitted.
+            if !insns.is_empty() {
+                blocks.push(Block { addr: leader, insns });
+            }
         }
         blocks.sort_by_key(|block| block.addr);
         Some(Function { start, blocks })
@@ -372,5 +381,71 @@ pub fn analyze(pe: &Pe, data: &[u8], max_functions: usize) -> Analysis {
         functions: analyzer.functions,
         unsupported: analyzer.unsupported,
         instructions: analyzer.instructions,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pe::Section;
+
+    /// A module with one section of code that holds the bytes given.
+    fn module_with(code: &[u8]) -> (Pe, Vec<u8>) {
+        let mut data = vec![0u8; 0x200];
+        data.extend_from_slice(code);
+        data.resize(0x400, 0);
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: vec![Section {
+                name: ".text".into(),
+                virtual_address: 0x1000,
+                virtual_size: 0x1000,
+                raw_offset: 0x200,
+                raw_size: 0x200,
+                characteristics: 0x6000_0020,
+            }],
+            imports: Vec::new(),
+        };
+        (pe, data)
+    }
+
+    /// The bytes of a table of jumps of the game: they are data, and
+    /// the decoder cannot read them as instructions.
+    const TABLE: [u8; 4] = [0x65, 0xF0, 0x60, 0x00];
+
+    #[test]
+    fn the_function_is_kept_when_data_follows_it() {
+        // The function of the entry point ends with two nops, and the
+        // table of jumps comes right after it.
+        let mut code = vec![0x90, 0x90];
+        code.extend_from_slice(&TABLE);
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 1);
+        assert_eq!(function.blocks[0].insns.len(), 2);
+    }
+
+    #[test]
+    fn the_block_of_data_is_not_emitted() {
+        // The entry point jumps to the table of jumps, that is data.
+        let mut code = vec![0xEB, 0x00];
+        code.extend_from_slice(&TABLE);
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 1);
+        assert_eq!(function.blocks[0].addr, 0x0040_1000);
     }
 }
