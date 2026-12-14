@@ -2,8 +2,8 @@
 
 ## Not released yet
 
-- The whole game is translated: 29867 functions, 106792 basic blocks and
-  12170623 instructions. The tables of the jumps and the addresses of the
+- The whole game is translated: 29890 functions, 106835 basic blocks and
+  12171312 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing
   of the game is left out.
 - The runtime answers the calls of Windows as Windows does: the locale
@@ -127,13 +127,19 @@
   starts before it. The table was given up at the first word that was
   not code, and the cases of six switches of the `memmove` and of the
   `memcpy` were never visited.
-- The game stops now at `0x0061E6E2`, on a call that the C library makes
-  through a pointer: the address is the one of a handler of the exit
-  that the library registers with a `push`, and the translator follows
-  only the addresses that start on a word. The report of the translation
-  counts 416 instructions that are not translated; none of them is on
-  the path that the game runs, they are the data of the program that
-  the walk of the translator reads as code.
+- The address of a function that the game pushes is followed even when it
+  does not start on a word: the handler of the exit of the C library is a
+  single `ret` at `0x0061E6E2`, and the translator was leaving it out.
+  The report of the translation does not change: the instructions that
+  are not translated are still 416, and none of them is on the path
+  that the game runs, they are the data of the program that the walk of
+  the translator reads as code.
+- The game does not stop on a missing block any more: it goes on to the
+  end of the path of the error it did not handle and calls
+  `ExitProcess(-1)`, where the runtime stops it. The exception of C++
+  is still not taken by any handler of the chain of the thread: the four
+  handlers answer that they do not take it, the game shows the message
+  box of the error and goes out.
 
 - The game can be read with a decompiler: Ghidra with the server of
   `rea`, which writes the pseudocode of the functions of the game in

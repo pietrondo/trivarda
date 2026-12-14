@@ -29,9 +29,8 @@ that is being worked on comes first.
 - [ ] The calls that the game makes through a pointer: the address is
       known only when the game runs, and the translator has to find the
       function it names. The translator follows the addresses that the
-      game pushes, but only the ones that start on a word. The game
-      stops at `0x0061E6E2`, on such a call of the exit of the C
-      library.
+      game pushes, and the handler of the exit of the C library is
+      translated now.
 
 ## The game
 
@@ -96,9 +95,9 @@ measured on 14 December 2026.
 
 | What | How many |
 |---|---|
-| Functions found | 29867 |
-| Basic blocks | 106792 |
-| Instructions | 12170623 |
+| Functions found | 29890 |
+| Basic blocks | 106835 |
+| Instructions | 12171312 |
 | Instructions not translated yet | 416 |
 
 The numbers change with every change of the translator. The report of the
@@ -369,13 +368,33 @@ same as before.
     does, and the C library keeps its own block at `0x105F4000`: the
     handler of the exceptions reads and writes there the record of the
     exception and the context, and it finds both.
+20. The walk of the translator and the addresses that the game pushes.
+    The walk stopped at the first byte it could not read, and the table
+    of jumps that comes after the function of the handler of the
+    exceptions of the game is data, not code: the whole function was
+    lost, and the game stopped on its address, `0x0060F010`. The walk
+    ends the block where the code ends now, and the handler is
+    translated.
+    The tables of the jumps of the C library do not always begin at the
+    address the jump names: the compiler puts the table next to it and
+    the jump reads it with an index that starts before it. Six switches
+    of the `memmove` and of the `memcpy` were never visited.
+    The functions of the C library do not always start on a word: the
+    handler of the exit of the library is a single `ret` at
+    `0x0061E6E2`, that the library registers with a `push`, and the
+    translator was leaving it out. The address is followed now whenever
+    it is in the code, and the report of the translation does not
+    change: the instructions that are not translated are still 416.
+    The game goes on to the end of the path of the error it did not
+    handle, and calls `ExitProcess(-1)`.
 
-The next stop is the call that the C library makes through a pointer,
-at `0x0061E6E2`: the address is known only when the game runs, and the
-translator has not translated it. The exceptions of C++ are whole now,
-and the stops that come are the ones of the instructions and of the
-addresses that the game names at run time, before the game draws its
-first picture and opens its first window. The work of ReSettlered IV
+The next stop is the exception of C++ that no handler takes: the game
+throws it at `0x0061F05B`, the four handlers of the chain of the
+thread answer that they do not take it, the game shows the message box
+of the error and goes out with `ExitProcess(-1)`. The stops that come
+are the ones of the instructions and of the addresses that the game
+names at run time, before the game draws its first picture and opens its
+first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
 exception and the context, and lets the handler of the translated C

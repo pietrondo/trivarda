@@ -57,8 +57,9 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The next stop is the game itself: the
 first picture it draws and the first window it opens. The translated
-game stops at `0x0061E6E2`, on a call that the C library makes through
-a pointer: the translator has not translated the address it names.
+game throws an exception of C++ that no handler of the chain of the
+thread takes, shows the message box of the error and goes out with
+`ExitProcess(-1)`, where the runtime stops it.
 
 What is still missing:
 
