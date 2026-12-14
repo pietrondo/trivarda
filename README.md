@@ -24,8 +24,8 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 The first milestone is 0.1.0. What came after it is not released yet.
 
-The whole game is translated: 29867 functions, 106792 basic blocks and
-12170623 instructions, in the build measured on 14 December 2026. The
+The whole game is translated: 30042 functions, 107856 basic blocks and
+12190171 instructions, in the build measured on 14 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 416 instructions are still not
 translated, and they are mostly the data of the program, which is never
@@ -51,21 +51,31 @@ version 1.0, the surfaces, the blit and the flip. The picture the game
 draws is written in the data folder and the window of the launcher
 shows it; the mouse and the keys of the player go to the game.
 
+DirectSound is in the runtime as well: the object of DirectSound, the
+tables of its methods, the buffers of sound and the place where the
+game writes its samples. No sound is heard.
+
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, and it says where the
 program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The next stop is the game itself: the
 first picture it draws and the first window it opens. The translated
-game finds the `catch` of its exception of C++ and runs the clean up of
-the frames that are between the exception and the `catch`: it leaves
-its sections and closes the keys of the registry. It stops at
-`0x00623DEE`, in the second search of the `catch`, with the register
-`esi` at zero.
+game goes past the `catch` of its exception of C++: the stop at
+`0x00623DEE`, in the second search of the `catch`, is behind it, and the
+caller that watches the function it calls goes on with its own code. It
+stops at DirectPlay: `CoCreateInstance` answers that the class of
+DirectPlay is not registered (the runtime has only the class of
+DirectDraw), the game throws `CDirectPlay::DPConnect`, no handler of the
+chain of the thread takes the exception and the game ends with
+`ExitProcess(-1)`.
 
 What is still missing:
 
-- the sounds and the music, with the Miles sound system,
+- the sound: the runtime answers DirectSound with a silent object, and
+  the sound itself, the music and the Miles sound system are missing,
+- DirectPlay and DirectInput: the game asks for them at the start-up and
+  the runtime has neither,
 - the formats of the files of the game: the pictures in `GFX`, the maps
   and the data in `S3` and `S3QOTA`,
 - the campaigns of *The Settlers III* and of *Quest of the Amazons* from

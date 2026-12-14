@@ -15,6 +15,8 @@ use crate::pe::Pe;
 // at run time, and the translated program needs them to build the
 // tables of the objects.
 include!("../../s3-runtime/src/ddraw_table.rs");
+// The tables of the methods of DirectSound, the same way.
+include!("../../s3-runtime/src/dsound_table.rs");
 
 pub struct Report {
     pub functions: usize,
@@ -1247,6 +1249,36 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         );
         entries.push((address, "dyn_direct_draw_enumerate".to_string()));
         symbols.push(("DirectDrawEnumerateA".to_string(), address));
+    }
+    next += 2;
+    for (slot, _name) in DIRECTSOUND_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_ds_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dsound::ds_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_ds_{slot}")));
+        symbols.push((format!("ds:{slot}"), address));
+        next += 1;
+    }
+    for (slot, _name) in SOUNDBUFFER_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_sb_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dsound::buffer_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_sb_{slot}")));
+        symbols.push((format!("sb:{slot}"), address));
+        next += 1;
+    }
+    {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_direct_sound_create(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dsound::direct_sound_create(cpu)) }}"
+        );
+        entries.push((address, "dyn_direct_sound_create".to_string()));
+        symbols.push(("DirectSoundCreate".to_string(), address));
     }
 
     // The trampolines, by address.

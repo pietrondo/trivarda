@@ -11,6 +11,8 @@ use std::sync::Mutex;
 pub mod bench;
 pub mod ddraw;
 pub mod ddraw_table;
+pub mod dsound;
+pub mod dsound_table;
 pub mod fpu;
 pub mod registry;
 pub mod seh;
@@ -399,6 +401,8 @@ pub struct Cpu {
     pub tls: Vec<u32>,
     /// The state of DirectDraw.
     pub ddraw: ddraw::Ddraw,
+    /// The state of DirectSound.
+    pub dsound: dsound::Dsound,
     /// The windows of the game and the messages that come to them.
     pub window: window::Window,
     /// The stack of the coprocessor of the numbers.
@@ -431,6 +435,7 @@ impl Cpu {
             mappings: Vec::new(),
             tls: Vec::new(),
             ddraw: ddraw::Ddraw::new(),
+        dsound: dsound::Dsound::new(),
             window: window::Window::new(),
             fpu: fpu::Fpu::new(),
             registry: registry::Registry::new(),
@@ -1426,6 +1431,37 @@ mod tests {
         cpu.redirect = Some(0x0040_3000);
         assert!(!call_back(&mut cpu, 0x0040_1000, 0));
         assert_eq!(cpu.redirect, Some(0x0040_3000));
+    }
+
+    #[test]
+    fn a_buffer_of_sound_gives_the_game_the_place_to_write_its_samples() {
+        // The game makes a buffer of sound and asks where to write its
+        // samples: the object and the place are there, and no sound is
+        // heard.
+        let mut cpu = cpu();
+        register_symbol("sb:11", 0x7FFF_0002);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let desc = 0x0041_0000;
+        cpu.mem.write_u32(desc + 8, 100);
+        let out = 0x0041_0100;
+        // CreateSoundBuffer(this, desc, &buffer, 0)
+        for value in [0u32, out, desc, 0x0041_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dsound::ds_method(&mut cpu, 3), 0x0040_0001);
+        let object = cpu.mem.read_u32(out);
+        assert_ne!(object, 0);
+        let vtable = cpu.mem.read_u32(object);
+        assert_eq!(cpu.mem.read_u32(vtable + 11 * 4), 0x7FFF_0002);
+        // Lock(this, 0, 100, &place, &size, 0, 0, 0)
+        for value in [0u32, 0, 0, 0x0041_0118, 0x0041_0120, 100, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0002);
+        assert_eq!(dsound::buffer_method(&mut cpu, 11), 0x0040_0002);
+        assert_ne!(cpu.mem.read_u32(0x0041_0120), 0);
+        assert_eq!(cpu.mem.read_u32(0x0041_0118), 100);
     }
 
     #[test]

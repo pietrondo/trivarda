@@ -2,8 +2,18 @@
 
 ## Not released yet
 
-- The whole game is translated: 29890 functions, 106835 basic blocks and
-  12171312 instructions. The tables of the jumps and the addresses of the
+- The sounds: the runtime answers DirectSound. The game asks for it at
+  run time, with `LoadLibraryA` and `GetProcAddress`, and it talks to the
+  object with the tables of COM. The runtime builds the object of
+  DirectSound and the ones of the buffers of sound in the memory of the
+  guest, gives the game the place to write its samples and answers that
+  a sound is finished as soon as it starts. No sound is heard. The game
+  goes past `CDirectSound::Connect` and it stops at DirectPlay:
+  `CoCreateInstance` answers that the class of DirectPlay is not
+  registered, the game throws `CDirectPlay::DPConnect` and it ends with
+  `ExitProcess(-1)`.
+- The whole game is translated: 30042 functions, 107856 basic blocks and
+  12190171 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing
   of the game is left out.
 - The runtime answers the calls of Windows as Windows does: the locale

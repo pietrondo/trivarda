@@ -124,14 +124,14 @@ pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
 }
 
 /// A method that only has to answer that it did nothing.
-fn simple_method(cpu: &mut Cpu, methods: &[(&str, u32)], slot: u32) -> u32 {
+pub(crate) fn simple_method(cpu: &mut Cpu, methods: &[(&str, u32)], slot: u32) -> u32 {
     let count = methods.get(slot as usize).map(|(_, args)| *args).unwrap_or(1);
     let (_, continuation) = pop_frame(cpu, count);
     finish(cpu, S_OK, continuation)
 }
 
 /// The game asks if the object is another one: it always is.
-fn query_interface(cpu: &mut Cpu) -> u32 {
+pub(crate) fn query_interface(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 3);
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], args[0]);
@@ -501,7 +501,7 @@ fn dump_frame(cpu: &mut Cpu) {
 
 /// Builds the table of an object: it points to the functions of the
 /// guest that stand for the methods.
-fn build_vtable(cpu: &mut Cpu, kind: &str, methods: &[(&str, u32)]) -> u32 {
+pub(crate) fn build_vtable(cpu: &mut Cpu, kind: &str, methods: &[(&str, u32)]) -> u32 {
     let vtable = cpu.mem.alloc((methods.len() * 4) as u32);
     for (slot, _) in methods.iter().enumerate() {
         let name = format!("{kind}:{slot}");
@@ -516,7 +516,7 @@ fn build_vtable(cpu: &mut Cpu, kind: &str, methods: &[(&str, u32)]) -> u32 {
 
 /// Takes the frame of the call off the stack: the arguments and the
 /// address the game continues at.
-fn pop_frame(cpu: &mut Cpu, count: u32) -> (Vec<u32>, u32) {
+pub(crate) fn pop_frame(cpu: &mut Cpu, count: u32) -> (Vec<u32>, u32) {
     let mut args = vec![0u32; count as usize];
     let stack = cpu.r(Reg::Esp);
     for (index, arg) in args.iter_mut().enumerate() {
@@ -530,7 +530,7 @@ fn pop_frame(cpu: &mut Cpu, count: u32) -> (Vec<u32>, u32) {
 }
 
 /// Leaves the result of the call in EAX and gives the address back.
-fn finish(cpu: &mut Cpu, result: u32, continuation: u32) -> u32 {
+pub(crate) fn finish(cpu: &mut Cpu, result: u32, continuation: u32) -> u32 {
     cpu.sr(Reg::Eax, result);
     continuation
 }

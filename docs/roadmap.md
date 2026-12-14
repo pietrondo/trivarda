@@ -43,10 +43,17 @@ that is being worked on comes first.
       exception and the `catch` runs, the game leaves its sections and
       closes the keys of the registry, and the caller that watches the
       function it calls goes on with its own code.
-- [ ] The sounds and the music. The game asks for DirectSound at the
-      start-up (`LoadLibraryA` with `dsound.dll` and
-      `GetProcAddress` with `DirectSoundCreate`) and it throws when
-      the runtime does not answer with the object of DirectSound.
+- [x] The object of DirectSound: the runtime answers with the object of
+      DirectSound, the tables of its methods and the ones of the buffers
+      of sound, and it gives the game the memory the samples are written
+      in. No sound is heard. The game goes past
+      `CDirectSound::Connect`.
+- [ ] The sounds and the music: the samples are written and never
+      played, and the Miles sound system is not translated.
+- [ ] DirectPlay: the game asks COM for the class of DirectPlay at the
+      start-up and throws `CDirectPlay::DPConnect` when it is not there.
+- [ ] DirectInput: the runtime answers zero to `LoadLibraryA` with
+      `dinput.dll`, and the game throws `CDirectInputDevice::Create.1`.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
@@ -487,9 +494,27 @@ same as before.
     DirectDraw, and the translator has to give the name
     `DirectSoundCreate` to the address of that object.
 
-The next stop is the one of the instructions and of the addresses that
-the game names at run time, before the game draws its first picture and
-opens its first window. The work of ReSettlered IV
+29. The runtime has DirectSound. The game asks for it with `LoadLibraryA`
+    with `dsound.dll` (`0x005C1D30`) and `GetProcAddress` with
+    `DirectSoundCreate` (`0x005C1D54`), and it calls the address at
+    `0x005C1D78`. The runtime now answers with an object of DirectSound
+    built in the memory of the guest, whose table points to the
+    functions of the runtime (`crates/s3-runtime/src/dsound.rs`), the way
+    it answers for DirectDraw, and the translator gives the name
+    `DirectSoundCreate` to the address of the object. The trace shows
+    `GetProcAddress` giving back `0x7000012B`, the call of
+    `DirectSoundCreate` coming from `0x005C1D78` with the object written
+    at `0x105EC06C`, no `CDirectSound::Connect.3` thrown, and the game
+    releasing the object through its table from `0x005C1DAE`. The game
+    ends with `ExitProcess(-1)` on the exception of DirectPlay:
+    `CoCreateInstance` with `CLSID_DirectPlay` (`0x005C0808`) answers
+    `REGDB_E_CLASSNOTREG` (`0x80040154`), the game throws
+    `CDirectPlay::DPConnect` and no handler of the chain of the thread
+    takes it.
+
+The next stop is the class of DirectPlay of COM, and then the first
+picture the game draws and the first window it opens. The work of
+ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
 exception and the context, and lets the handler of the translated C
