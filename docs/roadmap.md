@@ -23,6 +23,8 @@ that is being worked on comes first.
 - [x] The whole code of the game, not only what the entry point reaches:
       the functions that the game calls without a name are found by
       reading the pointers of the data of the program.
+- [x] The game can be read with a decompiler: Ghidra with the server of
+      `rea`, that writes the pseudocode of the functions of the game.
 
 ## The game
 
@@ -162,19 +164,138 @@ stops it went through, in order:
     copies the content of the old block into the new one.
 13. The pool of the memory of the game: the game stops deeper, in the
     manager of its own pool, at `0x00628B21`, where it writes at
-    `0x20C5D71C`, outside of the memory of the guest. The pool works
-    on an arena of one megabyte that it takes with `VirtualAlloc` and
-    that it commits in pieces of thirty-two kilobytes: four pieces
-    were committed, which reach the page 31 of the arena, and the free
-    list of the pool points to a block of the page 60, that the game
-    never committed. The runtime does not keep the pages that are
+    `0x20C5D71C`, outside of the memory of the guest. The instruction
+    that faults is the one after, `0x00628B23`: the pool writes the
+    size of a block at the end of the block, and the size it has in
+    hand is the address of the block itself, `0x1062EB9C`. The pool
+    works on an arena of one megabyte that it takes with `VirtualAlloc`
+    and that it commits in pieces of thirty-two kilobytes: four pieces
+    were committed, which reach the page 31 of the arena, and the
+    block the game uses is in the page 60, that the game never
+    committed. The address of that page is the same in every run and
+    does not follow the arena: the game writes there with a place of
+    its own in mind. The runtime does not keep the pages that are
     reserved apart from the ones that are committed, and its heap is a
     counter: it gives the memory and never takes it back, while
     Windows gives it back and keeps the blocks of the game in one list.
+14. The pool of the game was read in its own code, and its geometry is
+    now known. The manager takes one megabyte with `VirtualAlloc`
+    (`0x00628BE5`), keeps a descriptor of 16836 bytes (324 bytes and
+    32 pieces of 516 bytes) and commits the pieces of thirty-two
+    kilobytes one after the other (`0x00628C20`): the piece it commits
+    is the one whose bit is still free in the mask of the pool, and the
+    mask loses the bit `31 - piece`, so after the four pieces that the
+    game commits it is `0x0FFFFFFF`, exactly what the run shows. The
+    piece of a block is told by its address, `(address - base) >> 15`
+    (`0x00628D32`), and the block the game uses is in the piece 7, that
+    was never committed and whose structure was never built. The game
+    takes there a pointer that is in the piece as if it were the size of
+    the block, and writes with it outside of the memory of the guest.
+    The address of the arena is what the geometry of the pool is read
+    from: the pool comes up only when `VirtualAlloc` gives the address
+    that the game takes from its own heap, `0x105F2000`, where the
+    descriptor has 256 pages (`desc[8] = 0x100`) and the game commits
+    four pieces. With the two other addresses that were tried,
+    `0x04400000` and `0x1E7E0000`, the descriptor has zero pages, the
+    game commits two pieces only, reads what the memory of the guest
+    still holds (bytes of the code of the game, `0x7AA41089`, taken as
+    if they were pointers) and stops earlier, at `0x7AEF5965`. The
+    correction was not there: the trace of the calls of `VirtualAlloc`
+    shows that the runtime gives the game the address it asks for, and
+    that the four pieces the game commits are the pieces 0, 1, 2 and 3
+    of the arena (`0x105F2000`, `0x105FA000`, `0x10602000`,
+    `0x1060A000`).
+15. The address of the arena was made settable from the outside and ten
+    addresses were tried, to see whether the pool of the game comes up
+    somewhere else. It does not: the pool comes up only when the arena
+    is at the page where the game keeps its own structures, and from
+    there up to `0x1C000000` the game takes exactly the same road and
+    stops in exactly the same place.
 
-The next stop is still the memory: the runtime answers what the game
-asked so far, and the stops that come are the ones of the pool of the
-game and of its heap, before the game draws its first picture and
+    | Address of the arena | Pages of the descriptor | Pieces committed | Stop |
+    |---|---|---|---|
+    | `0x105F2000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x10600000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x11000000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x12000000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x14000000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x18000000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x1C000000` | 256 | 4 | `0x20C5D71C` at `0x00628B21` |
+    | `0x10000000` | 0 | 2 | `0x7AEF5965` at `0x00628B21` |
+    | `0x10400000` | 0 | 2 | `0x7AEF5965` at `0x00628B21` |
+    | `0x105E0000` | the arena lands on the heap of the game | 1 | `0x00000004` at `0x006285DF` |
+
+    The sweep showed also that the arena is not the place where the
+    pool writes. The block that the game uses and the node that
+    describes it stay at `0x1062EB7C` and `0x1062EB94` in every run,
+    while the headers of the pages of the pieces follow the arena
+    (`0x1061000C`, `0x1061E00C`, `0x1801E00C`). The place of the
+    structures is the page that follows the blocks that the game has
+    already taken from the heap: the descriptor is at `0x105EDA40` and
+    the page after it is `0x105F2000`. The address is not a constant
+    of the game (`0x105F2000` is not in the program, and the image of
+    the program ends at `0x7ED000`), so the game computes it, and it
+    does not follow the arena.
+
+Five changes were tried on the pool, and all of them made the game
+stop earlier or left it exactly where it was, so they were taken back:
+a runtime that keeps the pages
+reserved apart from the pages committed (the game stops at the first
+page of the arena that it did not commit, at `0x1062EB9C`, after 15
+lines of trace), the reservation of `VirtualAlloc` on a boundary of
+64 KB, as Windows gives it for a big reservation (the address of the
+fault does not move), the reservation away from the heap of the game
+(the pool of the game comes up empty, with zero pages, and the game
+stops after 6366 lines of trace instead of 21154) and the reservation
+in a high place of the memory of the guest, above `0x10000000` and
+away from `0x1062EB9C` (the same: the pool comes up empty and the game
+stops at `0x7AEF5965` after 6366 lines of trace), and the address
+of the arena given from the outside (ten addresses, in the table of
+the point 15: the pool comes up only at the page of the structures of
+the game, and from there the game stops in the same place as always).
+The run of the state of the tree was measured again after the changes
+were taken back: the game stops at `0x00628B21`, it writes at
+`0x20C5D71C` and the registers and the descriptor of the pool are the
+same as before.
+
+
+16. The manager of the pool of the game was read with the decompiler of
+    Ghidra, and now the instruction that faults is known: at
+    `0x00628B23` the pool writes `mov [ecx+edx-4], ecx`, that is the
+    size of what is left of a page at the end of the page, and the
+    address of the fault, `0x20C5D71C`, is exactly `ecx + edx - 4`.
+    The translation was not faithful: the translator was multiplying
+    the number of an `imul` with three operands by itself, and the
+    list of the blocks of every piece of the arena was built in the
+    wrong place. The manager takes the size of a block and gives the
+    address of a page of a piece of the arena, and the four pieces
+    that the run commits are the pieces 0, 1, 2 and 3 of the arena
+    (`0x105F2000`, `0x105FA000`, `0x10602000`, `0x1060A000`). The
+    page that the game takes afterwards is in the piece 7, at
+    `0x1062EB90`, that was never committed: what the pool reads
+    there as the size of the page is the address of a block of the
+    game, and the write that follows lands outside of the memory of
+    the guest.
+17. The multiply of the processor with a number is translated the way
+    the processor reads it: `imul` with three operands multiplies the
+    source by the number, and the translator was multiplying the number
+    by itself. The manager of the pool builds the list of the blocks of
+    a piece of the arena with `imul ecx, ecx, 516` (`0x00628C3F`), and
+    the list of every piece was built at `0x1062EB94`, in the middle of
+    the arena of the pool, instead of at `0x144 + 516 * piece` from the
+    beginning of the descriptor (`0x105EDA40`). The pool read its lists
+    where they were not: the game took a pointer of its own data for
+    the size of a block and wrote at `0x20C5D71C`, outside of the
+    memory of the guest. The translator multiplies the source by the
+    number now, and the game goes on: it stops at `0x0061BB51`, where
+    the C library of the game compares the code of an exception with
+    `0xC0000005` and the record of the exception is not there (`edi` is
+    zero). The exception is the one of C++ (`0xE06D7363`) that the game
+    throws at `0x0061F05B`: the runtime walks the chain of the handlers
+    and every one of them lets the exception go on to the next.
+The next stop is the exception of C++ that nobody takes: the runtime
+answers what the game asked so far, and the stops that come are the
+ones of the exceptions, before the game draws its first picture and
 opens its first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the

@@ -184,11 +184,14 @@ impl Memory {
             let mut around = Vec::new();
             for index in 0..8 {
                 let at = CURRENT_REGS[index].load(Ordering::Relaxed);
+                // The descriptor of the pool and its table are read in full,
+                // the other registers only in their neighbourhood.
+                let words_wanted = if index < 4 { 64 } else { 8 };
                 let offset = at as i64 - self.base as i64;
-                if offset < 0 || offset as usize + 32 > self.data.len() {
+                if offset < 0 || offset as usize + 4 * words_wanted > self.data.len() {
                     continue;
                 }
-                let words: Vec<String> = (0..8)
+                let words: Vec<String> = (0..words_wanted)
                     .map(|step| {
                         let at = offset as usize + 4 * step;
                         format!(

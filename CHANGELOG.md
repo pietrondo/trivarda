@@ -67,7 +67,32 @@
 - The memory that `VirtualAlloc` gives starts on a page, as Windows
   does: the game counts the pages of its own pool with that alignment.
 - A fault of the guest says what the memory around the registers held,
-  so the reason of the fault can be read from the log of the run.
+  so the reason of the fault can be read from the log of the run. The
+  descriptor of the pool of the game and the table of its pages are
+  written down in full, with the pages that it committed.
+- The pool of the memory of the game was read with the decompiler of
+  Ghidra: the manager of the pool is the function at `0x00628866`, it
+  takes the size of a block and gives the address of a page of one of
+  the pieces of the arena. The instruction that faults, `0x00628B23`,
+  is `mov [ecx+edx-4], ecx`: the pool writes at the end of the page
+  what is left of it, and what it has in hand is the address of a
+  block, because the list of the blocks of the piece was built in the
+  wrong place: the translator multiplied the number of an `imul` with
+  three operands by itself, and the list was built in the middle of the
+  arena of the pool, where the game had its own data.
+- The multiply of the processor with a number is translated the way the
+  processor reads it: `imul` with three operands multiplies the source
+  by the number. The game went past the pool of its own library, that
+  was stopping it at `0x00628B21`, and it stops now at `0x0061BB51`,
+  where the C library of the game looks at the record of an exception
+  that is not there.
+- The size of a region of the memory is a whole number of pages, as
+  Windows gives it: the runtime was saying that a region was 32 bytes
+  long, a size that Windows never gives.
+
+- The game can be read with a decompiler: Ghidra with the server of
+  `rea`, which writes the pseudocode of the functions of the game in
+  the data folder.
 
 ## 0.1.0, first milestone
 

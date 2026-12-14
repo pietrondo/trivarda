@@ -638,7 +638,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 cpu.mem.write_u32(args[0], args[0]);
                 cpu.mem.write_u32(args[0] + 4, args[0]);
                 cpu.mem.write_u32(args[0] + 8, 0x1000);
-                cpu.mem.write_u32(args[0] + 12, 0x20);
+                cpu.mem.write_u32(args[0] + 12, 0x1000);
                 cpu.mem.write_u32(args[0] + 16, 0x1000);
                 cpu.mem.write_u32(args[0] + 20, 0x40);
                 cpu.mem.write_u32(args[0] + 24, 0x100000);
@@ -2191,6 +2191,23 @@ mod tests {
             0x0050_0000,
         );
         assert_eq!(address & 0xFFF, 0);
+    }
+
+    #[test]
+    fn the_region_of_the_memory_that_is_asked_for_is_a_page() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let asked = 0x0050_0000;
+        let size = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "VirtualQuery",
+            &[asked, 0, 0],
+            0x0050_0000,
+        );
+        assert_eq!(size, 28);
+        // Windows never gives a region that is not a whole number of
+        // pages: the game counts the pages of the region it is given.
+        assert_eq!(cpu.mem.read_u32(asked + 12) % 0x1000, 0);
     }
 
     #[test]

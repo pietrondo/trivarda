@@ -177,6 +177,18 @@ impl MemRef {
     }
 }
 
+/// The two values a multiply works on.
+///
+/// `imul r, r/m` multiplies the value the register had by the source.
+/// `imul r, r/m, imm` multiplies the source by the number, and the value
+/// the register had is lost.
+fn imul_operands(current: &str, source: &str, immediate: Option<u32>) -> (String, String) {
+    match immediate {
+        Some(number) => (source.to_string(), format!("{number}u32")),
+        None => (current.to_string(), source.to_string()),
+    }
+}
+
 /// The accumulator, the value the store and the compare of the processor
 /// work with.
 fn accumulator(size: u8) -> String {
@@ -835,16 +847,14 @@ fn fpu_reversed(name: &str) -> bool {
                     }) => Some(*immediate as u32),
                     _ => None,
                 };
-                let mut code = Vec::new();
-                if let Some(immediate) = extra {
-                    code.push(format!("let __v = {immediate}u32;"));
-                    code.push(self.write_dest(&dest, "__v"));
-                }
-                code.push(format!(
-                    "let __v = cpu.alu_imul({current}, {value}, {size});"
-                ));
-                code.push(self.write_dest(&dest, "__v"));
-                Ok(Stmt::Code(code))
+                // A multiply with a number works on the source: the
+                // value the register had is lost. A multiply without
+                // one works on the value the register had.
+                let (left, right) = imul_operands(&current, &value, extra);
+                Ok(Stmt::Code(vec![
+                    format!("let __v = cpu.alu_imul({left}, {right}, {size});"),
+                    self.write_dest(&dest, "__v"),
+                ]))
             }
             "sete" | "setz" | "setne" | "setnz" | "setl" | "setnge" | "setle"
             | "setng" | "setg" | "setnle" | "setge" | "setnl" | "sets" | "setns"
@@ -1391,4 +1401,26 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         unsupported: emitter.unsupported,
     };
     (parts, report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_multiply_with_a_number_works_on_the_source() {
+        // `imul ecx, ecx, 516` multiplies what ecx holds by 516: the
+        // source is the first value, the number the second.
+        let (left, right) = imul_operands("cpu.r(Reg::Ecx)", "cpu.r(Reg::Ecx)", Some(516));
+        assert_eq!(left, "cpu.r(Reg::Ecx)");
+        assert_eq!(right, "516u32");
+    }
+
+    #[test]
+    fn the_multiply_without_a_number_works_on_the_register() {
+        // `imul ecx, edx` multiplies what ecx holds by what edx holds.
+        let (left, right) = imul_operands("cpu.r(Reg::Ecx)", "cpu.r(Reg::Edx)", None);
+        assert_eq!(left, "cpu.r(Reg::Ecx)");
+        assert_eq!(right, "cpu.r(Reg::Edx)");
+    }
 }
