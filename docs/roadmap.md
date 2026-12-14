@@ -38,10 +38,13 @@ that is being worked on comes first.
       window of the launcher shows the picture the game draws.
 - [x] The registry of the game: the key of Blue Byte, with the settings
       it reads and the ones it writes.
-- [ ] The `catch` of C++ is found when the exception is unwound: after
-      `RtlUnwind` the handler of the C library looks for it again, and the
-      register that carries the record of the exception is zero. The game
-      stops at 0x00623DEE; the reason is not found yet.
+- [ ] The unwinding of the stack reaches the frames that are between
+      the exception and the `catch`, and their clean up runs. The game
+      does not stop any more at 0x00623DEE: it stops inside the handler
+      of the game (0x00652D3A), that is asked with the flag of the
+      unwinding, and it does not come back. The state of the unwinding,
+      that the C library reads from the frame, is the next thing to look
+      at.
 - [ ] The sounds and the music.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
@@ -391,6 +394,36 @@ same as before.
     change: the instructions that are not translated are still 416.
     The game goes on to the end of the path of the error it did not
     handle, and calls `ExitProcess(-1)`.
+21. The record of the exception in the unwinding. `RtlUnwind` takes the
+    frame where the unwinding stops, the address the game comes back to,
+    the record of the exception and the context of the dispatcher: the C
+    library of the game pushes them in that order at `0x0061EBEF` and
+    calls the import at `0x0061EBFA`. The runtime was taking the second
+    one as the record, so the flag of the unwinding was written four bytes
+    after the address the game comes back to, in the code of the C
+    library: `8B 40 04` became `8B 42 04`. The record is whole, at
+    `0x109768C0`, and the `catch` is found and called at `0x00623E2E`,
+    so the record was not the reason the game stops at `0x00623DEE`. The
+    code of the game is translated, so the bytes that were spoiled are
+    not the ones that run: the game stops in the same place and in the
+    same point of the path. What is left is the unwinding: the control
+    goes back to the code that threw, and the search of the `catch` starts
+    again with the registers of another frame.
+22. The chain of the handlers of the thread, and the unwinding of the
+    stack. The C library of the game takes the exception from the chain
+    of `fs:[0]`, one handler after the other, and it never takes a frame
+    out of the chain: the catch that takes the exception pops the head of
+    the chain itself (`0x0061EB95`) and the wrapper of `RtlUnwind` saves
+    the head before the call and gives it back after (`0x0061EBD7`). The
+    runtime was taking the frames out of the chain as it asked them, so
+    the unwinding of the stack, that has to find the frames that are
+    between the exception and the `catch`, found none: the trace shows the
+    unwinding starting at the frame it had to stop at. The chain is left
+    as it is now, and the unwinding takes the frames out of it before it
+    asks their handlers, with the context of the thread and with the
+    dispatcher of the system. The game goes on to the clean up of the
+    frames: it stops inside the handler of the game (`0x00652D3A`), that
+    is asked with the flag of the unwinding and does not come back.
 
 The next stop is the exception of C++ that no handler takes: the game
 throws it at `0x0061F05B`, the four handlers of the chain of the

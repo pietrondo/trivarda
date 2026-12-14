@@ -50,7 +50,7 @@ pub fn raise(
     while frame != END_OF_CHAIN {
         let handler = cpu.mem.read_u32(frame + 4);
         trace_exception(code, address, frame, handler);
-        let answer = call_handler(cpu, handler, record, frame, context);
+        let answer = call_handler(cpu, handler, record, frame, context, 0);
         trace_answer(answer);
         if answer == CONTINUE_EXECUTION {
             // The handler took the exception: the game goes on where
@@ -58,11 +58,11 @@ pub fn raise(
             restore(cpu, context);
             return 0;
         }
-        // The handler did not take it: the frame leaves the chain and
-        // the next one is asked.
-        let next = cpu.mem.read_u32(frame);
-        cpu.mem.write_u32(cpu.mem.tib(), next);
-        frame = next;
+        // The handler did not take it: the next one is asked. The chain
+        // of the handlers is left as it is: Windows does not take the
+        // frames out of it, and the unwinding of the stack has to find
+        // them all.
+        frame = cpu.mem.read_u32(frame);
     }
     panic!("the game raised the exception 0x{code:08X} and nobody took it");
 }
@@ -130,11 +130,18 @@ fn context(cpu: &mut Cpu, stack: u32) -> u32 {
 /// The handler is called with the record of the exception, the frame of
 /// the chain, the context of the thread and the dispatcher of the
 /// system, and it answers where the game goes on.
-fn call_handler(cpu: &mut Cpu, handler: u32, record: u32, frame: u32, context: u32) -> u32 {
+fn call_handler(
+    cpu: &mut Cpu,
+    handler: u32,
+    record: u32,
+    frame: u32,
+    context: u32,
+    dispatcher: u32,
+) -> u32 {
     let stack = cpu.r(Reg::Esp);
     // The arguments go on the stack in the opposite order, and the
     // handler takes them off in the order of the C convention.
-    cpu.push_u32(0);
+    cpu.push_u32(dispatcher);
     cpu.push_u32(context);
     cpu.push_u32(frame);
     cpu.push_u32(record);
@@ -167,6 +174,7 @@ fn restore(cpu: &mut Cpu, context: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     #[test]
     fn the_record_of_the_exception_is_the_one_of_windows() {
@@ -198,6 +206,133 @@ mod tests {
         assert_eq!(cpu.mem.read_u32(record + 20), 0x1993_0520);
     }
 
+    /// The handler of the first frame of the chain: the exception is
+    /// not its.
+    const HANDLER_ONE: u32 = 0x0050_1001;
+    /// The handler of the second frame of the chain: it takes the
+    /// exception.
+    const HANDLER_TWO: u32 = 0x0050_1002;
+
+    /// The handler of the first frame of the chain of the unwind.
+    const UNWIND_ONE: u32 = 0x0050_2001;
+    /// The handler of the second frame of the chain of the unwind.
+    const UNWIND_TWO: u32 = 0x0050_2002;
+    /// The handler of the frame the unwinding stops at: it is not asked.
+    const TARGET_HANDLER: u32 = 0x0050_2301;
+
+    /// What the handlers of the tests saw: the address they were called
+    /// at, the head of the chain and the context they were given.
+    static CALLS: Mutex<Vec<(u32, u32, u32, u32)>> = Mutex::new(Vec::new());
+
+    /// Says that a handler was asked.
+    fn note_call(cpu: &Cpu, start: u32) {
+        let stack = cpu.r(Reg::Esp);
+        let context = cpu.mem.read_u32(stack + 12);
+        let frame = cpu.mem.read_u32(stack + 8);
+        CALLS.lock().unwrap().push((
+            start,
+            cpu.mem.read_u32(cpu.mem.tib()),
+            context,
+            frame,
+        ));
+    }
+
+    /// What the handler at the address saw.
+    fn saw(start: u32) -> Option<(u32, u32, u32)> {
+        CALLS
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(called, _, _, _)| *called == start)
+            .map(|(_, head, context, frame)| (*head, *context, *frame))
+    }
+
+    /// Stands for the code of the game: the first handler lets the
+    /// exception go on to the next one, the second one takes it.
+    fn fake_guest(cpu: &mut Cpu, start: u32) -> u32 {
+        match start {
+            HANDLER_ONE => {
+                note_call(cpu, start);
+                cpu.sr(Reg::Eax, CONTINUE_SEARCH);
+                BACK
+            }
+            HANDLER_TWO => {
+                note_call(cpu, start);
+                cpu.sr(Reg::Eax, CONTINUE_EXECUTION);
+                BACK
+            }
+            UNWIND_ONE | UNWIND_TWO => {
+                note_call(cpu, start);
+                cpu.sr(Reg::Eax, CONTINUE_SEARCH);
+                BACK
+            }
+            _ => 0,
+        }
+    }
+
+    #[test]
+    fn the_chain_of_the_handlers_is_left_as_it_is() {
+        // Windows asks the handlers of the chain, one after the other,
+        // and the chain is not changed: the frames are all there when the
+        // stack is unwound.
+        crate::set_guest_run(fake_guest);
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // Two frames in the chain: the first one does not take the
+        // exception, the second one takes it.
+        let first = 0x0050_1000;
+        let second = 0x0050_1100;
+        cpu.mem.write_u32(first, second);
+        cpu.mem.write_u32(first + 4, HANDLER_ONE);
+        cpu.mem.write_u32(second, END_OF_CHAIN);
+        cpu.mem.write_u32(second + 4, HANDLER_TWO);
+        cpu.mem.write_u32(cpu.mem.tib(), first);
+        let stack = cpu.mem.stack_top();
+        cpu.sr(Reg::Esp, stack);
+        raise(&mut cpu, CXX, 1, 0x0040_1000, &[], stack);
+        // The head of the chain is the frame it was.
+        assert_eq!(cpu.mem.read_u32(cpu.mem.tib()), first);
+    }
+
+    #[test]
+    fn the_unwind_asks_the_handlers_of_the_frames_it_leaves() {
+        // Windows takes the frame out of the chain before it asks its
+        // handler, and the handler is asked with the context of the
+        // thread.
+        crate::set_guest_run(fake_guest);
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // Three frames in the chain: the first two are left, the third
+        // is the frame the unwinding stops at.
+        let first = 0x0050_2000;
+        let second = 0x0050_2100;
+        let target = 0x0050_2200;
+        cpu.mem.write_u32(first, second);
+        cpu.mem.write_u32(first + 4, UNWIND_ONE);
+        cpu.mem.write_u32(second, target);
+        cpu.mem.write_u32(second + 4, UNWIND_TWO);
+        cpu.mem.write_u32(target, END_OF_CHAIN);
+        cpu.mem.write_u32(target + 4, TARGET_HANDLER);
+        cpu.mem.write_u32(cpu.mem.tib(), first);
+        let stack = cpu.mem.stack_top();
+        cpu.sr(Reg::Esp, stack);
+        let record = cpu.mem.alloc(0x50);
+        cpu.mem.write_u32(record, CXX);
+        cpu.mem.write_u32(record + 4, 1);
+        unwind(&mut cpu, target, record, 0);
+        // The handlers of the frames that are left are asked.
+        assert!(saw(UNWIND_ONE).is_some());
+        assert!(saw(UNWIND_TWO).is_some());
+        // The handler of the frame the unwinding stops at is not asked:
+        // the catch is there.
+        assert!(saw(TARGET_HANDLER).is_none());
+        // The frame is out of the chain when its handler is asked.
+        assert_eq!(saw(UNWIND_ONE).map(|(head, _, _)| head), Some(second));
+        // The handler is asked with the context of the thread.
+        assert_ne!(saw(UNWIND_ONE).map(|(_, context, _)| context), Some(0));
+        // The handler is asked with the frame the unwinding stops at: the
+        // state of the unwinding is there.
+        assert_eq!(saw(UNWIND_ONE).map(|(_, _, frame)| frame), Some(target));
+    }
+
     #[test]
     fn the_context_holds_the_registers_of_the_game() {
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
@@ -221,19 +356,26 @@ mod tests {
 ///
 /// The handlers of the frames that are left are called with the flag of
 /// the unwinding, so they can do the work of their clean up.
-pub fn unwind(cpu: &mut Cpu, establisher: u32, record: u32, context: u32) -> u32 {
+pub fn unwind(cpu: &mut Cpu, establisher: u32, record: u32, dispatcher: u32) -> u32 {
     if record != 0 {
         // The handlers of the frames that are left see that the
         // exception is on its way out.
         let flags = cpu.mem.read_u32(record + 4);
         cpu.mem.write_u32(record + 4, flags | UNWINDING);
     }
+    // The handlers are asked with the context of the thread, the way
+    // Windows asks them.
+    let context = context(cpu, cpu.r(Reg::Esp));
     let mut frame = cpu.mem.read_u32(cpu.mem.tib());
     while frame != END_OF_CHAIN && frame != establisher {
         let handler = cpu.mem.read_u32(frame + 4);
-        call_handler(cpu, handler, record, frame, context);
+        // The frame leaves the chain before its handler is asked: the
+        // handler has to find the chain without its own frame.
         let next = cpu.mem.read_u32(frame);
         cpu.mem.write_u32(cpu.mem.tib(), next);
+        // The handler is asked with the frame the unwinding stops at:
+        // the state of the unwinding is there.
+        call_handler(cpu, handler, record, establisher, context, dispatcher);
         frame = next;
     }
     0

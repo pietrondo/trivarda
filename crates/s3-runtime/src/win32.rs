@@ -809,8 +809,10 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "RtlUnwind") => {
             // The stack of the game is unwound up to the frame it is
             // given: the handlers of the frames that are left do their
-            // clean up.
-            crate::seh::unwind(cpu, args[0], args[1], args[3]);
+            // clean up. The arguments are the frame where the unwinding
+            // stops, the address the game comes back to, the record of
+            // the exception and the context of the dispatcher.
+            crate::seh::unwind(cpu, args[0], args[2], args[3]);
             0
         }
         ("kernel32.dll", "GetTimeZoneInformation") => {
@@ -2481,5 +2483,33 @@ mod tests {
             let count = arg_count(dll, name);
             assert!(count.is_some(), "{dll}!{name} has no count");
         }
+    }
+
+    #[test]
+    fn the_unwind_marks_the_record_of_the_exception_and_not_the_code_of_the_game() {
+        // RtlUnwind takes the frame where the unwinding stops, the
+        // address the game comes back to, the record of the exception and
+        // the context of the dispatcher: the flag of the unwinding goes
+        // in the record of the exception.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let record = cpu.mem.alloc(0x50);
+        cpu.mem.write_u32(record, crate::seh::CXX);
+        cpu.mem.write_u32(record + 4, 1);
+        let back = 0x0040_1000;
+        // The code of the game is at the address it comes back to.
+        let code = 0xfd24_0440;
+        cpu.mem.write_u32(back, code);
+        cpu.mem.write_u32(back + 4, code);
+        dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "RtlUnwind",
+            &[0, back, record, 0],
+            0x0050_0000,
+        );
+        // The record says that the exception is on its way out.
+        assert_eq!(cpu.mem.read_u32(record + 4), 1 | crate::seh::UNWINDING);
+        // The code of the game is left as it was.
+        assert_eq!(cpu.mem.read_u32(back + 4), code);
     }
 }

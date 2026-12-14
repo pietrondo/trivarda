@@ -67,6 +67,23 @@
   of the game threw a C++ exception at the start-up. The game goes on
   now: it reads its settings, opens the key of the patches and looks for
   the files of the patch.
+- `RtlUnwind` takes the frame where the unwinding stops, the address the
+  game comes back to, the record of the exception and the context of the
+  dispatcher. The runtime was taking the address the game comes back to
+  as the record of the exception, and the flag of the unwinding was
+  written four bytes after it, in the code of the C library of the game.
+  The game stops at 0x00623DEE all the same: the record of the exception
+  was not the reason the `catch` was not taken.
+- The chain of the handlers of the thread is left as it is when the
+  exception is given to them: Windows asks every handler of the chain,
+  one after the other, and the frames are all there when the stack is
+  unwound. The runtime was taking the frames out of the chain as it
+  asked them, so the unwinding of the stack found no frame at all and
+  the clean up of the frames between the exception and the `catch` never
+  ran.
+- The unwinding of the stack takes the frames out of the chain before it
+  asks their handlers, and it asks them with the context of the thread
+  and with the dispatcher of the system, the way Windows does.
 - The size of a block of the heap is the size that was asked for, and a
   block that grows keeps the content it had: the game asks the size of
   the blocks thousands of times while it arranges the heap of its
