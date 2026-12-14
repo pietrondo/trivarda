@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+pub mod bench;
 pub mod ddraw;
 pub mod ddraw_table;
 pub mod fpu;
@@ -1324,6 +1325,7 @@ pub fn set_ip(ip: u32) {
 /// Says which instruction the guest is running.
 pub fn set_eip(ip: u32) {
     CURRENT_EIP.store(ip, Ordering::Relaxed);
+    bench::on_block();
     let mut last = HISTORY.lock().unwrap();
     last.push((ip, CURRENT_ESP.load(Ordering::Relaxed)));
     if last.len() > 32 {

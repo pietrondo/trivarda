@@ -13,6 +13,7 @@ changes, the text where it stands is replaced, never added to with a date.
 | [languages.md](languages.md) | the languages of the launcher and of the game |
 | [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |
 | [development.md](development.md) | how to build and how to work on it |
+| [bench.md](bench.md) | the headless test bench: scripts, screenshots and summary |
 | [roadmap.md](roadmap.md) | what is open, what is done |
 | [benchmark.md](benchmark.md) | how far we are from ReSettlered IV and ReSettlered II |
 

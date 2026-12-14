@@ -1,0 +1,151 @@
+# The test bench
+
+The bench runs the translated game from the command line, headless, with a
+script of input. It exists to check a fix in minutes instead of comparing
+traces of 3 or 4 MB by hand.
+
+The game of 1998 draws on a surface of DirectDraw. The runtime keeps that
+surface in the memory of the guest: the game never opens a window and its
+input comes from the runtime. The bench starts the guest process with no
+console window, feeds it the script and writes the results to files.
+
+## One command
+
+From the root of the repository:
+
+```
+powershell -ExecutionPolicy Bypass -File tools/bench.ps1 boot
+```
+
+The script `tools/bench/boot.txt` is run. The command builds the launcher
+when it is missing, lets the bench translate and build the game when it is
+missing (pass `-Rebuild` to force it after a change of the runtime) and
+prints the summary. The files are in `target/bench/out/<script>/`:
+
+| File | What it is |
+|---|---|
+| `summary.txt` | the compact summary of the run |
+| `stop.png` | the screen at the point where the bench stopped |
+| other `*.png` | the screenshots the script asked for |
+
+Options of `tools/bench.ps1`: `-Game <folder>` (the copy of the game;
+without it the launcher looks in the usual places), `-Out <dir>`,
+`-Data <dir>` (the data folder with the build, by default
+`target/bench/data`), `-Rebuild`, `-SkipBuild`.
+
+Under the hood the launcher has the command:
+
+```
+s3-launcher bench <script> [game folder] [--game=<folder>] [--out=<dir>] [--rebuild]
+```
+
+## The summary
+
+The summary takes the place of the whole trace:
+
+```
+s3 bench summary
+status: stopped-by-runtime
+reason: unsupported instruction at 0x00623DEE
+last_address: 0x00623DEE
+frames: 0
+elapsed: 0.31s
+syscalls: 52061 total
+  14320 KERNEL32.dll!GetLastError
+  ...
+screenshots:
+  stop.png: 640x480 (blank, no frame presented yet)
+log: unsupported instruction at 0x00623DEE, stack: ... (at runtime\src\lib.rs:1339)
+```
+
+- **last_address**: the last address of the game the dispatcher entered,
+  which is where the runtime stopped.
+- **reason**: why the run ended. A stop of the runtime gives the first
+  part of the panic; an expected end says `script complete`,
+  `timeout after Ns` or `timeout after N frames`.
+- **frames**: how many frames the game presented (flip or blit onto the
+  primary surface).
+- **syscalls**: how many calls of the system the game made, and the most
+  frequent ones.
+- **log**: the significant line of the run: the panic message and its
+  place when the runtime stops the game.
+- **screenshots**: every picture written, with its size and where it came
+  from: `primary surface`, `last presented frame`, or `blank, no frame
+  presented yet` when the game has not drawn anything.
+
+When the game stops before presenting a frame, `stop.png` is a valid
+640x480 PNG of the empty screen and the summary says so: the bench does
+not invent pixels the game did not draw. Once the game draws, the same
+script captures the real picture.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | the bench left as planned: the script ended, its timeout passed, or the game returned from its entry |
+| `1` | the bench could not run: bad arguments, unreadable script, bad line in the script |
+| `2` | the runtime stopped the game: an unsupported instruction, a missing import, a fault |
+
+## The script
+
+One command for line, `#` starts a comment. Coordinates are pixels of the
+game screen (640x480 at the start). Every command takes the wait written
+before it.
+
+| Command | What it does |
+|---|---|
+| `wait 500ms`, `wait 2s`, `wait 10f` | waits for the next command: seconds, milliseconds or presented frames |
+| `timeout 20s`, `timeout 300f` | the hard limit of the whole run; when it passes the bench leaves with code 0 and says why |
+| `move x y` | moves the mouse |
+| `mouse_down x y`, `mouse_up x y` | presses or releases the left button, moving first; the coordinates can be omitted to stay where the mouse is |
+| `click x y [left\|right\|middle]` | moves and clicks, left by default |
+| `drag x1 y1 x2 y2 [left\|right\|middle] [steps]` | presses at the first point, moves in `steps` steps one frame apart (8 by default) and releases at the second |
+| `wheel delta` | turns the wheel: one notch is 120, positive away from the player, negative towards them |
+| `key NAME`, `key_down NAME`, `key_up NAME` | presses a key, or only its down or up event |
+| `screenshot name` | writes `name.png` in the output folder at that point of the script |
+| `quit` | sends the close message to the windows of the game |
+
+A key is a number (`13`, `0x0D`), a single letter or digit (`A`), or one
+of `ENTER`, `ESC`, `SPACE`, `TAB`, `BACKSPACE`, `DELETE`, `HOME`,
+`END`, `PAGEUP`, `PAGEDOWN`, `LEFT`, `UP`, `RIGHT`, `DOWN`, `SHIFT`,
+`CTRL`, `ALT` and `F1` to `F12`.
+
+A screenshot name takes only letters, digits, `-` and `_`; the bench
+adds `.png`. The folder of the run is emptied of its old `*.png` and
+`summary.txt` before every run.
+
+Example:
+
+```
+timeout 30s
+wait 1s
+move 320 240
+click 320 240
+wait 10f
+drag 100 100 400 300 left 12
+wheel -120
+key ENTER
+screenshot after-menu
+quit
+```
+
+## Scripts in the repository
+
+| Script | What it does |
+|---|---|
+| `tools/bench/boot.txt` | boots the game, lets it run for a second, captures the screen and leaves |
+| `tools/bench/first-frame.txt` | waits for the first presented frame, captures it and leaves |
+
+Today the game stops at `0x00623DEE`, on a read outside the memory of the
+guest (`0x0000001C`), before it opens a window or draws a frame. The
+`boot` script therefore ends with `stopped-by-runtime`, `frames: 0` and a
+blank `stop.png`; the bench writes the summary and the picture at the
+point of the stop. The `first-frame` script is ready for when the game
+presents its first frame, and the scripts that walk the menu and a game
+come after that.
+
+## Tests
+
+`cargo test` runs the tests of the script parser, of the keys and of the
+PNG writer (header, CRC and the checksum of zlib) with the rest of the
+runtime.

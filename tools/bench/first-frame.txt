@@ -1,0 +1,5 @@
+# Wait for the first frame the game presents, capture it and leave.
+# The timeout stops the run if the frame never comes.
+timeout 30s
+wait 1f
+screenshot first-frame

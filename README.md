@@ -86,6 +86,23 @@ find. The [roadmap](docs/roadmap.md) says what is still open, and the
 [translation report](docs/roadmap.md#how-far-the-translation-gets) says
 how far the translation gets with the current build.
 
+## The test bench
+
+The translated game also runs headless from a script of input, without
+opening a window: the bench moves the mouse, clicks, drags, turns the
+wheel and presses keys, waits in seconds or in frames, takes screenshots
+as PNG and stops after the script or a timeout. It writes a short summary
+of the run in place of the whole trace.
+
+```
+powershell -ExecutionPolicy Bypass -File tools/bench.ps1 boot
+```
+
+The summary and the screenshots are in `target/bench/out/<script>/`. See
+[docs/bench.md](docs/bench.md) for the script commands, the result files
+and the exit codes: `0` is a run that ended as planned, `2` a game the
+runtime stopped.
+
 ## Keeping this README current
 
 Update this README in the same commit as each verified milestone or change
@@ -178,6 +195,7 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/languages.md](docs/languages.md): the languages of the game
 - [docs/recomplauncher.md](docs/recomplauncher.md): the launcher file
 - [docs/roadmap.md](docs/roadmap.md): what is open
+- [docs/bench.md](docs/bench.md): the headless test bench, its scripts and its summary
 - [LEGAL.md](LEGAL.md): what must never be shared
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to help
 

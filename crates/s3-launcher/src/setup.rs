@@ -15,6 +15,7 @@ use s3_recomp::codegen::Part;
 /// again.
 const RUNTIME_FILES: &[(&str, &str)] = &[
     ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
+    ("bench.rs", include_str!("../../s3-runtime/src/bench.rs")),
     ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
     ("window.rs", include_str!("../../s3-runtime/src/window.rs")),
     ("ddraw.rs", include_str!("../../s3-runtime/src/ddraw.rs")),
@@ -163,13 +164,19 @@ pub fn guest(data_dir: &Path) -> PathBuf {
 }
 
 fn build_crate(build: &Path, cargo: &Path, progress: Progress) -> (bool, Option<String>) {
-    let mut child = match Command::new(cargo)
+    let mut command = Command::new(cargo);
+    command
         .args(["build", "--release", "--offline"])
         .current_dir(build)
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
+        // No console window opens while the translated game builds.
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
             return (
@@ -286,6 +293,7 @@ path = "src/lib.rs"
 
 const MAIN_SRC: &str = r#"
 fn main() {
+    s3_guest::bench::install();
     let args: Vec<String> = std::env::args().collect();
     let Some(exe) = args.get(1).cloned() else {
         eprintln!("usage: s3-guest <path to S3.EXE>");
@@ -325,7 +333,9 @@ fn main() {
     // are registered here, with the names the game knows.
     s3_guest::guest::register_blocks();
     s3_guest::guest::register_symbols();
+    s3_guest::bench::attach(&mut cpu);
     let end = s3_core::run_from(&mut cpu, module.entry_address());
+    s3_guest::bench::finish_normal(&cpu, end);
     println!("the guest stopped at 0x{end:08X}");
 }
 "#;

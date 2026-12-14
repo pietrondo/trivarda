@@ -365,6 +365,8 @@ const DIRECTDRAW_CLASS: [u8; 16] = [
 /// the address the game continues at is returned. The result of the call
 /// is left in EAX.
 pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
+    crate::bench::tick(cpu);
+    crate::bench::note_call(dll, name);
     let count = arg_count(dll, name)
         .unwrap_or_else(|| panic!("missing import {dll}!{name}"));
     let mut args = vec![0u32; count];
@@ -407,7 +409,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             panic!("guest called ExitProcess({})", args[0]);
         }
         ("kernel32.dll", "Sleep") => {
-            std::thread::sleep(std::time::Duration::from_millis(args[0] as u64));
+            crate::bench::sleep_ms(args[0] as u64);
             0
         }
         ("kernel32.dll", "GetLastError") => cpu.last_error,

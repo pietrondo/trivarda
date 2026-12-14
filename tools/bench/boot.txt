@@ -1,0 +1,5 @@
+# Boot the game, let it run for a second and capture the screen.
+# The timeout stops the run if the game keeps going without ending.
+timeout 20s
+wait 1s
+screenshot boot
