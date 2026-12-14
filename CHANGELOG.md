@@ -177,6 +177,35 @@
   up of the frames between the exception and the `catch` runs now: the
   game leaves its sections and closes the keys of the registry.
 
+- The caller watches the function it calls: a function of the game can
+  go on by itself, the way the catch of an exception does, and the frame
+  of the caller is then gone with it. The translator called the catch
+  landing pad like any other function, and the caller went on with the
+  epilogue that is dead in the original program, where the registers are
+  lost: the search of the catch ended at 0x00623DEE. The calls ask now
+  the runtime if the game is where the call comes back to: the caller
+  goes on with its own code when it is, and the game goes on where the
+  function it called went when it is not. The game goes past
+  0x00623DEE.
+- The handle of a library that the game imports is never zero: Windows
+  has loaded the libraries of the program, and the game asks for them by
+  name. The runtime answered zero to every library but the program
+  itself, and the game went into the branch of the error
+  (`hKernel != NULL`) and threw a C++ exception that no handler of the
+  chain of the thread took: it ended with `ExitProcess(-1)`. The
+  runtime answers now with the handle of every library the game imports,
+  and with zero for the ones it does not.
+- The translator follows the addresses that the game keeps in a
+  register, and not only the ones it pushes and calls: a function of
+  the game keeps the address of the code that follows and gives it
+  back, and the game calls it. The block was not translated and the
+  game stopped on the address `0x00411642`. The functions go from
+  29890 to 30042 and the blocks from 106835 to 107856; the
+  instructions that are not translated are still 416.
+- The bench builds the launcher every time: the launcher carries the
+  runtime inside it, so a change of the runtime that is not built into
+  it would be measured with the runtime of before.
+
 - The game can be read with a decompiler: Ghidra with the server of
   `rea`, which writes the pseudocode of the functions of the game in
   the data folder.

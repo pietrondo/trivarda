@@ -17,10 +17,12 @@ From the root of the repository:
 powershell -ExecutionPolicy Bypass -File tools/bench.ps1 boot
 ```
 
-The script `tools/bench/boot.txt` is run. The command builds the launcher
-when it is missing, lets the bench translate and build the game when it is
-missing (pass `-Rebuild` to force it after a change of the runtime) and
-prints the summary. The files are in `target/bench/out/<script>/`:
+The script `tools/bench/boot.txt` is run. The command builds the
+launcher, lets the bench translate and build the game when it is missing
+(pass `-Rebuild` to force it after a change of the translator) and prints
+the summary. The launcher carries the runtime inside it, so it is built
+every time: a change of the runtime that is not built into it would be
+measured with the runtime of before. The files are in `target/bench/out/<script>/`:
 
 | File | What it is |
 |---|---|

@@ -2152,10 +2152,28 @@ fn module_handle(cpu: &mut Cpu, name: u32) -> u32 {
     }
     let asked = cpu.mem.read_cstr(name, 260).to_ascii_lowercase();
     if asked == "s3.exe" || asked == "s3_multi.exe" {
-        cpu.mem.base()
-    } else {
-        0
+        return cpu.mem.base();
     }
+    // Windows has loaded the libraries the game imports: the handle of
+    // one of them is never zero. The name without an extension is the
+    // library with the extension of Windows.
+    loaded_library(&asked).unwrap_or(0)
+}
+
+/// The base of a library that the game imports, if Windows has it.
+///
+/// The handle is only a name: the game gives it to GetProcAddress,
+/// that looks at the name of the function and not at the library.
+fn loaded_library(asked: &str) -> Option<u32> {
+    let asked = if asked.contains('.') {
+        asked.to_string()
+    } else {
+        format!("{asked}.dll")
+    };
+    SUPPORTED
+        .iter()
+        .position(|entry| entry.0 == asked)
+        .map(|index| 0x7000_2000 + index as u32)
 }
 
 fn write_system_time(cpu: &mut Cpu, pointer: u32) {
@@ -2228,6 +2246,17 @@ mod tests {
         // Windows never gives a region that is not a whole number of
         // pages: the game counts the pages of the region it is given.
         assert_eq!(cpu.mem.read_u32(asked + 12) % 0x1000, 0);
+    }
+
+    #[test]
+    fn the_handle_of_a_library_the_game_imports_is_never_zero() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // The game asks for the library of COM without the extension.
+        let ole32 = cpu.mem.alloc_string("ole32");
+        assert_ne!(module_handle(&mut cpu, ole32), 0);
+        // A library the game does not import is not loaded.
+        let dinput = cpu.mem.alloc_string("dinput.dll");
+        assert_eq!(module_handle(&mut cpu, dinput), 0);
     }
 
     #[test]

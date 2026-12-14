@@ -45,6 +45,18 @@ fn direct_target(insn: &Insn) -> Option<u32> {
     }
 }
 
+/// The address that a move keeps, when it is one.
+///
+/// The game keeps the address of a function in a register and calls it
+/// later: the address is a code address and it is followed like the
+/// ones that are pushed.
+fn kept_address(insn: &Insn) -> Option<u32> {
+    match insn.ops.get(1)?.kind {
+        OpKind::Imm(value) => Some(value as u32),
+        _ => None,
+    }
+}
+
 struct Analyzer<'a> {
     pe: &'a Pe,
     data: &'a [u8],
@@ -248,6 +260,19 @@ impl<'a> Analyzer<'a> {
                     }
                     if !chain {
                         pushed = None;
+                    }
+                }
+                if mnemonic == "mov" {
+                    // The game keeps the address of a function in a
+                    // register and calls it later: the address is
+                    // followed like the ones that are pushed.
+                    if let Some(target) = kept_address(&insn) {
+                        if self.in_code(target)
+                            && !self.starts.contains(&target)
+                            && !self.blocks.contains(&target)
+                        {
+                            self.queue.push(target);
+                        }
                     }
                 }
                 if mnemonic == "call" {
@@ -516,6 +541,22 @@ mod tests {
         // and that function does not start on a word: the address is
         // followed anyway.
         let mut code = vec![0x68, 0xE2, 0x10, 0x40, 0x00, 0xC3];
+        code.resize(0xE2, 0x00);
+        code.push(0xC3);
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        assert!(analysis
+            .functions
+            .iter()
+            .flat_map(|function| &function.blocks)
+            .any(|block| block.addr == 0x0040_10E2));
+    }
+
+    #[test]
+    fn the_address_of_a_function_kept_by_the_game_is_found() {
+        // The game keeps the address of a function in a register and
+        // calls it later: the address is followed anyway.
+        let mut code = vec![0xB8, 0xE2, 0x10, 0x40, 0x00, 0xC3];
         code.resize(0xE2, 0x00);
         code.push(0xC3);
         let (pe, data) = module_with(&code);

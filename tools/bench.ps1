@@ -39,8 +39,10 @@ $Out = [System.IO.Path]::GetFullPath($Out)
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
 $launcher = Join-Path $root 'target\release\s3-launcher.exe'
-if (-not (Test-Path -LiteralPath $launcher)) {
-    if ($SkipBuild) { throw "s3-launcher is not built: $launcher" }
+if (-not $SkipBuild) {
+    # The launcher carries the runtime inside it: a change of the
+    # runtime is built into it, or the bench measures the runtime of
+    # before.
     Push-Location $root
     try {
         & cargo build --release -p s3-launcher
@@ -49,6 +51,7 @@ if (-not (Test-Path -LiteralPath $launcher)) {
         Pop-Location
     }
 }
+if (-not (Test-Path -LiteralPath $launcher)) { throw "s3-launcher is not built: $launcher" }
 
 $arguments = @('bench', $scriptPath, "--out=$Out")
 if ($Game) { $arguments += "--game=$Game" }

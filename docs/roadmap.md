@@ -38,11 +38,15 @@ that is being worked on comes first.
       window of the launcher shows the picture the game draws.
 - [x] The registry of the game: the key of Blue Byte, with the settings
       it reads and the ones it writes.
-- [ ] The second search of the `catch` stops the game at 0x00623DEE,
-      with the register esi at zero. The clean up of the frames between
-      the exception and the `catch` runs now: the game leaves its
-      sections and closes the keys of the registry before it stops.
-- [ ] The sounds and the music.
+- [x] The second search of the `catch`: the game does not stop at
+      0x00623DEE any more. The clean up of the frames between the
+      exception and the `catch` runs, the game leaves its sections and
+      closes the keys of the registry, and the caller that watches the
+      function it calls goes on with its own code.
+- [ ] The sounds and the music. The game asks for DirectSound at the
+      start-up (`LoadLibraryA` with `dsound.dll` and
+      `GetProcAddress` with `DirectSoundCreate`) and it throws when
+      the runtime does not answer with the object of DirectSound.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
@@ -99,9 +103,9 @@ measured on 14 December 2026.
 
 | What | How many |
 |---|---|
-| Functions found | 29890 |
-| Basic blocks | 106835 |
-| Instructions | 12171312 |
+| Functions found | 30042 |
+| Basic blocks | 107856 |
+| Instructions | 12190171 |
 | Instructions not translated yet | 416 |
 
 The numbers change with every change of the translator. The report of the
@@ -444,13 +448,48 @@ same as before.
     the `catch` runs: the game leaves its sections and closes the keys
     of the registry.
 
-The next stop is the second search of the `catch`: the game finds it
-and runs the clean up of the frames that are between the exception and
-the `catch`, and the search starts again with the registers of another
-frame, and stops at `0x00623DEE` with the register `esi` at zero. The
-stops that come are the ones of the instructions and of the addresses
-that the game names at run time, before the game draws its first
-picture and opens its first window. The work of ReSettlered IV
+25. The caller watches the function it calls. The catch landing pad
+    of the C library (`0x0061EB95`) does not come back: it goes to the
+    catch and the frame of the caller is gone with it. The translator
+    called it like any other function, and the caller went on with the
+    epilogue that is dead in the original program (`0x006240B4`), where
+    the registers are lost: the search of the `catch` ended at
+    `0x00623DEE` with the register `esi` at zero. The calls ask now
+    the runtime if the game is where the call comes back to
+    (`crates/s3-runtime/src/lib.rs`, `call_back`): the caller goes on
+    with its own code when it is, and the game goes on where the
+    function it called went when it is not. The trace shows the chain
+    of the unwinding going up to the caller whose return address is
+    `0x0040B9E9`, and the game going on there.
+26. The handle of a library that the game imports is never zero. The
+    game asks for `ole32` (`0x005B8D71`) and, when the handle is
+    zero, it goes into the branch of the error (the text of the game is
+    `hKernel != NULL`) and throws a C++ exception that no handler of
+    the chain of the thread takes: the game ends with `ExitProcess(-1)`.
+    `S3.EXE` imports `ole32.dll`, so Windows has it loaded and the
+    handle is never zero. The runtime answered zero to every library
+    but the program itself
+    (`crates/s3-runtime/src/win32.rs`, `module_handle`).
+27. The translator follows the addresses that the game keeps in a
+    register, and not only the ones it pushes and calls: the function
+    at `0x0041162F` keeps the address of the code that follows and
+    gives it back, and the game calls it. The block was not translated
+    and the game stopped on the address `0x00411642`.
+
+28. The game asks for the sound: it calls `LoadLibraryA` with
+    `dsound.dll` and `GetProcAddress` with `DirectSoundCreate`
+    (`0x005C1D30` and `0x005C1D54`). The runtime has no DirectSound,
+    so the address of the function is zero and the game throws
+    `E_FAIL` with the text `CDirectSound::Connect.2`: the exception is
+    not taken by any handler of the chain of the thread and the game
+    ends with `ExitProcess(-1)`. The runtime has to answer with the
+    object of DirectSound, the way it answers with the object of
+    DirectDraw, and the translator has to give the name
+    `DirectSoundCreate` to the address of that object.
+
+The next stop is the one of the instructions and of the addresses that
+the game names at run time, before the game draws its first picture and
+opens its first window. The work of ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the
 exception and the context, and lets the handler of the translated C
