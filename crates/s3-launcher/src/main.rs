@@ -7,6 +7,7 @@
 //! ("prepare") is the windowless mode the RecompLauncher runs: it prints
 //! the lines of its progress and ends with a code.
 
+mod bench;
 mod config;
 mod copy;
 mod gui;
@@ -24,6 +25,16 @@ const MAX_FUNCTIONS: usize = 40000;
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(String::as_str).unwrap_or("");
+    if command == "bench" {
+        let code = match bench::run(&args[2..], &config::data_dir()) {
+            Ok(code) => code,
+            Err(error) => {
+                eprintln!("{error}");
+                1
+            }
+        };
+        std::process::exit(code);
+    }
     let mut folder: Option<PathBuf> = None;
     let mut language: Option<String> = None;
     let mut max_functions = MAX_FUNCTIONS;
@@ -196,6 +207,7 @@ commands:
   detect    show the copy of the game the launcher found
   prepare   translate the copy and build the translated game
   run       start the translated game
+  bench     run the game headless with a script and write its summary
   home      write the home page and open it in the browser
   help      this text
 

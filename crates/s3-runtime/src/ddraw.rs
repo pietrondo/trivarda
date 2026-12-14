@@ -431,17 +431,20 @@ fn copy_surface(
     }
 }
 
-/// Writes the picture of the screen to the file the launcher shows.
-fn dump_frame(cpu: &mut Cpu) {
-    let path = match &cpu.ddraw.frame_path {
-        Some(path) => path.clone(),
-        None => return,
-    };
-    let surface = match cpu.ddraw.primary() {
-        Some(surface) => surface.clone(),
-        None => return,
-    };
+/// The pixels of the screen: three bytes of colour for every pixel.
+pub fn primary_picture(cpu: &Cpu) -> Option<(u32, u32, Vec<u8>)> {
+    let surface = cpu.ddraw.primary()?.clone();
+    if surface.width == 0 || surface.height == 0 {
+        return None;
+    }
     let bytes = surface.bpp / 8;
+    if bytes == 0 {
+        return None;
+    }
+    let needed = surface.pitch as u64 * surface.height as u64;
+    if needed > usize::MAX as u64 || !cpu.mem.is_readable(surface.address, needed as usize) {
+        return None;
+    }
     let mut picture = Vec::with_capacity((surface.width * surface.height * 3) as usize);
     for row in 0..surface.height {
         for column in 0..surface.width {
@@ -462,16 +465,36 @@ fn dump_frame(cpu: &mut Cpu) {
                     (colour >> 8) & 0xFF,
                     colour & 0xFF,
                 ),
-                _ => (colour * 255 / 255, colour * 255 / 255, colour * 255 / 255),
+                _ => (colour, colour, colour),
             };
             picture.push(red as u8);
             picture.push(green as u8);
             picture.push(blue as u8);
         }
     }
-    let mut file = Vec::with_capacity(picture.len() + 12);
-    file.extend_from_slice(&surface.width.to_le_bytes());
-    file.extend_from_slice(&surface.height.to_le_bytes());
+    Some((surface.width, surface.height, picture))
+}
+
+/// Writes the picture of the screen to the file the launcher shows.
+fn dump_frame(cpu: &mut Cpu) {
+    let path = cpu.ddraw.frame_path.clone();
+    if path.is_none() && !crate::bench::active() {
+        return;
+    }
+    let (width, height, picture) = match primary_picture(cpu) {
+        Some(picture) => picture,
+        None => return,
+    };
+    crate::bench::frame_presented(cpu, width, height, &picture);
+    if crate::bench::active() {
+        return;
+    }
+    let Some(path) = path else {
+        return;
+    };
+    let mut file = Vec::with_capacity(picture.len() + 8);
+    file.extend_from_slice(&width.to_le_bytes());
+    file.extend_from_slice(&height.to_le_bytes());
     file.extend_from_slice(&picture);
     let _ = std::fs::write(path, file);
 }

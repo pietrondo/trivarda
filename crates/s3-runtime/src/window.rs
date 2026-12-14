@@ -124,6 +124,77 @@ impl Window {
             self.keys.retain(|known| *known != code);
         }
     }
+
+    /// Moves the mouse to a place of the game.
+    pub fn move_mouse(&mut self, x: i32, y: i32) {
+        self.mouse_x = x;
+        self.mouse_y = y;
+    }
+
+    /// Says a button of the mouse went down or up where the mouse is.
+    pub fn button(&mut self, button: u32, down: bool) {
+        let message = match button {
+            2 => if down { 0x0204 } else { 0x0205 },
+            3 => if down { 0x0208 } else { 0x0209 },
+            _ => if down { 0x0201 } else { 0x0202 },
+        };
+        let lparam = self.position();
+        for hwnd in self.window_handles() {
+            self.push(Message {
+                hwnd,
+                message,
+                wparam: button,
+                lparam,
+            });
+        }
+    }
+
+    /// Turns the wheel of the mouse: one notch is 120.
+    pub fn wheel(&mut self, delta: i32) {
+        let lparam = self.position();
+        let wparam = ((delta as u32) & 0xffff) << 16;
+        for hwnd in self.window_handles() {
+            self.push(Message {
+                hwnd,
+                message: 0x020A,
+                wparam,
+                lparam,
+            });
+        }
+    }
+
+    /// Says a key went down or up, and tells the windows.
+    pub fn key_event(&mut self, code: u32, down: bool) {
+        self.key(code, down);
+        let message = if down { 0x0100 } else { 0x0101 };
+        for hwnd in self.window_handles() {
+            self.push(Message {
+                hwnd,
+                message,
+                wparam: code,
+                lparam: 1,
+            });
+        }
+    }
+
+    /// Asks the windows of the game to close.
+    pub fn close(&mut self) {
+        for hwnd in self.window_handles() {
+            self.push(Message {
+                hwnd,
+                message: 0x0012,
+                wparam: 0,
+                lparam: 0,
+            });
+        }
+    }
+
+    /// The place of the mouse, as Windows tells it.
+    fn position(&self) -> u32 {
+        let x = self.mouse_x as u32;
+        let y = self.mouse_y as u32;
+        (y << 16) | (x & 0xffff)
+    }
 }
 
 /// The file the launcher writes the input of the player into.
@@ -136,6 +207,7 @@ fn input_path() -> Option<PathBuf> {
 /// The file is read from the end of the last time: the launcher writes
 /// more lines while the game runs.
 pub fn pump(cpu: &mut Cpu) {
+    crate::bench::tick(cpu);
     let path = match input_path() {
         Some(path) => path,
         None => return,
@@ -165,65 +237,25 @@ pub fn pump(cpu: &mut Cpu) {
         match kind {
             // The mouse moved.
             "m" => {
-                cpu.window.mouse_x = number(0);
-                cpu.window.mouse_y = number(1);
+                cpu.window.move_mouse(number(0), number(1));
             }
             // A button of the mouse went down or up.
             "d" | "u" => {
-                cpu.window.mouse_x = number(1);
-                cpu.window.mouse_y = number(2);
-                let button = number(0);
-                let down = kind == "d";
-                let message = match button {
-                    2 => if down { 0x0204 } else { 0x0205 },
-                    3 => if down { 0x0208 } else { 0x0209 },
-                    _ => if down { 0x0201 } else { 0x0202 },
-                };
-                for hwnd in cpu.window.window_handles() {
-                    cpu.window.push(Message {
-                        hwnd,
-                        message,
-                        wparam: button as u32,
-                        lparam: position(cpu),
-                    });
-                }
+                cpu.window.move_mouse(number(1), number(2));
+                let button = number(0) as u32;
+                cpu.window.button(button, kind == "d");
             }
             // A key went down or up.
             "k" => {
-                let code = number(0) as u32;
-                let down = number(1) != 0;
-                cpu.window.key(code, down);
-                let message = if down { 0x0100 } else { 0x0101 };
-                for hwnd in cpu.window.window_handles() {
-                    cpu.window.push(Message {
-                        hwnd,
-                        message,
-                        wparam: code,
-                        lparam: 1,
-                    });
-                }
+                cpu.window.key_event(number(0) as u32, number(1) != 0);
             }
             // The player wants to leave.
             "q" => {
-                for hwnd in cpu.window.window_handles() {
-                    cpu.window.push(Message {
-                        hwnd,
-                        message: 0x0012,
-                        wparam: 0,
-                        lparam: 0,
-                    });
-                }
+                cpu.window.close();
             }
             _ => {}
         }
     }
-}
-
-/// The place of the mouse, as Windows tells it.
-fn position(cpu: &Cpu) -> u32 {
-    let x = cpu.window.mouse_x as u32;
-    let y = cpu.window.mouse_y as u32;
-    (y << 16) | (x & 0xffff)
 }
 
 /// The messages of the windows of the game, in the order they came.
