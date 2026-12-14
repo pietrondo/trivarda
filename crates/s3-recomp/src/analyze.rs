@@ -218,12 +218,12 @@ impl<'a> Analyzer<'a> {
                 if mnemonic == "push" {
                     // The tables of the objects are built with the
                     // addresses of their functions, pushed as they are.
-                    // The functions of the game start on a word, so a
-                    // pushed address that is not one is a number.
+                    // The functions of the C library do not always
+                    // start on a word, so the address is followed
+                    // whenever it is in the code.
                     if let Some(target) = direct_target(&insn) {
                         pushed = Some(target);
-                        if target % 4 == 0
-                            && self.in_code(target)
+                        if self.in_code(target)
                             && !self.starts.contains(&target)
                             && !self.blocks.contains(&target)
                         {
@@ -508,6 +508,23 @@ mod tests {
             analyzer.jump_table(0x0040_1010),
             vec![0x0040_1020, 0x0040_1030, 0x0040_1040]
         );
+    }
+
+    #[test]
+    fn the_address_of_a_function_pushed_by_the_game_is_found() {
+        // The C library pushes the address of a handler of the exit,
+        // and that function does not start on a word: the address is
+        // followed anyway.
+        let mut code = vec![0x68, 0xE2, 0x10, 0x40, 0x00, 0xC3];
+        code.resize(0xE2, 0x00);
+        code.push(0xC3);
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        assert!(analysis
+            .functions
+            .iter()
+            .flat_map(|function| &function.blocks)
+            .any(|block| block.addr == 0x0040_10E2));
     }
 
     #[test]
