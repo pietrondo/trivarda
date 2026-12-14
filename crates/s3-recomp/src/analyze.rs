@@ -103,11 +103,37 @@ impl<'a> Analyzer<'a> {
     /// The game uses tables of addresses to make a switch: the jump
     /// reads one of them and goes there. The table ends when the
     /// addresses stop being code.
+    ///
+    /// The compiler sometimes puts the table next to the address the
+    /// jump names, and reads it with an index that starts before it:
+    /// the cases are then the words that are around it.
     fn jump_table(&self, disp: u32) -> Vec<u32> {
+        let targets = self.cases_at(disp, 1024);
+        if !targets.is_empty() {
+            return targets;
+        }
+        // The longest run of words around the address that are code
+        // is the table of the cases.
+        let mut best: Vec<u32> = Vec::new();
+        for step in 1..=4 {
+            for start in [disp + 4 * step, disp.wrapping_sub(4 * step)] {
+                let around = self.cases_at(start, 4);
+                if around.len() > best.len() {
+                    best = around;
+                }
+            }
+        }
+        best
+    }
+
+    /// The addresses of the table that starts at the address given.
+    ///
+    /// The table ends when the addresses stop being code.
+    fn cases_at(&self, disp: u32, max: usize) -> Vec<u32> {
         let mut targets = Vec::new();
         let rva = disp.wrapping_sub(self.pe.image_base);
-        for index in 0..1024u32 {
-            let bytes = match self.pe.bytes_at_rva(self.data, rva + index * 4, 4) {
+        for index in 0..max as u32 {
+            let bytes = match self.pe.bytes_at_rva(self.data, rva.wrapping_add(index * 4), 4) {
                 Some(bytes) => bytes,
                 None => break,
             };
@@ -431,6 +457,57 @@ mod tests {
             .expect("the function of the entry point is missing");
         assert_eq!(function.blocks.len(), 1);
         assert_eq!(function.blocks[0].insns.len(), 2);
+    }
+
+    /// An analyzer over the module given.
+    fn analyzer_of<'a>(pe: &'a Pe, data: &'a [u8]) -> Analyzer<'a> {
+        Analyzer {
+            pe,
+            data,
+            cache: HashMap::new(),
+            functions: Vec::new(),
+            starts: HashSet::new(),
+            blocks: HashSet::new(),
+            queue: Vec::new(),
+            unsupported: Vec::new(),
+            instructions: 0,
+        }
+    }
+
+    #[test]
+    fn the_cases_of_a_switch_are_after_the_address_of_the_table() {
+        // The compiler puts the table of the cases next to the
+        // address the jump names, and the first word of it is not a
+        // case: the cases are the words that follow it.
+        let mut code = vec![0x00; 0x14];
+        code.extend_from_slice(&[0x20, 0x10, 0x40, 0x00]);
+        code.extend_from_slice(&[0x30, 0x10, 0x40, 0x00]);
+        code.extend_from_slice(&[0x40, 0x10, 0x40, 0x00]);
+        let (pe, data) = module_with(&code);
+        let analyzer = analyzer_of(&pe, &data);
+        // The word at 0x00401010 is not a case: the cases are the
+        // words that follow it.
+        assert_eq!(
+            analyzer.jump_table(0x0040_1010),
+            vec![0x0040_1020, 0x0040_1030, 0x0040_1040]
+        );
+    }
+
+    #[test]
+    fn the_cases_of_a_switch_are_before_the_address_of_the_table() {
+        // The other way round: the jump reads the table with an index
+        // that starts before it.
+        let mut code = vec![0x20, 0x10, 0x40, 0x00];
+        code.extend_from_slice(&[0x30, 0x10, 0x40, 0x00]);
+        code.extend_from_slice(&[0x40, 0x10, 0x40, 0x00]);
+        code.extend_from_slice(&[0x00, 0x00, 0x00, 0x00]);
+        let (pe, data) = module_with(&code);
+        let analyzer = analyzer_of(&pe, &data);
+        // The table is at 0x00401000 and the jump names 0x00401010.
+        assert_eq!(
+            analyzer.jump_table(0x0040_1010),
+            vec![0x0040_1020, 0x0040_1030, 0x0040_1040]
+        );
     }
 
     #[test]
