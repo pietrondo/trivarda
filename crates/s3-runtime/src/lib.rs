@@ -11,6 +11,10 @@ use std::sync::Mutex;
 pub mod bench;
 pub mod ddraw;
 pub mod ddraw_table;
+pub mod dinput;
+pub mod dinput_table;
+pub mod dplay;
+pub mod dplay_table;
 pub mod dsound;
 pub mod dsound_table;
 pub mod fpu;
@@ -1462,6 +1466,95 @@ mod tests {
         assert_eq!(dsound::buffer_method(&mut cpu, 11), 0x0040_0002);
         assert_ne!(cpu.mem.read_u32(0x0041_0120), 0);
         assert_eq!(cpu.mem.read_u32(0x0041_0118), 100);
+    }
+
+    #[test]
+    fn the_object_of_directplay_answers_its_methods() {
+        // The game makes the object of DirectPlay and asks which
+        // connections there are: there are none, and the call works.
+        let mut cpu = cpu();
+        register_symbol("dp:2", 0x7FFF_0003);
+        register_symbol("dp:35", 0x7FFF_0004);
+        let object = dplay::new_object(&mut cpu);
+        let vtable = cpu.mem.read_u32(object);
+        assert_eq!(cpu.mem.read_u32(vtable + 2 * 4), 0x7FFF_0003);
+        assert_eq!(cpu.mem.read_u32(vtable + 35 * 4), 0x7FFF_0004);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        // EnumConnections(this, 0, 0, 0, 0)
+        for value in [0u32, 0, 0, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dplay::dp_method(&mut cpu, 35), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+    }
+
+    #[test]
+    fn the_lobby_of_directplay_gives_the_settings_of_a_game_alone() {
+        // The game asks the lobby the settings of the connection: it gets
+        // a session and a name of a player, and the settings fit.
+        let mut cpu = cpu();
+        let object = dplay::new_lobby_object(&mut cpu);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let settings = 0x0041_0000;
+        let size = 0x0041_1000;
+        cpu.mem.write_u32(size, 1024);
+        // GetConnectionSettings(this, 0, settings, &size)
+        for value in [size, settings, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dplay::dpl_method(&mut cpu, 8), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+        assert_eq!(cpu.mem.read_u32(settings), 28);
+        assert_eq!(cpu.mem.read_u32(size), 28);
+        let session = cpu.mem.read_u32(settings + 8);
+        assert_eq!(cpu.mem.read_u32(session), 68);
+        let name = cpu.mem.read_u32(settings + 12);
+        assert_eq!(cpu.mem.read_u32(name), 16);
+        let text = cpu.mem.read_u32(name + 8);
+        assert_eq!(cpu.mem.read_cstr(text, 32), "Player");
+    }
+
+    #[test]
+    fn the_device_of_directinput_says_that_nothing_was_pressed() {
+        // The game makes the object of DirectInput and the device of the
+        // mouse: there is no mouse, and every call works anyway.
+        let mut cpu = cpu();
+        register_symbol("di:3", 0x7FFF_0005);
+        register_symbol("didev:10", 0x7FFF_0006);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let out = 0x0041_0000;
+        // DirectInputCreateA(hinst, version, &object, 0)
+        for value in [0u32, out, 0x300, 0x0041_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dinput::direct_input_create(&mut cpu), 0x0040_0001);
+        let object = cpu.mem.read_u32(out);
+        assert_ne!(object, 0);
+        let vtable = cpu.mem.read_u32(object);
+        assert_eq!(cpu.mem.read_u32(vtable + 3 * 4), 0x7FFF_0005);
+        // CreateDevice(this, &guid, &device, 0)
+        let dev = 0x0041_0100;
+        for value in [0u32, dev, 0x0041_0210, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0002);
+        assert_eq!(dinput::di_method(&mut cpu, 3), 0x0040_0002);
+        let device = cpu.mem.read_u32(dev);
+        assert_ne!(device, 0);
+        let table = cpu.mem.read_u32(device);
+        assert_eq!(cpu.mem.read_u32(table + 10 * 4), 0x7FFF_0006);
+        // GetDeviceData(this, 16, events, &count, 0)
+        let count = 0x0041_0120;
+        cpu.mem.write_u32(count, 7);
+        for value in [0u32, count, 0x0041_0140, 16, device] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0003);
+        assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0003);
+        assert_eq!(cpu.mem.read_u32(count), 0);
     }
 
     #[test]

@@ -2,16 +2,33 @@
 
 ## Not released yet
 
+- DirectPlay and its lobby: the runtime answers `CoCreateInstance` with
+  the objects of the classes of DirectPlay and of the lobby, in the
+  memory of the guest, with the tables of DirectPlay 4 and of the lobby
+  2. No address to play at is given and no other player is found. The
+  lobby gives the game the settings of a connection of DirectX 3, a
+  session of 68 bytes and the name of a player; the game changes them
+  and asks for them back. The game goes past `CDirectPlay::DPConnect`,
+  `DPLConnect`, `DPLGetConnectionSettings` and
+  `DPLSetConnectionSettings`.
+- DirectInput: the runtime answers `LoadLibraryA` with `dinput.dll` and
+  `GetProcAddress` with `DirectInputCreateA`, and it builds the object
+  of DirectInput and the devices in the memory of the guest, with the
+  tables of their methods. The mouse and the keyboard are always there
+  and nothing is ever pressed. The game goes past
+  `CDirectInputDevice::Create`.
 - The sounds: the runtime answers DirectSound. The game asks for it at
   run time, with `LoadLibraryA` and `GetProcAddress`, and it talks to the
   object with the tables of COM. The runtime builds the object of
   DirectSound and the ones of the buffers of sound in the memory of the
   guest, gives the game the place to write its samples and answers that
   a sound is finished as soon as it starts. No sound is heard. The game
-  goes past `CDirectSound::Connect` and it stops at DirectPlay:
-  `CoCreateInstance` answers that the class of DirectPlay is not
-  registered, the game throws `CDirectPlay::DPConnect` and it ends with
-  `ExitProcess(-1)`.
+  goes past `CDirectSound::Connect`.
+- The message loop: the game opens its window and starts two threads,
+  and then it waits in `GetMessageA` (`0x0060D775`): `CreateWindowExA`
+  and `ShowWindow` queue no message, so the first wait never ends, and
+  `CreateThread` answers `0x9002` and runs no thread. The bench ends
+  with `frames: 0` and `last_address: 0x0060D740`.
 - The whole game is translated: 30042 functions, 107856 basic blocks and
   12190171 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing

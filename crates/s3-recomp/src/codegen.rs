@@ -17,6 +17,10 @@ use crate::pe::Pe;
 include!("../../s3-runtime/src/ddraw_table.rs");
 // The tables of the methods of DirectSound, the same way.
 include!("../../s3-runtime/src/dsound_table.rs");
+// And the tables of the methods of DirectPlay and of its lobby.
+include!("../../s3-runtime/src/dplay_table.rs");
+// And the tables of the methods of DirectInput and of its devices.
+include!("../../s3-runtime/src/dinput_table.rs");
 
 pub struct Report {
     pub functions: usize,
@@ -1279,6 +1283,56 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         );
         entries.push((address, "dyn_direct_sound_create".to_string()));
         symbols.push(("DirectSoundCreate".to_string(), address));
+    }
+    next += 1;
+    for (slot, _name) in DIRECTPLAY_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_dp_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dplay::dp_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_dp_{slot}")));
+        symbols.push((format!("dp:{slot}"), address));
+        next += 1;
+    }
+    for (slot, _name) in DIRECTPLAYLOBBY_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_dpl_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dplay::dpl_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_dpl_{slot}")));
+        symbols.push((format!("dpl:{slot}"), address));
+        next += 1;
+    }
+    for (slot, _name) in DIRECTINPUT_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_di_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dinput::di_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_di_{slot}")));
+        symbols.push((format!("di:{slot}"), address));
+        next += 1;
+    }
+    for (slot, _name) in DIRECTINPUTDEVICE_METHODS.iter().enumerate() {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_didev_{slot}(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dinput::device_method(cpu, {slot})) }}"
+        );
+        entries.push((address, format!("dyn_didev_{slot}")));
+        symbols.push((format!("didev:{slot}"), address));
+        next += 1;
+    }
+    {
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_direct_input_create(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::dinput::direct_input_create(cpu)) }}"
+        );
+        entries.push((address, "dyn_direct_input_create".to_string()));
+        symbols.push(("DirectInputCreateA".to_string(), address));
     }
 
     // The trampolines, by address.

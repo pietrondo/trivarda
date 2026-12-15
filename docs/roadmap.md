@@ -50,10 +50,17 @@ that is being worked on comes first.
       `CDirectSound::Connect`.
 - [ ] The sounds and the music: the samples are written and never
       played, and the Miles sound system is not translated.
-- [ ] DirectPlay: the game asks COM for the class of DirectPlay at the
-      start-up and throws `CDirectPlay::DPConnect` when it is not there.
-- [ ] DirectInput: the runtime answers zero to `LoadLibraryA` with
-      `dinput.dll`, and the game throws `CDirectInputDevice::Create.1`.
+- [x] DirectPlay and its lobby: the runtime answers COM with the
+      object of the class of DirectPlay and the one of the lobby, and
+      the lobby gives the game the settings of a connection of DirectX
+      3. No address to play at, no other player.
+- [x] DirectInput: `LoadLibraryA` with `dinput.dll` and
+      `GetProcAddress` with `DirectInputCreateA` are answered, the
+      devices are built in the memory of the guest and nothing is ever
+      pressed.
+- [ ] The message loop: the game waits in `GetMessageA` because the
+      runtime queues no message when the window is created and shown,
+      and the two threads the game starts are not run.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
@@ -511,9 +518,54 @@ same as before.
     `REGDB_E_CLASSNOTREG` (`0x80040154`), the game throws
     `CDirectPlay::DPConnect` and no handler of the chain of the thread
     takes it.
+30. The class of DirectPlay of COM. `CoCreateInstance` answers with the
+    object of the class of DirectPlay and with the one of the lobby,
+    built in the memory of the guest, whose tables point to the
+    functions of the runtime (`crates/s3-runtime/src/dplay.rs`,
+    `dplay_table.rs`). The game goes past `CDirectPlay::DPConnect` and
+    `DPLConnect`, and the providers of a connection are none.
 
-The next stop is the class of DirectPlay of COM, and then the first
-picture the game draws and the first window it opens. The work of
+31. DirectInput. `LoadLibraryA` with `dinput.dll` was answered zero and
+    the game threw the exception of `CDirectInputDevice::Create`. The
+    runtime now answers the library and `DirectInputCreateA`, and it
+    builds the object of DirectInput and the devices in the memory of
+    the guest (`dinput.rs`, `dinput_table.rs`). Every method works, the
+    mouse and the keyboard are always acquired and no key is ever
+    pressed.
+
+32. The settings of the lobby. The game asks the object of the lobby for
+    the settings of its connection (`DPLGetConnectionSettings`, the
+    call of `0x005C0A90` from `0x004700FF`) and reads the
+    `DPLCONNECTION` of DirectX 3 that it finds at `0x0047010E`: a
+    session of 68 bytes at the offset 8 and a name of a player at the
+    offset 12. The runtime answered `S_OK` and wrote nothing, so the
+    pointer was zero and the game stopped at `0x0047010E` reading
+    `0x00000008`. `crates/s3-runtime/src/dplay.rs` writes the settings
+    now: the connection of 28 bytes, the session descriptor of 68 bytes
+    with `dwSize` 68, the `DPNAME` of 16 bytes with the name `Player`
+    for the short and for the long name, and the size of the settings,
+    28, where the game asked for it. The game changes the session
+    descriptor and passes the buffer back to `DPLSetConnectionSettings`,
+    which answers `S_OK`.
+
+33. The message loop. With the settings of the lobby the game opens its
+    window (`CreateWindowExA` at `0x0060FF8A` and `0x006159EA`),
+    creates two threads (`CreateThread` at `0x006227E1`, start
+    `0x00622805`, procedure `0x0060EC20`), shows the window and calls
+    `GetMessageA` (`0x0060D775`, from the state `0x00404AE2`). The
+    trace of the run ends on that call, the count of the syscalls stops
+    at 21734 and the bench ends with `frames: 0` and
+    `last_address: 0x0060D740`. `CreateWindowExA` sends no
+    `WM_NCCREATE` and no `WM_CREATE`, so the game never stores the
+    handle of its window in its own object (`ShowWindow` is called with
+    `0`), `ShowWindow` queues no message, and `CreateThread` answers
+    `0x9002` and runs no thread. `GetWindowLongA` and
+    `SetWindowLongA` answer zero and keep nothing.
+
+The next stop is the message loop: the runtime has to keep the data of
+the window (`GetWindowLongA` and `SetWindowLongA`), send `WM_CREATE`
+when the window is created and queue the messages of the system when it
+is shown, or run the threads the game starts. The work of
 ReSettlered IV
 (`runtime/win32/seh.c`) is the model for the exceptions:
 the runtime walks the chain of `fs:[0]`, builds the record of the

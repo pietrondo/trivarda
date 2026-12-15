@@ -358,6 +358,16 @@ const DIRECTDRAW_CLASS: [u8; 16] = [
     0xE0, 0x0E, 0xB7, 0xD7, 0x40, 0x43, 0xCF, 0x11, 0xB0, 0x63, 0x00, 0x20, 0xAF, 0xC2, 0xCD, 0x35,
 ];
 
+/// The class of DirectPlay, the one the game asks for the multiplayer.
+const DIRECTPLAY_CLASS: [u8; 16] = [
+    0x20, 0x6D, 0xEB, 0xD1, 0x23, 0x89, 0xD0, 0x11, 0x9D, 0x97, 0x00, 0xA0, 0xC9, 0x0A, 0x43, 0xCB,
+];
+
+/// The class of the lobby of DirectPlay.
+const DIRECTPLAYLOBBY_CLASS: [u8; 16] = [
+    0x10, 0xF8, 0xE8, 0x2F, 0xA5, 0xB2, 0xD0, 0x11, 0xA7, 0x87, 0x00, 0x00, 0xF8, 0x03, 0xAB, 0xFC,
+];
+
 /// Calls one Win32 function the way the game does.
 ///
 /// The guest stack holds the return address on top and the arguments
@@ -1020,16 +1030,31 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("_inmm.dll", "timeSetEvent") => 1,
         // The system of objects and the registry.
         ("ole32.dll", "CoCreateInstance") => {
-            // The game asks for DirectDraw: it gets the object of it.
-            if args[0] != 0 && cpu.mem.read_bytes(args[0], 16) == DIRECTDRAW_CLASS {
-                let object = crate::ddraw::new_object(cpu);
-                if args[4] != 0 {
-                    cpu.mem.write_u32(args[4], object);
-                }
-                0
+            // The game asks for DirectDraw, for DirectPlay and for the
+            // lobby of DirectPlay: it gets the object of each one.
+            let class = if args[0] != 0 {
+                cpu.mem.read_bytes(args[0], 16)
             } else {
+                Vec::new()
+            };
+            let object = if class == DIRECTDRAW_CLASS {
+                Some(crate::ddraw::new_object(cpu))
+            } else if class == DIRECTPLAY_CLASS {
+                Some(crate::dplay::new_object(cpu))
+            } else if class == DIRECTPLAYLOBBY_CLASS {
+                Some(crate::dplay::new_lobby_object(cpu))
+            } else {
+                None
+            };
+            match object {
+                Some(object) => {
+                    if args[4] != 0 {
+                        cpu.mem.write_u32(args[4], object);
+                    }
+                    0
+                }
                 // Nothing else is there: the game goes on without it.
-                0x8004_0154
+                None => 0x8004_0154,
             }
         }
         ("ole32.dll", "CoCreateGuid") => {
@@ -1420,15 +1445,8 @@ fn format_text(cpu: &mut Cpu, format: &str, mut arguments: u32) -> String {
 }
 
 /// The library the game asks for: every one of them is here.
-fn load_library(cpu: &mut Cpu, name: u32) -> u32 {
-    let asked = cpu.mem.read_cstr(name, 64).to_ascii_lowercase();
-    // The input of the player comes with the mouse and the keys of the
-    // window, so DirectInput is not needed.
-    if asked.contains("dinput") {
-        return 0;
-    }
-    let handle = 0x7000_1000 + cpu.ddraw.surfaces.len() as u32;
-    handle
+fn load_library(cpu: &mut Cpu, _name: u32) -> u32 {
+    0x7000_1000 + cpu.ddraw.surfaces.len() as u32
 }
 
 /// Maps the letters of a string, in the way the flags ask for.
