@@ -39,7 +39,6 @@ pub struct Window {
 /// A window the game opened.
 struct WindowInfo {
     handle: u32,
-    class: String,
     wndproc: u32,
     /// What the game keeps with GetWindowLongA and SetWindowLongA.
     user: u32,
@@ -74,7 +73,6 @@ impl Window {
         let handle = 0x0001_0000 + self.windows.len() as u32;
         self.windows.push(WindowInfo {
             handle,
-            class: class.to_string(),
             wndproc,
             user: 0,
         });
@@ -87,14 +85,6 @@ impl Window {
             .iter()
             .find(|window| window.handle == handle)
             .map(|window| window.wndproc)
-    }
-
-    /// The class of a window.
-    pub fn class_of(&self, handle: u32) -> Option<&str> {
-        self.windows
-            .iter()
-            .find(|window| window.handle == handle)
-            .map(|window| window.class.as_str())
     }
 
     /// The value the game keeps with the window.

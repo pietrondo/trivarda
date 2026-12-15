@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::Cpu;
 
@@ -246,25 +246,6 @@ pub fn tick(cpu: &mut Cpu) {
         bench.anchor_frame = frames;
         bench.next += 1;
         execute_op(cpu, bench, &op);
-    }
-}
-
-/// Waits for the game the way Sleep does, without going past the timeout.
-pub fn sleep_ms(ms: u64) {
-    let mut sleep = ms;
-    if ACTIVE.load(Ordering::Relaxed) {
-        if let Ok(guard) = BENCH.lock() {
-            if let Some(bench) = guard.as_ref() {
-                if let Timeout::Seconds(limit) = bench.script.timeout {
-                    let elapsed = bench.started.elapsed().as_secs_f64();
-                    let left = (limit - elapsed).max(0.0);
-                    sleep = sleep.min((left * 1000.0).ceil() as u64);
-                }
-            }
-        }
-    }
-    if sleep > 0 {
-        std::thread::sleep(Duration::from_millis(sleep));
     }
 }
 
