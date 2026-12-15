@@ -292,6 +292,7 @@ mod tests {
         // Windows asks the handlers of the chain, one after the other,
         // and the chain is not changed: the frames are all there when the
         // stack is unwound.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
         crate::set_guest_run(fake_guest);
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         // Two frames in the chain: the first one does not take the
@@ -315,6 +316,7 @@ mod tests {
         // Windows takes the frame out of the chain before it asks its
         // handler, and the handler is asked with the context of the
         // thread.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
         crate::set_guest_run(fake_guest);
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         // Three frames in the chain: the first two are left, the third
@@ -356,6 +358,7 @@ mod tests {
         // The catch of an exception goes on by itself: the game goes
         // on where it went, and the context of the thread is not
         // restored.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
         crate::set_guest_run(fake_guest);
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let frame = 0x0050_2400;
@@ -376,6 +379,7 @@ mod tests {
     fn the_place_the_game_is_sent_to_wins_over_the_handler() {
         // The handler went on by itself, but the game has already been
         // sent somewhere else: that other place is the right one.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
         crate::set_guest_run(fake_guest);
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let frame = 0x0050_2400;

@@ -57,6 +57,7 @@ pub fn dpl_method(cpu: &mut Cpu, slot: u32) -> u32 {
         0 => query_interface(cpu),
         1 => references(cpu, 1),
         2 => references(cpu, 0),
+        3 => connect(cpu),
         8 => get_connection_settings(cpu),
         _ => simple_method(cpu, DIRECTPLAYLOBBY_METHODS, slot),
     }
@@ -86,6 +87,17 @@ fn get_connection_settings(cpu: &mut Cpu) -> u32 {
         cpu.mem.write_u32(settings + 20, 0);
         cpu.mem.write_u32(settings + 24, 0);
         cpu.mem.write_u32(size, CONNECTION);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+/// Connects the game to DirectPlay: the lobby gives it the object to
+/// play with, and there is nobody to play with.
+fn connect(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 4);
+    if args[2] != 0 {
+        let object = new_object(cpu);
+        cpu.mem.write_u32(args[2], object);
     }
     finish(cpu, S_OK, continuation)
 }

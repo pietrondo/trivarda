@@ -29,6 +29,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
     ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
     ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
+    ("threads.rs", include_str!("../../s3-runtime/src/threads.rs")),
 ];
 const PE_SRC: &str = include_str!("../../s3-recomp/src/pe.rs");
 
@@ -340,7 +341,7 @@ fn main() {
     s3_guest::guest::register_blocks();
     s3_guest::guest::register_symbols();
     s3_guest::bench::attach(&mut cpu);
-    let end = s3_core::run_from(&mut cpu, module.entry_address());
+    let end = s3_guest::threads::run(&mut cpu, module.entry_address());
     s3_guest::bench::finish_normal(&cpu, end);
     println!("the guest stopped at 0x{end:08X}");
 }

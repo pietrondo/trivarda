@@ -20,6 +20,7 @@ pub mod dsound_table;
 pub mod fpu;
 pub mod registry;
 pub mod seh;
+pub mod threads;
 pub mod win32;
 pub mod window;
 
@@ -83,6 +84,8 @@ pub struct Memory {
     tib: u32,
     scratch_next: u32,
     scratch_end: u32,
+    /// Where the next stack of a thread starts.
+    thread_next: u32,
     /// The size of every block of the heap, by its address.
     sizes: BTreeMap<u32, u32>,
 }
@@ -98,6 +101,9 @@ impl Memory {
         // over the module the player of the game loaded there.
         let heap_size = ((heap_end - base) / 2).min(0x2000_0000);
         let heap_base = heap_end - heap_size;
+        // The stacks of the threads start just under the stack of the
+        // main thread and go down, one after the other.
+        let stack_bottom = (heap_base - 0x1000) - 0x0080_0000;
         Memory {
             base,
             data: vec![0u8; size],
@@ -107,6 +113,7 @@ impl Memory {
             tib,
             scratch_next: scratch_base,
             scratch_end,
+            thread_next: stack_bottom - 0x1000,
             sizes: BTreeMap::new(),
         }
     }
@@ -135,6 +142,17 @@ impl Memory {
     /// its top.
     pub fn stack_bottom(&self) -> u32 {
         self.stack_top() - 0x0080_0000
+    }
+
+    /// Takes a stack for a thread: the bottom and the top of it.
+    pub fn alloc_stack(&mut self, size: u32) -> (u32, u32) {
+        let top = self.thread_next & !15;
+        let bottom = top - size;
+        if bottom < self.base {
+            panic!("no room for the stack of a thread");
+        }
+        self.thread_next = bottom - 0x1000;
+        (bottom, top)
     }
 
     pub fn size(&self) -> usize {
@@ -421,20 +439,38 @@ pub struct Cpu {
     pub last_error: u32,
     /// Where the game goes on when an exception has been taken.
     pub redirect: Option<u32>,
-    /// The game goes on with the addresses of its stack, after an
-    /// exception has been taken.
-    pub redirect_mode: bool,
     /// How many calls of the game are open.
     pub depth: u32,
+    /// The block of the thread that runs right now.
+    pub tib: u32,
+    /// The top and the bottom of the stack of that thread.
+    pub stack_top: u32,
+    pub stack_bottom: u32,
+    /// How many values the game keeps for every thread.
+    pub tls_slots: u32,
+    /// The number of the thread that runs right now.
+    pub thread_id: u32,
+    /// The thread waits for something: another one takes its turn.
+    pub yielded: bool,
+    /// What the thread is waiting for.
+    pub waiting: Option<threads::Wait>,
+    /// Where the thread goes on when its wait is over.
+    pub resume_ip: u32,
+    /// The threads of the game and the events they wait for.
+    pub threads: threads::Threads,
 }
 
 impl Cpu {
     pub fn new(image_base: u32, mem_size: usize) -> Self {
+        let mem = Memory::new(image_base, mem_size);
+        let tib = mem.tib();
+        let stack_top = mem.stack_top();
+        let stack_bottom = mem.stack_bottom();
         let mut cpu = Cpu {
             regs: [0; 8],
             eip: 0,
             flags: Flags::default(),
-            mem: Memory::new(image_base, mem_size),
+            mem,
             files: Vec::new(),
             mappings: Vec::new(),
             tls: Vec::new(),
@@ -447,8 +483,16 @@ impl Cpu {
             finds: Vec::new(),
             last_error: 0,
             redirect: None,
-            redirect_mode: false,
             depth: 0,
+            tib,
+            stack_top,
+            stack_bottom,
+            tls_slots: 0,
+            thread_id: 1,
+            yielded: false,
+            waiting: None,
+            resume_ip: 0,
+            threads: threads::Threads::new(),
         };
         cpu.setup_thread();
         cpu
@@ -468,13 +512,13 @@ impl Cpu {
                 self.mem.heap_end()
             );
         }
-        let tib = self.mem.tib();
+        let tib = self.tib;
         // The chain of the exceptions starts with the end of the chain.
         self.mem.write_u32(tib, 0xffff_ffff);
         // The block of the thread tells where the stack goes: the bottom
         // of it and its top, where the pointer of the stack starts.
-        self.mem.write_u32(tib + 4, self.mem.stack_bottom());
-        self.mem.write_u32(tib + 8, self.mem.stack_top());
+        self.mem.write_u32(tib + 4, self.stack_bottom);
+        self.mem.write_u32(tib + 8, self.stack_top);
         // The block of the thread points to itself.
         self.mem.write_u32(tib + 0x18, tib);
         // The process of the game.
@@ -497,10 +541,10 @@ impl Cpu {
             // The stack of the guest is kept here, so that a fault says
             // how the game got there.
             CURRENT_ESP.store(value, Ordering::Relaxed);
-            // The stack of the guest lives under the heap: if the
+            // The stack of the thread lives under the heap: if the
             // pointer goes over its top, something went wrong.
-            let top = self.mem.stack_top();
-            let bottom = self.mem.stack_bottom();
+            let top = self.stack_top;
+            let bottom = self.stack_bottom;
             if value > top || value < bottom {
                 panic!(
                     "the stack of the guest jumped to 0x{value:08X}, instruction 0x{:08X}, before: 0x{old:08X}, top: 0x{top:08X}, bottom: 0x{bottom:08X}, last: {}",
@@ -615,7 +659,7 @@ impl Cpu {
 
     /// The address of the thread information block, where fs and gs point.
     pub fn tib(&self) -> u32 {
-        self.mem.tib()
+        self.tib
     }
 
     /// Reads a value of the given size from memory.
@@ -1249,6 +1293,11 @@ pub fn symbol(name: &str) -> Option<u32> {
 type GuestRun = fn(&mut Cpu, u32) -> u32;
 static GUEST_RUN: Mutex<Option<GuestRun>> = Mutex::new(None);
 
+/// The dispatcher of the game is one for the whole program: the tests
+/// that give it one go one at a time.
+#[cfg(test)]
+pub(crate) static GUEST_RUN_LOCK: Mutex<()> = Mutex::new(());
+
 /// Says where the dispatcher of the translated program is.
 pub fn set_guest_run(dispatcher: GuestRun) {
     *GUEST_RUN.lock().unwrap() = Some(dispatcher);
@@ -1517,6 +1566,28 @@ mod tests {
     }
 
     #[test]
+    fn the_lobby_of_directplay_hands_the_game_the_object_to_play_with() {
+        // The lobby connects the game to DirectPlay: the interface it
+        // gives back is an object whose table answers the calls.
+        let mut cpu = cpu();
+        register_symbol("dp:3", 0x7FFF_0011);
+        let lobby = dplay::new_lobby_object(&mut cpu);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let out = 0x0041_0000;
+        // Connect(this, 0, &object, 0)
+        for value in [0u32, out, 0, lobby] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dplay::dpl_method(&mut cpu, 3), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+        let object = cpu.mem.read_u32(out);
+        assert_ne!(object, 0);
+        let vtable = cpu.mem.read_u32(object);
+        assert_eq!(cpu.mem.read_u32(vtable + 3 * 4), 0x7FFF_0011);
+    }
+
+    #[test]
     fn the_device_of_directinput_says_that_nothing_was_pressed() {
         // The game makes the object of DirectInput and the device of the
         // mouse: there is no mouse, and every call works anyway.
@@ -1555,6 +1626,18 @@ mod tests {
         cpu.push_u32(0x0040_0003);
         assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0003);
         assert_eq!(cpu.mem.read_u32(count), 0);
+    }
+
+    #[test]
+    fn the_window_keeps_what_the_game_puts_in_it() {
+        // The game puts a value with its window and finds it again: this
+        // is how its window procedure knows which object it belongs to.
+        let mut cpu = cpu();
+        let window = cpu.window.create_window("S3");
+        assert_eq!(cpu.window.get_long(window), 0);
+        assert_eq!(cpu.window.set_long(window, 0x0041_0000), 0);
+        assert_eq!(cpu.window.get_long(window), 0x0041_0000);
+        assert_eq!(cpu.window.set_long(window, 0x0041_0100), 0x0041_0000);
     }
 
     #[test]

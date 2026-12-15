@@ -138,14 +138,14 @@ quit
 | `tools/bench/boot.txt` | boots the game, lets it run for a second, captures the screen and leaves |
 | `tools/bench/first-frame.txt` | waits for the first presented frame, captures it and leaves |
 
-Today the game opens its window, starts two threads and waits in
-`GetMessageA`: the runtime queues no message and runs no thread, so the
-`boot` script ends with `completed`, `frames: 0` and a blank `stop.png`
-at `last_address: 0x0060D740`, and the `first-frame` script ends with
-`timeout after 30s` in the same place. The bench writes the summary and
-the picture at the point of the stop. The `first-frame` script is ready
-for when the game presents its first frame, and the scripts that walk
-the menu and a game come after that.
+Today the game opens its two windows, starts its two threads and runs
+its message loop for the whole second of the `boot` script: the bench
+ends with `completed`, `frames: 0`, 104416 calls of the system in 1.03s
+and a blank `stop.png` of the primary surface of 800x600 at
+`last_address: 0x0060D670`. The bench writes the summary and the
+picture at the point of the stop. The `first-frame` script waits for a
+frame the game presents, and the scripts that walk the menu and a game
+come after that.
 
 ## Tests
 

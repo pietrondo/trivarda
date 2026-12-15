@@ -1033,8 +1033,11 @@ fn fpu_reversed(name: &str) -> bool {
                 }
                 Ok(Stmt::Call { target, next }) => {
                     lines.extend(call_lines(&format!("0x{target:08X}"), next));
-                    lines.push(format!("s3_runtime::set_ip(0x{next:08X});"));
+                    // The thread can wake up at the address after the
+                    // call: the game goes on in the block of that address.
+                    lines.push(format!("return Flow::Next(0x{next:08X});"));
                     fallthrough = next;
+                    terminated = true;
                 }
                 Ok(Stmt::IndirectCall { target, next }) => {
                     // The target is read before the address of the
@@ -1042,7 +1045,9 @@ fn fpu_reversed(name: &str) -> bool {
                     // stack to know where to call.
                     lines.push(format!("let __target = {target};"));
                     lines.extend(call_lines("__target", next));
+                    lines.push(format!("return Flow::Next(0x{next:08X});"));
                     fallthrough = next;
+                    terminated = true;
                 }
                 Ok(Stmt::IndirectJump { target }) => {
                     lines.push(format!("return Flow::Next({target});"));
@@ -1057,7 +1062,12 @@ fn fpu_reversed(name: &str) -> bool {
                         "s3_runtime::win32::call_import(cpu, \"{dll}\", \"{name}\");"
                     ));
                     lines.push(REDIRECT.to_string());
+                    // The runtime can stop the thread at the call and come
+                    // back to the address after it: the game goes on in
+                    // the block of that address.
+                    lines.push(format!("return Flow::Next(0x{next:08X});"));
                     fallthrough = next;
+                    terminated = true;
                 }
                 Ok(Stmt::ImportJump { dll, name }) => {
                     // The jump to an import is a tail call: the address
@@ -1458,10 +1468,10 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(core, "        match block(cpu) {{");
     let _ = writeln!(core, "            Flow::Next(next) => ip = next,");
     let _ = writeln!(core, "            Flow::Return(ret) => {{");
-    let _ = writeln!(core, "                // After an exception has been taken, the");
-    let _ = writeln!(core, "                // game goes on with the addresses that are");
-    let _ = writeln!(core, "                // on its stack.");
-    let _ = writeln!(core, "                if cpu.depth == 1 && cpu.redirect_mode && is_code(ret) {{");
+    let _ = writeln!(core, "                // A thread that wakes up inside a call, or a game");
+    let _ = writeln!(core, "                // that comes back from an exception, goes on with");
+    let _ = writeln!(core, "                // the addresses that are on its stack.");
+    let _ = writeln!(core, "                if cpu.depth == 1 && is_code(ret) && !cpu.yielded {{");
     let _ = writeln!(core, "                    ip = ret;");
     let _ = writeln!(core, "                }} else {{");
     let _ = writeln!(core, "                    break ret;");
@@ -1472,10 +1482,15 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(core, "    }};");
     let _ = writeln!(core, "    cpu.depth -= 1;");
     let _ = writeln!(core, "    if cpu.depth == 0 {{");
+    let _ = writeln!(core, "        // The thread waits for something: the game goes on with");
+    let _ = writeln!(core, "        // another thread from where this one stopped.");
+    let _ = writeln!(core, "        if cpu.yielded {{");
+    let _ = writeln!(core, "            cpu.redirect = None;");
+    let _ = writeln!(core, "            return 0;");
+    let _ = writeln!(core, "        }}");
     let _ = writeln!(core, "        // The frame that is left takes the exception: the");
     let _ = writeln!(core, "        // game goes on where the handler of it says.");
     let _ = writeln!(core, "        if let Some(target) = cpu.redirect.take() {{");
-    let _ = writeln!(core, "            cpu.redirect_mode = true;");
     let _ = writeln!(core, "            return run_from(cpu, target);");
     let _ = writeln!(core, "        }}");
     let _ = writeln!(core, "    }}");

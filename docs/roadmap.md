@@ -58,9 +58,9 @@ that is being worked on comes first.
       `GetProcAddress` with `DirectInputCreateA` are answered, the
       devices are built in the memory of the guest and nothing is ever
       pressed.
-- [ ] The message loop: the game waits in `GetMessageA` because the
-      runtime queues no message when the window is created and shown,
-      and the two threads the game starts are not run.
+- [ ] The message loop: the messages reach the window of the game,
+      but it waits in `GetMessageA` because the two threads it starts
+      are not run.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
@@ -549,28 +549,90 @@ same as before.
     which answers `S_OK`.
 
 33. The message loop. With the settings of the lobby the game opens its
-    window (`CreateWindowExA` at `0x0060FF8A` and `0x006159EA`),
+    two windows (`CreateWindowExA` at `0x0060FF8A` and `0x006159EA`),
     creates two threads (`CreateThread` at `0x006227E1`, start
     `0x00622805`, procedure `0x0060EC20`), shows the window and calls
     `GetMessageA` (`0x0060D775`, from the state `0x00404AE2`). The
     trace of the run ends on that call, the count of the syscalls stops
-    at 21734 and the bench ends with `frames: 0` and
-    `last_address: 0x0060D740`. `CreateWindowExA` sends no
-    `WM_NCCREATE` and no `WM_CREATE`, so the game never stores the
-    handle of its window in its own object (`ShowWindow` is called with
-    `0`), `ShowWindow` queues no message, and `CreateThread` answers
-    `0x9002` and runs no thread. `GetWindowLongA` and
-    `SetWindowLongA` answer zero and keep nothing.
+    at 21741 and the bench ends with `frames: 0` and
+    `last_address: 0x0060D740`. The runtime gives the class of a window
+    its procedure (`RegisterClassA` reads the pointer of the name of the
+    class), keeps the data of each window with `GetWindowLongA` and
+    `SetWindowLongA`, and sends `WM_NCCREATE` and `WM_CREATE` to the
+    procedure with the description of the window: the game answers with
+    `GetWindowLongA` at `0x00610053` and `SetWindowLongA` at
+    `0x0061006E`, and `ShowWindow` is called with the handle
+    `0x00010000` and not with `0`. The procedure of the callback
+    window of `CDAUDIO` reads its object from `lpCreateParams` in
+    `WM_CREATE` (`0x00615CE3`). `CreateThread` still answers `0x9002`
+    and runs no thread: the message queue is empty and the wait never
+    ends.
 
-The next stop is the message loop: the runtime has to keep the data of
-the window (`GetWindowLongA` and `SetWindowLongA`), send `WM_CREATE`
-when the window is created and queue the messages of the system when it
-is shown, or run the threads the game starts. The work of
-ReSettlered IV
-(`runtime/win32/seh.c`) is the model for the exceptions:
-the runtime walks the chain of `fs:[0]`, builds the record of the
-exception and the context, and lets the handler of the translated C
-library find the `catch`.
+34. The threads of the game. `CreateThread` answers a handle and starts
+    the procedure with its argument on the stack of a thread of its own,
+    with its block (TIB); every thread keeps its registers, its flags,
+    its part of the thread and its floating point unit, and the runtime
+    runs one thread at a time (`crates/s3-runtime/src/threads.rs`). The
+    calls that wait let the next thread go on (`GetMessageA`, `Sleep`,
+    `WaitForSingleObject`, `WaitForMultipleObjects`,
+    `MsgWaitForMultipleObjects`, `ExitThread`), and the events of the
+    game and the end of a thread wake the ones that wait.
+    `PostMessageA` at `0x004985BA` posts the message 2051 to the window;
+    the thread that waits in `GetMessageA` wakes up with it and calls
+    `TranslateMessage` (`0x0060D983`) and `DispatchMessageA`
+    (`0x0060D9AA`), and the procedure of the window runs.
+
+35. The blocks end at every call. The runtime can stop a thread at a
+    call and go on at the address after it, and a thread that wakes up
+    inside a call of the game comes back through its `ret`:
+    `analyze.rs` ends the block at every call, direct, indirect or
+    through the table of the imports, `codegen.rs` goes on in the block
+    of the address after the call, and `run_from` goes on at a return
+    address that is code of the game. The game stopped before this at
+    `0x0060D77B`, the address after `GetMessageA` in the middle of a
+    block, and at `0x00404AE7`, the return of the function that waited,
+    taken for the end of the thread.
+
+36. The surface of DirectDraw. The interface `IDirectDrawSurface` v1 of
+    `ddraw.h` has 36 methods and the table of the runtime has all of
+    them with the number of arguments each takes; `DDSURFACEDESC` is the
+    description of 108 bytes with the format of the pixels at +72 and
+    the caps at +104. `QueryInterface` writes the object where the game
+    asks for it: without it the game read the value left in the slot,
+    the object of `CDirectDraw` at `0x10613F50` with the table
+    `0x006584F8`, and called `0x00664628`, which is data and not code.
+    The primary surface the game asks with `DDSCAPS_PRIMARYSURFACE` has
+    the mode of 800x600 the game asked for, and the screenshots come
+    from it. `DirectDrawEnumerateA` calls the game back with the four
+    arguments of Windows: the identifier, the description, the name and
+    the context.
+
+37. The arguments of GDI. `CreatePen` had four arguments instead of the
+    three of `wingdi.h`: the stack of the game went off by four bytes
+    and the `ret 8` at `0x0041674F` took the pointer of the heap
+    `0x10613C40` for the address to come back to. `CreatePen`,
+    `LineTo`, `MoveToEx`, `GetTextMetricsA`, `GetTextExtentExPointA`,
+    `TextOutA` and `CreateDIBSection` have the numbers of the header
+    (`win32.rs`), and a test says them.
+
+38. The state today: the game opens its window, runs its threads and its
+    message loop for the whole second of the `boot` script. The bench
+    ends with `status: completed`, `reason: script complete`, 104416
+    calls of the system (50265 of them `EnterCriticalSection` and
+    50265 `LeaveCriticalSection`), `last_address: 0x0060D670` and
+    `frames: 0`; the primary surface of 800x600 is there and the game
+    has not presented a frame on it.
+
+The next stop is the first frame: the game runs for the whole script
+without presenting one. The `boot` script shows it working in the
+critical sections and in the message loop; which part of the game keeps
+it from drawing, if it waits for a message of the window or for the
+timer of the music (`timeSetEvent` with the procedure `0x0060D640`),
+is the thing to find out. The work of ReSettlered IV
+(`runtime/win32/seh.c`) was the model for the exceptions: the runtime
+walks the chain of `fs:[0]`, builds the record of the exception and the
+context, and lets the handler of the translated C library find the
+`catch`.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

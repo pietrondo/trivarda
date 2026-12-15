@@ -24,13 +24,60 @@
   guest, gives the game the place to write its samples and answers that
   a sound is finished as soon as it starts. No sound is heard. The game
   goes past `CDirectSound::Connect`.
-- The message loop: the game opens its window and starts two threads,
-  and then it waits in `GetMessageA` (`0x0060D775`): `CreateWindowExA`
-  and `ShowWindow` queue no message, so the first wait never ends, and
-  `CreateThread` answers `0x9002` and runs no thread. The bench ends
-  with `frames: 0` and `last_address: 0x0060D740`.
-- The whole game is translated: 30042 functions, 107856 basic blocks and
-  12190171 instructions. The tables of the jumps and the addresses of the
+- The message loop: the runtime keeps the data of a window
+  (`GetWindowLongA` and `SetWindowLongA`), finds the procedure of a
+  window by the name of its class (`RegisterClassA` and
+  `RegisterClassExA` follow the pointer of the name) and sends
+  `WM_NCCREATE` and `WM_CREATE` to that procedure when
+  `CreateWindowExA` makes the window, with the description of the
+  window the game reads. The game keeps its object with its window and
+  `ShowWindow` gets the handle `0x00010000`; the callback window of
+  `CDAUDIO` reads its object from `lpCreateParams`. The game starts
+  two threads and waits in `GetMessageA` (`0x0060D775`).
+- The threads of the game: `CreateThread` gives every thread a stack
+  and a block of its own (TIB) and starts it with its argument, and the
+  runtime runs them one at a time (`crates/s3-runtime/src/threads.rs`).
+  The calls that wait let the next thread go on (`GetMessageA`,
+  `Sleep`, `WaitForSingleObject`, `WaitForMultipleObjects`,
+  `MsgWaitForMultipleObjects`, `ExitThread`) and the events of the
+  game wake the threads that wait for them. `PostMessageA` at
+  `0x004985BA` posts the message `2051` to the window of the game; the
+  thread that waits in `GetMessageA` wakes up with it, calls
+  `TranslateMessage` (`0x0060D983`) and `DispatchMessageA`
+  (`0x0060D9AA`), and the procedure of the window runs.
+- The blocks of the game end at every call, direct, indirect or through
+  the table of the imports, and the game goes on at the address after
+  the call in the block of that address. A thread can wake up inside a
+  call and `run_from` goes on with the address the function comes back
+  to when it is code of the game. Before this the thread stopped at
+  `0x0060D77B` after the wait, and then the return of the function it
+  was in ended the thread at `0x00404AE7`.
+- The surface of DirectDraw has the 36 methods of the v1 interface of
+  `ddraw.h` with the number of arguments each of them takes, and
+  `DDSURFACEDESC` is the description of 108 bytes: the format of the
+  pixels at +72 and the caps at +104. `QueryInterface` writes the
+  object where the game asks for it: the game was reading the value
+  that was left in the slot, the object of `CDirectDraw` at
+  `0x10613F50`, and called the address `0x00664628`. The primary
+  surface the game asks with `DDSCAPS_PRIMARYSURFACE` has the mode of
+  800x600 the game asked for, and the screenshots come from it.
+  `DirectDrawEnumerateA` calls the game back with the four arguments
+  of Windows.
+- The arguments of the calls of GDI are the ones of `wingdi.h`:
+  `CreatePen` took four arguments instead of three and the stack of
+  the game went off by four bytes, so the `ret 8` at `0x0041674F`
+  took the pointer of the heap `0x10613C40` for the address to come
+  back to. `CreatePen`, `LineTo`, `MoveToEx`, `GetTextMetricsA`,
+  `GetTextExtentExPointA`, `TextOutA` and `CreateDIBSection` now have
+  the numbers of the header.
+- The state of the boot: the game opens its window, runs its threads and
+  its message loop for the whole second of the script, and the bench
+  ends with `status: completed`, `reason: script complete`, 104416
+  calls of the system in 1.03s, `last_address: 0x0060D670` and
+  `frames: 0`. The primary surface of 800x600 is there and the game
+  has not presented a frame on it yet.
+- The whole game is translated: 30036 functions, 160994 basic blocks and
+  11433945 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing
   of the game is left out.
 - The runtime answers the calls of Windows as Windows does: the locale

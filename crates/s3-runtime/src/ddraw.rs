@@ -80,16 +80,15 @@ pub fn new_object(cpu: &mut Cpu) -> u32 {
     object
 }
 
-/// Tells the game the modes of the screen.
+/// Tells the game the devices of DirectDraw: the screen, the only one
+/// this machine has.
 pub fn direct_draw_enumerate(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 2);
-    let modes = modes();
-    for mode in &modes {
-        let desc = cpu.mem.alloc(52);
-        write_desc(cpu, desc, mode.0, mode.1, mode.2, mode.3);
-        if !call_back(cpu, args[0], args[1], &[desc]) {
-            break;
-        }
+    if args[0] != 0 {
+        let description = cpu.mem.alloc_string("Primary Display Driver");
+        let name = cpu.mem.alloc_string("display");
+        // The device of the screen has no identifier of its own.
+        call_back(cpu, args[0], &[0, description, name, args[1]]);
     }
     finish(cpu, S_OK, continuation)
 }
@@ -113,12 +112,13 @@ pub fn dd_method(cpu: &mut Cpu, slot: u32) -> u32 {
 /// The methods of a surface.
 pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
     match slot {
-        6 => lock(cpu),
-        7 => unlock(cpu),
-        8 => flip(cpu),
-        9 => blt(cpu),
-        14 => get_dc(cpu),
-        17 => get_surface_desc(cpu),
+        0 => query_interface(cpu),
+        5 => blt(cpu),
+        11 => flip(cpu),
+        17 => get_dc(cpu),
+        22 => get_surface_desc(cpu),
+        25 => lock(cpu),
+        32 => unlock(cpu),
         _ => simple_method(cpu, SURFACE_METHODS, slot),
     }
 }
@@ -146,17 +146,21 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
     let flags = cpu.mem.read_u32(desc + 4);
     let height = cpu.mem.read_u32(desc + 8);
     let width = cpu.mem.read_u32(desc + 12);
-    let caps = cpu.mem.read_u32(desc + 40);
+    let caps = cpu.mem.read_u32(desc + 104);
     // The caps of the primary surface say that it is the screen.
-    let primary = caps & 0x1 != 0;
+    let primary = caps & 0x200 != 0;
     let (width, height) = if width == 0 || height == 0 {
         (cpu.ddraw.width, cpu.ddraw.height)
     } else {
         (width, height)
     };
-    // The depth of the surface: the game asks for it in the
-    // structure of the surface.
-    let asked = cpu.mem.read_u32(desc + 20);
+    // The depth of the surface: the game asks for it in the pixel
+    // format of the structure, when it asks for one.
+    let asked = if flags & 0x1000 != 0 {
+        cpu.mem.read_u32(desc + 84)
+    } else {
+        0
+    };
     let bpp = if asked == 0 { cpu.ddraw.bpp } else { asked };
     let pitch = width * (bpp / 8);
     let address = cpu.mem.alloc(pitch * height);
@@ -176,7 +180,6 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], object);
     }
-    let _ = flags;
     finish(cpu, S_OK, continuation)
 }
 
@@ -184,16 +187,17 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
 fn enum_display_modes(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 5);
     for mode in &modes() {
-        let desc = cpu.mem.alloc(52);
-        write_desc(cpu, desc, mode.0, mode.1, mode.2, mode.3);
-        if !call_back(cpu, args[3], args[2], &[desc]) {
+        let desc = cpu.mem.alloc(108);
+        write_desc(cpu, desc, mode.0, mode.1, mode.2, mode.3, 0);
+        if !call_back(cpu, args[4], &[desc, args[3]]) {
             break;
         }
     }
     finish(cpu, S_OK, continuation)
 }
 
-/// The modes of the screen: the ones the game of 1998 knows.
+/// The modes of the screen: the ones the game of 1998 knows, with the
+/// distance between two lines of pixels.
 fn modes() -> Vec<(u32, u32, u32, u32)> {
     let mut modes = Vec::new();
     for height in [480u32, 600, 768] {
@@ -203,21 +207,53 @@ fn modes() -> Vec<(u32, u32, u32, u32)> {
             _ => 1024,
         };
         for bpp in [8u32, 16, 32] {
-            modes.push((width, height, bpp, 0));
+            modes.push((width, height, bpp, width * (bpp / 8)));
         }
     }
     modes
 }
 
-/// Writes what the game wants to know about the screen.
-fn write_desc(cpu: &mut Cpu, desc: u32, width: u32, height: u32, bpp: u32, pitch: u32) {
-    cpu.mem.write_u32(desc, 52);
-    cpu.mem.write_u32(desc + 4, 0x2 | 0x4 | 0x8 | 0x20);
+/// Writes what the game wants to know about a surface.
+///
+/// The game was written against DirectDraw 1.0: the structure of a
+/// surface is the one of that version, 108 bytes, with the depth of
+/// the pixels in its pixel format.
+fn write_desc(cpu: &mut Cpu, desc: u32, width: u32, height: u32, bpp: u32, pitch: u32, caps: u32) {
+    // DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PITCH, DDSD_PIXELFORMAT.
+    const FLAGS: u32 = 0x1 | 0x2 | 0x4 | 0x8 | 0x1000;
+    cpu.mem.write_u32(desc, 108);
+    cpu.mem.write_u32(desc + 4, FLAGS);
     cpu.mem.write_u32(desc + 8, height);
     cpu.mem.write_u32(desc + 12, width);
     cpu.mem.write_u32(desc + 16, pitch);
-    cpu.mem.write_u32(desc + 20, bpp);
-    cpu.mem.write_u32(desc + 40, 0x1);
+    // The pixel format: 32 bytes at the end of the structure.
+    cpu.mem.write_u32(desc + 72, 32);
+    cpu.mem.write_u32(desc + 76, 0x40);
+    cpu.mem.write_u32(desc + 84, bpp);
+    let (red, green, blue) = masks(bpp);
+    cpu.mem.write_u32(desc + 88, red);
+    cpu.mem.write_u32(desc + 92, green);
+    cpu.mem.write_u32(desc + 96, blue);
+    cpu.mem.write_u32(desc + 104, caps);
+}
+
+/// The masks of the three colours of a depth.
+fn masks(bpp: u32) -> (u32, u32, u32) {
+    match bpp {
+        16 => (0xF800, 0x07E0, 0x001F),
+        32 => (0x00FF_0000, 0x0000_FF00, 0x0000_00FF),
+        _ => (0, 0, 0),
+    }
+}
+
+/// The caps of a surface: the screen has its own.
+fn caps_of(surface: &Surface) -> u32 {
+    if surface.primary {
+        // DDSCAPS_PRIMARYSURFACE.
+        0x200
+    } else {
+        0
+    }
 }
 
 /// The capabilities of the screen.
@@ -247,6 +283,7 @@ fn get_display_mode(cpu: &mut Cpu) -> u32 {
             cpu.ddraw.height,
             cpu.ddraw.bpp,
             cpu.ddraw.width * (cpu.ddraw.bpp / 8),
+            0x200,
         );
     }
     finish(cpu, S_OK, continuation)
@@ -277,48 +314,53 @@ fn restore_display_mode(cpu: &mut Cpu) -> u32 {
 
 /// Gives the game the place to draw.
 ///
-/// The method fills the structure of the surface and gives the place of
-/// the pixels where the game asked for it.
+/// The method fills the structure of the surface the game passes as its
+/// third argument, and puts the place of the pixels in it.
 fn lock(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 5);
-    let object = args[0];
-    let number = cpu.mem.read_u32(object + 4);
-    let surface = match cpu.ddraw.surfaces.get(number as usize) {
-        Some(surface) => surface.clone(),
+    let surface = match surface_of(cpu, args[0]) {
+        Some(surface) => surface,
         None => return finish(cpu, S_NOT_IMPLEMENTED, continuation),
     };
-    let desc = args[1];
+    let desc = args[2];
     if desc != 0 {
-        cpu.mem.write_u32(desc, 52);
-        cpu.mem.write_u32(desc + 4, 0x8 | 0x10);
-        cpu.mem.write_u32(desc + 8, surface.height);
-        cpu.mem.write_u32(desc + 12, surface.width);
-        cpu.mem.write_u32(desc + 16, surface.pitch);
-        cpu.mem.write_u32(desc + 20, surface.bpp);
-        cpu.mem.write_u32(desc + 24, 1);
-        cpu.mem.write_u32(desc + 40, 0x0000_0001 | 0x0000_0400 | 0x0000_0800);
-    }
-    // The place of the pixels.
-    if args[2] != 0 {
-        cpu.mem.write_u32(args[2], surface.address);
+        write_desc(
+            cpu,
+            desc,
+            surface.width,
+            surface.height,
+            surface.bpp,
+            surface.pitch,
+            caps_of(&surface),
+        );
+        // DDSD_LPSURFACE says that the place of the pixels is there.
+        cpu.mem.write_u32(desc + 4, 0x1 | 0x2 | 0x4 | 0x8 | 0x800 | 0x1000);
+        cpu.mem.write_u32(desc + 36, surface.address);
     }
     finish(cpu, S_OK, continuation)
 }
 
 /// The game is done with the place to draw.
 fn unlock(cpu: &mut Cpu) -> u32 {
-    let (_, continuation) = pop_frame(cpu, 4);
+    let (_, continuation) = pop_frame(cpu, 2);
     finish(cpu, S_OK, continuation)
 }
 
 /// Puts the picture of one surface on the screen.
+///
+/// Without another surface to flip to, the picture goes to the screen
+/// itself.
 fn flip(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 3);
     let source = surface_of(cpu, args[0]);
-    let target = surface_of(cpu, args[1]);
+    let target = match args[1] {
+        0 => cpu.ddraw.surfaces.iter().find(|s| s.primary).cloned(),
+        other => surface_of(cpu, other),
+    };
     if let (Some(source), Some(target)) = (source, target) {
-        let (source, target) = (source.clone(), target.clone());
-        copy_surface(cpu, &source, &target, None, None);
+        if source.address != target.address {
+            copy_surface(cpu, &source, &target, None, None);
+        }
         if target.primary {
             dump_frame(cpu);
         }
@@ -328,16 +370,15 @@ fn flip(cpu: &mut Cpu) -> u32 {
 
 /// Copies a part of a surface on another one.
 ///
-/// The method takes the surface of the destination, the rectangle of the
-/// source, the surface of the source and its rectangle.
+/// The method takes the rectangle of the destination, the surface of the
+/// source and the rectangle of the source.
 fn blt(cpu: &mut Cpu) -> u32 {
-    let (args, continuation) = pop_frame(cpu, 8);
-    let source = surface_of(cpu, args[3]);
-    let target = surface_of(cpu, args[1]);
+    let (args, continuation) = pop_frame(cpu, 6);
+    let target = surface_of(cpu, args[0]);
+    let source = surface_of(cpu, args[2]);
     if let (Some(source), Some(target)) = (source, target) {
-        let (source, target) = (source.clone(), target.clone());
-        let source_rect = read_rect(cpu, args[4]);
-        let target_rect = read_rect(cpu, args[2]);
+        let source_rect = read_rect(cpu, args[3]);
+        let target_rect = read_rect(cpu, args[1]);
         copy_surface(cpu, &source, &target, source_rect, target_rect);
         if target.primary {
             dump_frame(cpu);
@@ -359,7 +400,7 @@ fn get_dc(cpu: &mut Cpu) -> u32 {
 fn get_surface_desc(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 2);
     let surface = match surface_of(cpu, args[0]) {
-        Some(surface) => surface.clone(),
+        Some(surface) => surface,
         None => return finish(cpu, S_NOT_IMPLEMENTED, continuation),
     };
     if args[1] != 0 {
@@ -370,8 +411,9 @@ fn get_surface_desc(cpu: &mut Cpu) -> u32 {
             surface.height,
             surface.bpp,
             surface.pitch,
+            caps_of(&surface),
         );
-        cpu.mem.write_u32(args[1] + 28, surface.address);
+        cpu.mem.write_u32(args[1] + 36, surface.address);
     }
     finish(cpu, S_OK, continuation)
 }
@@ -536,7 +578,7 @@ pub(crate) fn finish(cpu: &mut Cpu, result: u32, continuation: u32) -> u32 {
 }
 
 /// Calls a function of the game, like the ones that list the modes.
-fn call_back(cpu: &mut Cpu, function: u32, context: u32, args: &[u32]) -> bool {
+fn call_back(cpu: &mut Cpu, function: u32, args: &[u32]) -> bool {
     if function == 0 {
         return true;
     }
@@ -545,8 +587,149 @@ fn call_back(cpu: &mut Cpu, function: u32, context: u32, args: &[u32]) -> bool {
     for arg in args.iter().rev() {
         cpu.push_u32(*arg);
     }
-    cpu.push_u32(context);
     cpu.push_u32(BACK);
     let back = crate::run_guest(cpu, function);
     back == BACK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The address of the callback the test gives to DirectDraw.
+    const CALLBACK: u32 = 0x0050_3000;
+
+    /// What the callback of the test saw: the four arguments.
+    static SAW: std::sync::Mutex<Vec<(u32, u32, u32, u32)>> = std::sync::Mutex::new(Vec::new());
+
+    /// Stands for the callback of the game.
+    fn fake_callback(cpu: &mut Cpu, start: u32) -> u32 {
+        if start != CALLBACK {
+            return 0;
+        }
+        let stack = cpu.r(Reg::Esp);
+        SAW.lock().unwrap().push((
+            cpu.mem.read_u32(stack + 4),
+            cpu.mem.read_u32(stack + 8),
+            cpu.mem.read_u32(stack + 12),
+            cpu.mem.read_u32(stack + 16),
+        ));
+        cpu.sr(Reg::Eax, 1);
+        0x7FFF_FF00
+    }
+
+    #[test]
+    fn the_game_is_told_the_device_of_the_screen() {
+        // DirectDrawEnumerateA asks the callback for every device, with
+        // the identifier, the description, the name and the context of
+        // the game.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
+        crate::set_guest_run(fake_callback);
+        SAW.lock().unwrap().clear();
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let context = 0x1234_5678;
+        cpu.push_u32(context);
+        cpu.push_u32(CALLBACK);
+        cpu.push_u32(0x0050_0100);
+        let next = direct_draw_enumerate(&mut cpu);
+        assert_eq!(next, 0x0050_0100);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        let saw = SAW.lock().unwrap().clone();
+        assert_eq!(saw.len(), 1);
+        // The screen is the device that has no identifier of its own.
+        assert_eq!(saw[0].0, 0);
+        assert_ne!(saw[0].1, 0);
+        assert_ne!(saw[0].2, 0);
+        assert_eq!(saw[0].3, context);
+        assert_eq!(cpu.mem.read_cstr(saw[0].1, 64), "Primary Display Driver");
+        assert_eq!(cpu.mem.read_cstr(saw[0].2, 64), "display");
+    }
+
+    /// Makes a surface with the caps the game asks for, and gives back
+    /// the object the game got.
+    fn create_surface_of(cpu: &mut Cpu, caps: u32) -> u32 {
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let desc = 0x0041_0000;
+        cpu.mem.write_u32(desc, 108);
+        cpu.mem.write_u32(desc + 4, 0x1);
+        cpu.mem.write_u32(desc + 104, caps);
+        let out = 0x0041_1000;
+        for value in [0u32, out, desc, 0x0041_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(create_surface(cpu), 0x0040_0001);
+        cpu.mem.read_u32(out)
+    }
+
+    #[test]
+    fn the_game_finds_its_methods_in_the_table_of_the_surface() {
+        // The game calls the surface by the place of its method in the
+        // table: these are the ones it was seen calling.
+        assert_eq!(SURFACE_METHODS.len(), 36);
+        assert_eq!(SURFACE_METHODS[5], ("Blt", 6));
+        assert_eq!(SURFACE_METHODS[7], ("BltFast", 6));
+        assert_eq!(SURFACE_METHODS[11], ("Flip", 3));
+        assert_eq!(SURFACE_METHODS[12], ("GetAttachedSurface", 3));
+        assert_eq!(SURFACE_METHODS[22], ("GetSurfaceDesc", 2));
+        assert_eq!(SURFACE_METHODS[24], ("IsLost", 1));
+        assert_eq!(SURFACE_METHODS[25], ("Lock", 5));
+        assert_eq!(SURFACE_METHODS[27], ("Restore", 1));
+        assert_eq!(SURFACE_METHODS[32], ("Unlock", 2));
+    }
+
+    #[test]
+    fn the_screen_is_the_surface_the_game_asks_with_the_caps_of_the_screen() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        assert_ne!(create_surface_of(&mut cpu, 0x200), 0);
+        let surface = cpu.ddraw.surfaces.first().unwrap();
+        assert!(surface.primary);
+        // The screen has the mode of DirectDraw when the game does not
+        // ask for another one.
+        assert_eq!((surface.width, surface.height), (640, 480));
+    }
+
+    #[test]
+    fn the_surface_answers_where_the_object_is_when_the_game_asks_for_its_interface() {
+        // The game asks the surface for another interface and reads the
+        // answer where it asked for it: with an empty answer it took the
+        // object of someone else.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        let out = 0x0041_2000;
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [out, 0x0041_3000, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0005);
+        assert_eq!(surface_method(&mut cpu, 0), 0x0040_0005);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        assert_eq!(cpu.mem.read_u32(out), object);
+    }
+
+    #[test]
+    fn the_surface_says_where_its_pixels_are() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        let desc = 0x0041_0000;
+        cpu.mem.write_u32(desc, 108);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [desc, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0007);
+        assert_eq!(surface_method(&mut cpu, 22), 0x0040_0007);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        let surface = cpu.ddraw.surfaces.first().unwrap();
+        assert_eq!(cpu.mem.read_u32(desc), 108);
+        assert_eq!(cpu.mem.read_u32(desc + 8), 480);
+        assert_eq!(cpu.mem.read_u32(desc + 12), 640);
+        assert_eq!(cpu.mem.read_u32(desc + 84), 16);
+        assert_eq!(cpu.mem.read_u32(desc + 104), 0x200);
+        assert_eq!(cpu.mem.read_u32(desc + 36), surface.address);
+    }
 }

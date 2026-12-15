@@ -6,7 +6,7 @@
 //! what the game needs to go on.
 
 use std::io::{Read, Write};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::window;
 use crate::{Cpu, Reg};
@@ -227,19 +227,19 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("user32.dll", "wvsprintfA", 3),
     ("user32.dll", "MessageBoxA", 4),
     // The drawing of the window.
-    ("gdi32.dll", "LineTo", 2),
-    ("gdi32.dll", "MoveToEx", 3),
+    ("gdi32.dll", "LineTo", 3),
+    ("gdi32.dll", "MoveToEx", 4),
     ("gdi32.dll", "SelectObject", 2),
     ("gdi32.dll", "DeleteObject", 1),
     ("gdi32.dll", "GetCurrentObject", 2),
     ("gdi32.dll", "GetStockObject", 1),
-    ("gdi32.dll", "CreatePen", 4),
+    ("gdi32.dll", "CreatePen", 3),
     ("gdi32.dll", "CreateFontIndirectA", 1),
     ("gdi32.dll", "CreateFontA", 14),
-    ("gdi32.dll", "GetTextMetricsA", 1),
+    ("gdi32.dll", "GetTextMetricsA", 2),
     ("gdi32.dll", "GetTextExtentPoint32A", 4),
-    ("gdi32.dll", "GetTextExtentExPointA", 6),
-    ("gdi32.dll", "TextOutA", 8),
+    ("gdi32.dll", "GetTextExtentExPointA", 7),
+    ("gdi32.dll", "TextOutA", 5),
     ("gdi32.dll", "SetBkMode", 2),
     ("gdi32.dll", "SetBkColor", 2),
     ("gdi32.dll", "SetTextColor", 2),
@@ -248,7 +248,7 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("gdi32.dll", "SelectClipRgn", 2),
     ("gdi32.dll", "CreateCompatibleDC", 1),
     ("gdi32.dll", "DeleteDC", 1),
-    ("gdi32.dll", "CreateDIBSection", 5),
+    ("gdi32.dll", "CreateDIBSection", 6),
     ("gdi32.dll", "GdiFlush", 0),
     // The sound and the music.
     ("_inmm.dll", "timeGetTime", 0),
@@ -390,13 +390,23 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     for _ in 0..count {
         cpu.pop_u32();
     }
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if trace_wanted(dll, name) {
         eprintln!(
             "import {dll}!{name} {args:?} at 0x{continuation:08X}"
         );
     }
     let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args, stack);
     cpu.sr(Reg::Eax, result);
+    if cpu.yielded {
+        // The thread cannot go on: it stops after this call and the game
+        // goes on with another thread.
+        // shortcut: a wait inside a procedure called by the runtime (a
+        // window procedure, an exception handler) resumes after the call
+        // of the game that entered it, not inside it, when a message pump
+        // or an input script makes that happen.
+        cpu.resume_ip = continuation;
+        cpu.redirect = Some(crate::threads::YIELD);
+    }
     continuation
 }
 
@@ -419,7 +429,11 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             panic!("guest called ExitProcess({})", args[0]);
         }
         ("kernel32.dll", "Sleep") => {
-            crate::bench::sleep_ms(args[0] as u64);
+            // The thread waits: another one takes its turn.
+            cpu.yielded = true;
+            cpu.waiting = Some(crate::threads::Wait::SleepUntil(
+                Instant::now() + Duration::from_millis(args[0] as u64),
+            ));
             0
         }
         ("kernel32.dll", "GetLastError") => cpu.last_error,
@@ -626,15 +640,20 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             1
         }
         ("kernel32.dll", "TlsAlloc") => {
-            cpu.tls.push(0);
-            cpu.tls.len() as u32 - 1
+            let slot = cpu.tls_slots;
+            cpu.tls_slots += 1;
+            if cpu.tls.len() <= slot as usize {
+                cpu.tls.resize(slot as usize + 1, 0);
+            }
+            slot
         }
         ("kernel32.dll", "TlsFree") => 1,
         ("kernel32.dll", "TlsGetValue") => cpu.tls.get(args[0] as usize).copied().unwrap_or(0),
         ("kernel32.dll", "TlsSetValue") => {
-            if let Some(slot) = cpu.tls.get_mut(args[0] as usize) {
-                *slot = args[1];
+            if cpu.tls.len() <= args[0] as usize {
+                cpu.tls.resize(args[0] as usize + 1, 0);
             }
+            cpu.tls[args[0] as usize] = args[1];
             1
         }
         ("kernel32.dll", "VirtualAlloc") => {
@@ -748,7 +767,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "LCMapStringW") => map_string(cpu, args),
         ("kernel32.dll", "LCMapStringA") => map_string(cpu, args),
         ("kernel32.dll", "CompareStringA") | ("kernel32.dll", "CompareStringW") => 2,
-        ("kernel32.dll", "GetCurrentThreadId") => 1,
+        ("kernel32.dll", "GetCurrentThreadId") => cpu.thread_id,
         ("kernel32.dll", "GetCurrentProcessId") => 1,
         ("kernel32.dll", "QueryPerformanceCounter") => {
             if args[0] != 0 {
@@ -757,10 +776,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             1
         }
         ("kernel32.dll", "QueryPerformanceFrequency") => 1000,
-        ("kernel32.dll", "WaitForSingleObject") | ("kernel32.dll", "WaitForMultipleObjects") => {
-            // Nothing is ever ready: the game keeps its own time.
-            0x0000_0102
-        }
+        ("kernel32.dll", "WaitForSingleObject") => wait_for_single(cpu, args[0], args[1]),
+        ("kernel32.dll", "WaitForMultipleObjects") => wait_for_multiple(cpu, args),
         ("kernel32.dll", "InterlockedExchange") => {
             let old = cpu.mem.read_u32(args[0]);
             cpu.mem.write_u32(args[0], args[1]);
@@ -776,15 +793,31 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             cpu.mem.write_u32(args[0], value);
             value
         }
-        ("kernel32.dll", "CreateEventA") | ("kernel32.dll", "CreateMutexA")
-        | ("kernel32.dll", "CreateSemaphoreA") => 0x0000_9000,
+        ("kernel32.dll", "CreateEventA") => cpu.threads.new_event(args[1] != 0, args[2] != 0),
+        ("kernel32.dll", "CreateMutexA") | ("kernel32.dll", "CreateSemaphoreA") => 0x0000_9000,
+        ("kernel32.dll", "SetEvent") => {
+            cpu.threads.set_event(args[0], true);
+            1
+        }
+        ("kernel32.dll", "ResetEvent") => {
+            cpu.threads.set_event(args[0], false);
+            1
+        }
+        ("kernel32.dll", "ResumeThread") => cpu.threads.resume(args[0]),
+        ("kernel32.dll", "ExitThread") => {
+            cpu.yielded = true;
+            cpu.waiting = Some(crate::threads::Wait::Exit);
+            0
+        }
         ("kernel32.dll", "DuplicateHandle") => {
             if args[6] != 0 {
                 cpu.mem.write_u32(args[6], 0x0000_9001);
             }
             1
         }
-        ("kernel32.dll", "CreateThread") => 0x0000_9002,
+        ("kernel32.dll", "CreateThread") => {
+            crate::threads::create(cpu, args[2], args[3], args[4], args[5])
+        }
         ("kernel32.dll", "CreateProcessA") => {
             // The program of the game starts another one: the answer is
             // a process that never ends.
@@ -897,6 +930,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             let wndproc = cpu.window.wndproc(args[0]).unwrap_or(0);
             window::call_wndproc(cpu, wndproc, args[0], args[1], args[2], args[3])
         }
+        ("user32.dll", "GetWindowLongA") => cpu.window.get_long(args[0]),
+        ("user32.dll", "SetWindowLongA") => cpu.window.set_long(args[0], args[2]),
         ("user32.dll", "MsgWaitForMultipleObjects") => {
             // Nothing else is ready: the game goes on with its own time.
             0x0000_0102
@@ -1337,10 +1372,16 @@ fn register_class(cpu: &mut Cpu, pointer: u32, extended: bool) -> u32 {
     }
     // The two classes of window have their fields in another place.
     let (procedure, name) = if extended {
-        (cpu.mem.read_u32(pointer + 8), cpu.mem.read_cstr(pointer + 40, 64))
+        (cpu.mem.read_u32(pointer + 8), cpu.mem.read_u32(pointer + 40))
     } else {
-        (cpu.mem.read_u32(pointer + 4), cpu.mem.read_cstr(pointer + 36, 64))
+        (cpu.mem.read_u32(pointer + 4), cpu.mem.read_u32(pointer + 36))
     };
+    // The name of the class is a pointer: the class of a window is found
+    // by it when the game opens one.
+    if name == 0 {
+        return 0;
+    }
+    let name = cpu.mem.read_cstr(name, 64);
     cpu.window.register_class(name, procedure);
     1
 }
@@ -1352,7 +1393,42 @@ fn create_window(cpu: &mut Cpu, args: &[u32]) -> u32 {
     } else {
         String::new()
     };
-    cpu.window.create_window(&name)
+    let handle = cpu.window.create_window(&name);
+    // Windows tells the procedure of the window that the window was made,
+    // before the game gets its number back: the procedure of this game
+    // keeps its object with the window in those messages.
+    let wndproc = cpu.window.wndproc(handle).unwrap_or(0);
+    if wndproc != 0 {
+        // Windows gives the procedure the description of the window being
+        // made: the procedure of CDAUDIO reads its object out of it.
+        // The description is a structure with its own fields, not the
+        // arguments of the call in the order they came.
+        let created = cpu.mem.alloc(60);
+        let fields = [
+            (0, args[11]),    // lpCreateParams
+            (4, args[10]),    // hInstance
+            (8, args[9]),     // hMenu
+            (12, args[8]),    // hwndParent
+            (16, args[7]),    // cy
+            (20, args[6]),    // cx
+            (24, args[5]),    // y
+            (28, args[4]),    // x
+            (32, args[1]),    // lpszClass
+            (36, 0),          // hIcon
+            (40, 0),          // hCursor
+            (44, 0),          // hbrBackground
+            (48, args[2]),    // lpszWindowName
+            (52, args[3]),    // dwStyle
+            (56, args[0]),    // dwExStyle
+        ];
+        for (offset, value) in fields {
+            cpu.mem.write_u32(created + offset, value);
+        }
+        for message in [0x0081, 0x0001] {
+            window::call_wndproc(cpu, wndproc, handle, message, 0, created);
+        }
+    }
+    handle
 }
 
 /// Takes the message at the head of the queue, if there is one.
@@ -1371,22 +1447,92 @@ fn peek_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
 
 /// Waits for a message of the game.
 fn get_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
-    loop {
-        window::pump(cpu);
-        if let Some(message) = cpu.window.take() {
-            write_message(cpu, args[0], message);
-            if message.message == 0x0012 {
-                return 0;
-            }
-            return 1;
+    window::pump(cpu);
+    if let Some(message) = cpu.window.take() {
+        write_message(cpu, args[0], message);
+        return if message.message == 0x0012 { 0 } else { 1 };
+    }
+    // No message is waiting: the thread stops here, and the next one goes
+    // on until a message arrives.
+    cpu.yielded = true;
+    cpu.waiting = Some(crate::threads::Wait::Message { pointer: args[0] });
+    0
+}
+
+/// Waits for one handle of the game: an event or the end of a thread.
+fn wait_for_single(cpu: &mut Cpu, handle: u32, ms: u32) -> u32 {
+    if cpu.threads.is_event(handle) {
+        if cpu.threads.take_event(handle) {
+            return 0;
         }
-        // Nothing came: the game waits a little and looks again.
-        std::thread::sleep(std::time::Duration::from_millis(2));
+        if ms == 0 {
+            return 0x0000_0102;
+        }
+        let deadline =
+            (ms != 0xffff_ffff).then(|| Instant::now() + Duration::from_millis(ms as u64));
+        cpu.yielded = true;
+        cpu.waiting = Some(crate::threads::Wait::Event { handle, deadline });
+        0
+    } else if cpu.threads.is_thread(handle) {
+        if cpu.threads.thread_finished(handle) {
+            return 0;
+        }
+        if ms == 0 {
+            return 0x0000_0102;
+        }
+        // shortcut: the wait for the end of a thread has no time limit;
+        // a thread that never ends keeps this one waiting for good.
+        cpu.yielded = true;
+        cpu.waiting = Some(crate::threads::Wait::Thread { handle });
+        0
+    } else {
+        // A handle of Windows the game has not made through the runtime.
+        0x0000_0102
     }
 }
 
+/// Waits for some handles of the game.
+fn wait_for_multiple(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let count = args[0] as usize;
+    let all = args[2] != 0;
+    let ms = args[3];
+    if count == 0 || count > 64 {
+        return 0x0000_0102;
+    }
+    let mut handles = Vec::with_capacity(count);
+    for index in 0..count {
+        let handle = cpu.mem.read_u32(args[1] + 4 * index as u32);
+        if !cpu.threads.is_event(handle) && !cpu.threads.is_thread(handle) {
+            return 0x0000_0102;
+        }
+        handles.push(handle);
+    }
+    if all {
+        if handles.iter().all(|handle| cpu.threads.ready(*handle)) {
+            for handle in &handles {
+                cpu.threads.take(*handle);
+            }
+            return 0;
+        }
+    } else if let Some(at) = handles.iter().position(|handle| cpu.threads.ready(*handle)) {
+        cpu.threads.take(handles[at]);
+        return at as u32;
+    }
+    if ms == 0 {
+        return 0x0000_0102;
+    }
+    let deadline = (ms != 0xffff_ffff).then(|| Instant::now() + Duration::from_millis(ms as u64));
+    cpu.yielded = true;
+    cpu.waiting = Some(crate::threads::Wait::Multiple {
+        handles,
+        all,
+        deadline,
+    });
+    0
+}
+
 /// Writes a message in the place the game gave.
-fn write_message(cpu: &mut Cpu, pointer: u32, message: window::Message) {
+pub(crate) fn write_message(cpu: &mut Cpu, pointer: u32, message: window::Message) {
     if pointer == 0 {
         return;
     }
@@ -2127,6 +2273,24 @@ fn matches_mask(name: &str, mask: &str) -> bool {
     m == mask.len()
 }
 
+/// Says if a call of Windows goes in the trace of the imports.
+///
+/// RECOMP_TRACE turns the trace on. RECOMP_TRACE_ONLY keeps the calls
+/// whose name holds one of its words, separated by commas: the trace of
+/// a whole run is long enough to change the run.
+fn trace_wanted(dll: &str, name: &str) -> bool {
+    if std::env::var_os("RECOMP_TRACE").is_none() {
+        return false;
+    }
+    let Ok(only) = std::env::var("RECOMP_TRACE_ONLY") else {
+        return true;
+    };
+    let full = format!("{dll}!{name}").to_ascii_lowercase();
+    only.split(',').filter(|word| !word.is_empty()).any(|word| {
+        full.contains(&word.to_ascii_lowercase())
+    })
+}
+
 /// Says which file the game asks for.
 fn trace_file(what: &str, name: &str) {
     if std::env::var_os("RECOMP_TRACE").is_some() {
@@ -2285,6 +2449,68 @@ mod tests {
         assert!(matches_mask("abc", "a?c"));
         assert!(matches_mask("anything", "*"));
         assert!(!matches_mask("abc", "abc.d"));
+    }
+
+    /// The procedure of the window of the test.
+    const WNDPROC: u32 = 0x0050_4000;
+
+    /// What the procedure of the window saw: the window, the message and
+    /// the two details.
+    static SAW: std::sync::Mutex<Vec<(u32, u32, u32, u32)>> = std::sync::Mutex::new(Vec::new());
+
+    /// Stands for the procedure of the window of the game.
+    fn fake_wndproc(cpu: &mut Cpu, start: u32) -> u32 {
+        if start != WNDPROC {
+            return 0;
+        }
+        let stack = cpu.r(Reg::Esp);
+        let seen = (
+            cpu.mem.read_u32(stack + 4),
+            cpu.mem.read_u32(stack + 8),
+            cpu.mem.read_u32(stack + 12),
+            cpu.mem.read_u32(stack + 16),
+        );
+        SAW.lock().unwrap().push(seen);
+        cpu.sr(Reg::Eax, 1);
+        0x7FFF_FF00
+    }
+
+    #[test]
+    fn the_window_tells_its_procedure_that_it_was_made() {
+        // Windows tells the procedure of a window that the window was made,
+        // before the game gets its number: the procedure of this game is
+        // where it keeps its object with the window.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
+        crate::set_guest_run(fake_wndproc);
+        SAW.lock().unwrap().clear();
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        // The class of the test: its procedure and the pointer to its name.
+        let class = cpu.mem.alloc_string("S3");
+        let wndclass = cpu.mem.alloc(40);
+        cpu.mem.write_u32(wndclass + 4, WNDPROC);
+        cpu.mem.write_u32(wndclass + 36, class);
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "RegisterClassA", &[wndclass], 0x0050_0000),
+            1
+        );
+        // The window of the test, of that class, with its own parameter.
+        let name = cpu.mem.alloc_string("S3");
+        let args = [0u32, name, 0, 0, 0, 0, 640, 480, 0, 0, 0, 0x0042_0000];
+        let handle = dispatch(&mut cpu, "user32.dll", "CreateWindowExA", &args, 0x0050_0000);
+        assert_ne!(handle, 0);
+        assert_eq!(cpu.window.wndproc(handle), Some(WNDPROC));
+        let saw = SAW.lock().unwrap().clone();
+        assert_eq!(saw.len(), 2);
+        assert_eq!((saw[0].0, saw[0].1), (handle, 0x0081));
+        assert_eq!((saw[1].0, saw[1].1), (handle, 0x0001));
+        // Both messages carry the description of the window: its parameter
+        // is the one CreateWindowExA was given.
+        let created = saw[0].3;
+        assert_ne!(created, 0);
+        assert_eq!(saw[1].3, created);
+        assert_eq!(cpu.mem.read_u32(created), 0x0042_0000);
+        assert_eq!(cpu.mem.read_u32(created + 20), 640);
     }
 
     #[test]
@@ -2481,6 +2707,21 @@ mod tests {
         assert_eq!(arg_count("kernel32.dll", "IsBadReadPtr"), Some(2));
         assert_eq!(arg_count("kernel32.dll", "IsBadWritePtr"), Some(2));
         assert_eq!(arg_count("kernel32.dll", "IsBadCodePtr"), Some(1));
+    }
+
+    #[test]
+    fn the_calls_of_gdi_take_the_arguments_of_windows() {
+        // The prototypes of wingdi.h: the game pushes its arguments and
+        // the runtime takes them off the stack, so a count of one more
+        // moves the stack of the game by four bytes and the return of
+        // the function of the game goes to a place that is not code.
+        assert_eq!(arg_count("gdi32.dll", "CreatePen"), Some(3));
+        assert_eq!(arg_count("gdi32.dll", "LineTo"), Some(3));
+        assert_eq!(arg_count("gdi32.dll", "MoveToEx"), Some(4));
+        assert_eq!(arg_count("gdi32.dll", "GetTextMetricsA"), Some(2));
+        assert_eq!(arg_count("gdi32.dll", "GetTextExtentExPointA"), Some(7));
+        assert_eq!(arg_count("gdi32.dll", "TextOutA"), Some(5));
+        assert_eq!(arg_count("gdi32.dll", "CreateDIBSection"), Some(6));
     }
 
     #[test]

@@ -41,6 +41,8 @@ struct WindowInfo {
     handle: u32,
     class: String,
     wndproc: u32,
+    /// What the game keeps with GetWindowLongA and SetWindowLongA.
+    user: u32,
 }
 
 impl Window {
@@ -74,6 +76,7 @@ impl Window {
             handle,
             class: class.to_string(),
             wndproc,
+            user: 0,
         });
         handle
     }
@@ -92,6 +95,23 @@ impl Window {
             .iter()
             .find(|window| window.handle == handle)
             .map(|window| window.class.as_str())
+    }
+
+    /// The value the game keeps with the window.
+    pub fn get_long(&self, handle: u32) -> u32 {
+        self.windows
+            .iter()
+            .find(|window| window.handle == handle)
+            .map(|window| window.user)
+            .unwrap_or(0)
+    }
+
+    /// Puts a value with the window and says what was there before.
+    pub fn set_long(&mut self, handle: u32, value: u32) -> u32 {
+        match self.windows.iter_mut().find(|window| window.handle == handle) {
+            Some(window) => std::mem::replace(&mut window.user, value),
+            None => 0,
+        }
     }
 
     /// Puts a message in the queue of the windows.

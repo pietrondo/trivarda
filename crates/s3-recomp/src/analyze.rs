@@ -278,13 +278,16 @@ impl<'a> Analyzer<'a> {
                 if mnemonic == "call" {
                     insns.push(insn);
                     let last = insns[insns.len() - 1].clone();
+                    // A thread can stop inside the function the game calls
+                    // and go on again at the address after the call: the
+                    // game goes on there in a block of its own.
+                    leaders.push(next);
                     if let Some(target) = direct_target(&last) {
                         if self.in_code(target) && !self.starts.contains(&target) {
                             self.queue.push(target);
                         }
                     }
-                    current = next;
-                    continue;
+                    break;
                 }
                 insns.push(insn);
                 current = next;
@@ -482,6 +485,53 @@ mod tests {
             .expect("the function of the entry point is missing");
         assert_eq!(function.blocks.len(), 1);
         assert_eq!(function.blocks[0].insns.len(), 2);
+    }
+
+    #[test]
+    fn the_call_of_the_system_ends_the_block() {
+        // The runtime can stop the thread at the call of a function of
+        // the system and come back to the address after it: the game
+        // goes on in a block of its own.
+        // call dword ptr [0x00403000] ; nop ; nop ; ret
+        let code = vec![0xFF, 0x15, 0x00, 0x30, 0x40, 0x00, 0x90, 0x90, 0xC3];
+        let (mut pe, data) = module_with(&code);
+        pe.imports.push(crate::pe::Import {
+            dll: "USER32.dll".into(),
+            name: "GetMessageA".into(),
+            iat_rva: 0x3000,
+        });
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 2);
+        assert_eq!(function.blocks[0].addr, 0x0040_1000);
+        assert_eq!(function.blocks[0].insns.len(), 1);
+        assert_eq!(function.blocks[1].addr, 0x0040_1006);
+        assert_eq!(function.blocks[1].insns.len(), 3);
+    }
+
+    #[test]
+    fn the_call_of_the_game_ends_the_block() {
+        // A thread can stop inside the function the game calls: the
+        // address after the call is where it goes on when it wakes up,
+        // and the game goes on there in a block of its own.
+        // call 0x00401020 ; nop ; nop ; ret
+        let code = vec![0xE8, 0x1B, 0x00, 0x00, 0x00, 0x90, 0x90, 0xC3];
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 2);
+        assert_eq!(function.blocks[0].addr, 0x0040_1000);
+        assert_eq!(function.blocks[0].insns.len(), 1);
+        assert_eq!(function.blocks[1].addr, 0x0040_1005);
+        assert_eq!(function.blocks[1].insns.len(), 3);
     }
 
     /// An analyzer over the module given.
