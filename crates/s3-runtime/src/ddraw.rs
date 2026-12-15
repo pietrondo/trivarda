@@ -111,6 +111,49 @@ pub fn dd_method(cpu: &mut Cpu, slot: u32) -> u32 {
 
 /// The methods of a surface.
 pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
+    if let Some((name, _)) = SURFACE_METHODS.get(slot as usize) {
+        if crate::win32::trace_wanted("surface", name) {
+            let stack = cpu.r(Reg::Esp);
+            let caller = if cpu.mem.is_readable(stack, 4) {
+                cpu.mem.read_u32(stack)
+            } else {
+                0
+            };
+            let mut line = format!(
+                "surface {name} could t{} at 0x{stack:08X} from 0x{caller:08X}",
+                cpu.thread_id
+            );
+            for index in 0..6u32 {
+                line.push_str(&format!(" [{:X}]", cpu.mem.read_u32(stack + 4 * (index + 1))));
+            }
+            eprintln!("{line}");
+            if *name == "Blt" {
+                let flags = cpu.mem.read_u32(stack + 20);
+                let fx = cpu.mem.read_u32(stack + 24);
+                eprintln!("  blt flags 0x{flags:X} fx 0x{fx:X}");
+                if fx != 0 && cpu.mem.is_readable(fx, 96) {
+                    let fields: Vec<String> = (0..24u32)
+                        .map(|index| format!("{:X}", cpu.mem.read_u32(fx + 4 * index)))
+                        .collect();
+                    eprintln!("  blt fx: {}", fields.join(" "));
+                }
+                let what = |object: u32| match surface_of(cpu, object) {
+                    Some(surface) => format!(
+                        "{}x{} {}",
+                        surface.width,
+                        surface.height,
+                        if surface.primary { "primary" } else { "offscreen" }
+                    ),
+                    None => "none".to_string(),
+                };
+                eprintln!(
+                    "  blt target {} source {}",
+                    what(cpu.mem.read_u32(stack + 4)),
+                    what(cpu.mem.read_u32(stack + 12))
+                );
+            }
+        }
+    }
     match slot {
         0 => query_interface(cpu),
         5 => blt(cpu),
@@ -179,6 +222,11 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
     });
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], object);
+    }
+    if crate::win32::trace_wanted("surface", "create") {
+        eprintln!(
+            "surface create {number}: {width}x{height} bpp {bpp} primary {primary}"
+        );
     }
     finish(cpu, S_OK, continuation)
 }
@@ -376,15 +424,45 @@ fn blt(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
     let target = surface_of(cpu, args[0]);
     let source = surface_of(cpu, args[2]);
-    if let (Some(source), Some(target)) = (source, target) {
-        let source_rect = read_rect(cpu, args[3]);
-        let target_rect = read_rect(cpu, args[1]);
-        copy_surface(cpu, &source, &target, source_rect, target_rect);
-        if target.primary {
+    if let Some(target) = target {
+        let mut drawn = false;
+        if let Some(source) = source {
+            let source_rect = read_rect(cpu, args[3]);
+            let target_rect = read_rect(cpu, args[1]);
+            copy_surface(cpu, &source, &target, source_rect, target_rect);
+            drawn = true;
+        } else if args[4] & 0x400 != 0 && args[5] != 0 {
+            // DDBLT_COLORFILL: the surface takes the colour, the one in
+            // the structure the game passes.
+            let colour = cpu.mem.read_u32(args[5] + 80);
+            fill_surface(cpu, &target, read_rect(cpu, args[1]), colour);
+            drawn = true;
+        }
+        if drawn && target.primary {
             dump_frame(cpu);
         }
     }
     finish(cpu, S_OK, continuation)
+}
+
+/// Colours a part of a surface: the whole one, or the rectangle the
+/// game gives.
+fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u32, u32, u32)>, colour: u32) {
+    let bytes = target.bpp / 8;
+    if bytes == 0 {
+        return;
+    }
+    let (left, top, right, bottom) = rect.unwrap_or((0, 0, target.width, target.height));
+    let right = right.min(target.width);
+    let bottom = bottom.min(target.height);
+    for row in top..bottom {
+        for column in left..right {
+            let address = target.address + row * target.pitch + column * bytes;
+            for byte in 0..bytes {
+                cpu.mem.write_u8(address + byte, (colour >> (8 * byte)) as u8);
+            }
+        }
+    }
 }
 
 /// The device of the surface: the game does not draw with it.
@@ -689,6 +767,34 @@ mod tests {
         // The screen has the mode of DirectDraw when the game does not
         // ask for another one.
         assert_eq!((surface.width, surface.height), (640, 480));
+    }
+
+    #[test]
+    fn the_screen_takes_the_colour_the_game_asks_with_a_blt() {
+        // The game clears the screen with a Blt that has no source: the
+        // colour is the one in the structure it passes.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        let surface = cpu.ddraw.surfaces.first().unwrap().clone();
+        assert!(surface.primary);
+        let fx = 0x0041_2000;
+        cpu.mem.write_u32(fx, 100);
+        cpu.mem.write_u32(fx + 80, 0x1234);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        // The six arguments of Blt: the surface, the two rectangles, the
+        // source that is not there, the flags and the colour.
+        for value in [fx, 0x400, 0, 0, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(blt(&mut cpu), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        let last = surface.address
+            + (surface.height - 1) * surface.pitch
+            + (surface.width - 1) * 2;
+        assert_eq!(cpu.mem.read_u16(surface.address), 0x1234);
+        assert_eq!(cpu.mem.read_u16(last), 0x1234);
     }
 
     #[test]

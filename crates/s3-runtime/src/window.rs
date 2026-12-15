@@ -149,6 +149,15 @@ impl Window {
     pub fn move_mouse(&mut self, x: i32, y: i32) {
         self.mouse_x = x;
         self.mouse_y = y;
+        let lparam = self.position();
+        for hwnd in self.window_handles() {
+            self.push(Message {
+                hwnd,
+                message: 0x0200,
+                wparam: 0,
+                lparam,
+            });
+        }
     }
 
     /// Says a button of the mouse went down or up where the mouse is.
@@ -294,6 +303,12 @@ impl Window {
 pub fn call_wndproc(cpu: &mut Cpu, wndproc: u32, hwnd: u32, message: u32, wparam: u32, lparam: u32) -> u32 {
     if wndproc == 0 {
         return 0;
+    }
+    if crate::win32::trace_wanted("wndproc", &format!("0x{message:04X}")) {
+        eprintln!(
+            "wndproc 0x{message:04X} hwnd 0x{hwnd:08X} wparam 0x{wparam:08X} lparam 0x{lparam:08X} t{}",
+            cpu.thread_id
+        );
     }
     // The address the game comes back to: the runtime knows it.
     const BACK: u32 = 0x7FFF_FF00;

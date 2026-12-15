@@ -214,6 +214,7 @@ pub fn run_with(cpu: &mut Cpu, entry: u32, run_guest: fn(&mut Cpu, u32) -> u32) 
     cpu.threads.list.push(main);
     loop {
         wake(cpu);
+        keep_view(cpu);
         let Some(index) = cpu.threads.pick() else {
             // Nobody can go on: the time passes for the messages and the
             // script of the test bench.
@@ -230,6 +231,47 @@ pub fn run_with(cpu: &mut Cpu, entry: u32, run_guest: fn(&mut Cpu, u32) -> u32) 
         if index == 0 && cpu.threads.list[0].state == State::Finished {
             return back;
         }
+    }
+}
+
+/// The state of the threads of the game, as lines of text, for the
+/// summary when the trace is on.
+pub static VIEW: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Writes the state of every thread in VIEW, when the trace is on.
+fn keep_view(cpu: &Cpu) {
+    if std::env::var_os("RECOMP_TRACE").is_none() {
+        return;
+    }
+    let mut text = String::new();
+    for thread in &cpu.threads.list {
+        let state = match thread.state {
+            State::Runnable => "runnable".to_string(),
+            State::Suspended(count) => format!("suspended {count}"),
+            State::Waiting => "waiting".to_string(),
+            State::Finished => "finished".to_string(),
+        };
+        let wait = match &thread.wait {
+            None => String::new(),
+            Some(Wait::Message { pointer }) => format!(" message 0x{pointer:08X}"),
+            Some(Wait::SleepUntil(_)) => " sleep".to_string(),
+            Some(Wait::Event { handle, .. }) => format!(" event 0x{handle:04X}"),
+            Some(Wait::Multiple { handles, all, .. }) => {
+                let names: Vec<String> = handles.iter().map(|h| format!("0x{h:04X}")).collect();
+                format!(" multiple all={all} [{}]", names.join(","))
+            }
+            Some(Wait::Thread { handle }) => format!(" thread 0x{handle:04X}"),
+            Some(Wait::Exit) => " exit".to_string(),
+        };
+        text.push_str(&format!(
+            "  t{} {state} ip 0x{:08X} esp 0x{:08X}{wait}\n",
+            thread.id,
+            thread.ip,
+            thread.regs[Reg::Esp.index()]
+        ));
+    }
+    if let Ok(mut view) = VIEW.lock() {
+        *view = text;
     }
 }
 

@@ -2,6 +2,43 @@
 
 ## Not released yet
 
+- The window tells the application that it is active, and the text of the
+  game reads its own arguments. `ShowWindow` sent `WM_SHOWWINDOW`,
+  `WM_NCACTIVATE`, `WM_ACTIVATE` and `WM_SETFOCUS` and never
+  `WM_ACTIVATEAPP` (`0x001C`), so `CApplication::SetActiveAll`
+  (`0x005B5620`) was never called and the state of the drawing thread
+  stayed at 3 without calling its present. The message is sent now with
+  the wParam 1 right after `WM_SHOWWINDOW`. With it the thread of the
+  surfaces draws the text of the screen: thirteen calls of
+  `GetTextExtentPoint32A` and of `GetTextMetricsA`, thirteen of
+  `TextOutA` and one of `DrawTextA` on the offscreen surface
+  `0x10613C40`. Three of those calls read their arguments in the wrong
+  way: `GetTextExtentPoint32A` read its text from the device
+  (`0x00010001`) and wrote the size on the third argument, the length of
+  the text, and the run stopped at `0x0041BC48` with `guest access out
+  of range at 0x00010001`; `GetTextMetricsA` wrote the metrics on the
+  device and the run stopped at `0x0041BD62` with the same address;
+  `DrawTextA` was declared with six arguments instead of the five of
+  `wingdi.h`, so the stack of the game went off by four bytes and the
+  call at `0x0041D772` stopped at `0x00416080` with `guest access out
+  of range at 0x0000030C`. The metrics are written on the second
+  argument, the extent reads the text from the second argument and writes
+  the size on the fourth, and `DrawTextA` takes five arguments
+  (`crates/s3-runtime/src/win32.rs`, four tests). The `first-frame` and
+  `boot` scripts end with `status: completed`, `frames: 1`,
+  `last_address: 0x004631C9`, and the picture is still black: the state
+  of the drawing thread stays at 3.
+- The mouse at the window: moving the mouse sends `WM_MOUSEMOVE` to
+  the windows of the game, and a click no longer stops the run.
+  `ClientToScreen` read its first argument, the handle of the window
+  (`0x00010000`), as the point to put the mouse into and wrote there:
+  the bench stopped with `guest access out of range at 0x00010000` at
+  `0x0045B672`, inside `0x0045B630`, the procedure of
+  `WM_LBUTTONDOWN`. The point is the second argument and the window
+  sits at the corner of the screen, so the call answers 1 and moves
+  nothing. With that, the messages `0x0200`, `0x0201` and `0x0202`
+  reach the procedure and the game answers them with `SetEvent` on
+  `0x9101` from `0x00430B64`; the screen is still black.
 - DirectPlay and its lobby: the runtime answers `CoCreateInstance` with
   the objects of the classes of DirectPlay and of the lobby, in the
   memory of the guest, with the tables of DirectPlay 4 and of the lobby
@@ -70,12 +107,30 @@
   back to. `CreatePen`, `LineTo`, `MoveToEx`, `GetTextMetricsA`,
   `GetTextExtentExPointA`, `TextOutA` and `CreateDIBSection` now have
   the numbers of the header.
+- The messages of the network: `IDirectPlay4::Receive` answers
+  `DPERR_NOMESSAGES` (`0x887700BE`) and `GetMessageCount` writes 0
+  where the game reads it. Before this every answer was a message of
+  an unknown player and the game spun on the lock of its thread: 10000
+  `EnterCriticalSection` in a second and 3.46 million calls of the
+  system in 30 seconds.
+- The timers of the multimedia library run their procedures:
+  `timeSetEvent` calls the procedure of `0x0060D640` after its
+  milliseconds, and again when it is periodic; `timeKillEvent` stops a
+  timer.
+- `ShowWindow` tells the procedure of the window that the window is on
+  the screen: `WM_SHOWWINDOW`, `WM_NCACTIVATE`, `WM_ACTIVATE` and
+  `WM_SETFOCUS`.
+- The first frame: `Blt` with `DDBLT_COLORFILL` fills the surface with
+  the colour at +80 of the `DDBLTFX` the game passes, and the bench
+  presents the picture when the surface is the primary. Before this the
+  call had no source and the runtime did nothing. The `first-frame`
+  script ends with `status: completed`, `reason: script complete`,
+  `frames: 1`; the picture is black.
 - The state of the boot: the game opens its window, runs its threads and
-  its message loop for the whole second of the script, and the bench
-  ends with `status: completed`, `reason: script complete`, 104416
-  calls of the system in 1.03s, `last_address: 0x0060D670` and
-  `frames: 0`. The primary surface of 800x600 is there and the game
-  has not presented a frame on it yet.
+  its message loop, and the bench ends with `status: completed`,
+  `reason: script complete`, `frames: 1`, 24404 calls of the system in
+  1.03s and `last_address: 0x004631C9`. The picture of the primary
+  surface of 800x600 is black: the colour the game fills it with.
 - The whole game is translated: 30036 functions, 160994 basic blocks and
   11433945 instructions. The tables of the jumps and the addresses of the
   methods that the game pushes as numbers are followed too, so nothing

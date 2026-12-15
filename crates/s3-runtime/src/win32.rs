@@ -222,7 +222,7 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("user32.dll", "IsRectEmpty", 1),
     ("user32.dll", "PtInRect", 2),
     ("user32.dll", "IntersectRect", 3),
-    ("user32.dll", "DrawTextA", 6),
+    ("user32.dll", "DrawTextA", 5),
     ("user32.dll", "wsprintfA", 2),
     ("user32.dll", "wvsprintfA", 3),
     ("user32.dll", "MessageBoxA", 4),
@@ -377,6 +377,7 @@ const DIRECTPLAYLOBBY_CLASS: [u8; 16] = [
 pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     crate::bench::tick(cpu);
     crate::bench::note_call(dll, name);
+    crate::timers::ring(cpu);
     let count = arg_count(dll, name)
         .unwrap_or_else(|| panic!("missing import {dll}!{name}"));
     let mut args = vec![0u32; count];
@@ -392,8 +393,14 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     }
     if trace_wanted(dll, name) {
         eprintln!(
-            "import {dll}!{name} {args:?} at 0x{continuation:08X}"
+            "import {dll}!{name} {args:?} at 0x{continuation:08X} t{}", cpu.thread_id
         );
+        if name == "CreateEventA" || name == "CreateThread" {
+            let words: Vec<String> = (0..24u32)
+                .map(|index| format!("{:08X}", cpu.mem.read_u32(stack + 4 * index)))
+                .collect();
+            eprintln!("stack {name}: {}", words.join(" "));
+        }
     }
     let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args, stack);
     cpu.sr(Reg::Eax, result);
@@ -880,6 +887,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("user32.dll", "RegisterClassA") => register_class(cpu, args[0], false),
         ("user32.dll", "RegisterClassExA") => register_class(cpu, args[0], true),
         ("user32.dll", "CreateWindowExA") => create_window(cpu, args),
+        ("user32.dll", "ShowWindow") => show_window(cpu, args[0], args[1]),
         ("user32.dll", "GetDC") => 0x0000_2000,
         ("user32.dll", "BeginPaint") => {
             // The place the game paints in.
@@ -955,10 +963,10 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             (y << 16) | (x & 0xffff)
         }
         ("user32.dll", "ClientToScreen") => {
-            if args[0] != 0 {
-                cpu.mem.write_u32(args[0], cpu.window.mouse_x as u32);
-                cpu.mem.write_u32(args[0] + 4, cpu.window.mouse_y as u32);
-            }
+            // The point is the second argument: the first is the window,
+            // and it is not a place to read or write.
+            // shortcut: the window sits at the corner of the screen, so
+            // the point does not move, move it when a window can be moved
             1
         }
         ("user32.dll", "LoadCursorA") | ("user32.dll", "LoadIconA") => 0x0000_3000,
@@ -1023,18 +1031,18 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             _ => 0,
         },
         ("gdi32.dll", "GetTextMetricsA") => {
-            if args[0] != 0 {
-                cpu.mem.write_u32(args[0], 88);
-                cpu.mem.write_u32(args[0] + 4, 16);
-                cpu.mem.write_u32(args[0] + 8, 8);
+            if args[1] != 0 {
+                cpu.mem.write_u32(args[1], 88);
+                cpu.mem.write_u32(args[1] + 4, 16);
+                cpu.mem.write_u32(args[1] + 8, 8);
             }
             1
         }
         ("gdi32.dll", "GetTextExtentPoint32A") => {
-            if args[2] != 0 {
-                let text = cpu.mem.read_cstr(args[0], 256);
-                cpu.mem.write_u32(args[2], text.len() as u32 * 8);
-                cpu.mem.write_u32(args[2] + 4, 16);
+            if args[3] != 0 {
+                let text = cpu.mem.read_cstr(args[1], 256);
+                cpu.mem.write_u32(args[3], text.len() as u32 * 8);
+                cpu.mem.write_u32(args[3] + 4, 16);
             }
             1
         }
@@ -1062,7 +1070,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             }
             bits
         }
-        ("_inmm.dll", "timeSetEvent") => 1,
+        ("_inmm.dll", "timeSetEvent") => cpu.timers.set(args[0], args[2], args[3], args[4]),
+        ("_inmm.dll", "timeKillEvent") => cpu.timers.kill(args[0]),
         // The system of objects and the registry.
         ("ole32.dll", "CoCreateInstance") => {
             // The game asks for DirectDraw, for DirectPlay and for the
@@ -1429,6 +1438,28 @@ fn create_window(cpu: &mut Cpu, args: &[u32]) -> u32 {
         }
     }
     handle
+}
+
+/// Shows a window of the game: the messages of Windows, the ones a
+/// window gets when it comes on the screen and takes the focus.
+fn show_window(cpu: &mut Cpu, handle: u32, command: u32) -> u32 {
+    if command == 0 {
+        // SW_HIDE: the window goes away.
+        return 0;
+    }
+    let wndproc = cpu.window.wndproc(handle).unwrap_or(0);
+    if wndproc != 0 {
+        for (message, wparam, lparam) in [
+            (0x0018, 1, 0),           // WM_SHOWWINDOW
+            (0x001C, 1, 0),           // WM_ACTIVATEAPP, the application is active
+            (0x0086, 1, 0xFFFF_FFFF), // WM_NCACTIVATE, without repainting
+            (0x0006, 1, 0),           // WM_ACTIVATE, the window is active
+            (0x0007, 0, 0),           // WM_SETFOCUS
+        ] {
+            window::call_wndproc(cpu, wndproc, handle, message, wparam, lparam);
+        }
+    }
+    0
 }
 
 /// Takes the message at the head of the queue, if there is one.
@@ -2278,7 +2309,7 @@ fn matches_mask(name: &str, mask: &str) -> bool {
 /// RECOMP_TRACE turns the trace on. RECOMP_TRACE_ONLY keeps the calls
 /// whose name holds one of its words, separated by commas: the trace of
 /// a whole run is long enough to change the run.
-fn trace_wanted(dll: &str, name: &str) -> bool {
+pub(crate) fn trace_wanted(dll: &str, name: &str) -> bool {
     if std::env::var_os("RECOMP_TRACE").is_none() {
         return false;
     }
@@ -2511,6 +2542,112 @@ mod tests {
         assert_eq!(saw[1].3, created);
         assert_eq!(cpu.mem.read_u32(created), 0x0042_0000);
         assert_eq!(cpu.mem.read_u32(created + 20), 640);
+    }
+
+    #[test]
+    fn the_window_tells_its_procedure_that_it_is_on_the_screen() {
+        // Showing a window is not only a flag: Windows tells the procedure
+        // that the window is on the screen and that it has the focus.
+        let _guard = crate::GUEST_RUN_LOCK.lock().unwrap();
+        crate::set_guest_run(fake_wndproc);
+        SAW.lock().unwrap().clear();
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let class = cpu.mem.alloc_string("S3");
+        let wndclass = cpu.mem.alloc(40);
+        cpu.mem.write_u32(wndclass + 4, WNDPROC);
+        cpu.mem.write_u32(wndclass + 36, class);
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "RegisterClassA", &[wndclass], 0x0050_0000),
+            1
+        );
+        let name = cpu.mem.alloc_string("S3");
+        let args = [0u32, name, 0, 0, 0, 0, 640, 480, 0, 0, 0, 0];
+        let handle = dispatch(&mut cpu, "user32.dll", "CreateWindowExA", &args, 0x0050_0000);
+        SAW.lock().unwrap().clear();
+        // SW_SHOW: the window comes on the screen.
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "ShowWindow", &[handle, 5], 0x0050_0000),
+            0
+        );
+        let saw = SAW.lock().unwrap().clone();
+        let seen: Vec<u32> = saw.iter().map(|(_, message, _, _)| *message).collect();
+        assert_eq!(seen, vec![0x0018, 0x001C, 0x0086, 0x0006, 0x0007]);
+        assert!(saw.iter().all(|(window, _, _, _)| *window == handle));
+        // WM_ACTIVATEAPP: the application is active, the game turns its
+        // drawing on.
+        let active = saw.iter().find(|(_, message, _, _)| *message == 0x001C).unwrap();
+        assert_eq!(active.2, 1);
+    }
+
+    #[test]
+    fn the_metrics_of_a_font_are_written_where_the_game_asked() {
+        // GetTextMetricsA(HDC, LPTEXTMETRICA): the first argument is the
+        // device, the second is where the game reads the metrics.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let metrics = 0x0050_2000;
+        assert_eq!(
+            dispatch(
+                &mut cpu,
+                "gdi32.dll",
+                "GetTextMetricsA",
+                &[0x0001_0001, metrics],
+                0x0050_0000
+            ),
+            1
+        );
+        assert_eq!(cpu.mem.read_u32(metrics), 88);
+        assert_eq!(cpu.mem.read_u32(metrics + 4), 16);
+        assert_eq!(cpu.mem.read_u32(metrics + 8), 8);
+    }
+
+    #[test]
+    fn the_extent_of_a_text_is_measured_on_the_text() {
+        // GetTextExtentPoint32A(HDC, LPCSTR, int, LPSIZE): the text is the
+        // second argument and the size the fourth.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let text = cpu.mem.alloc_string("Hello");
+        let size = 0x0050_2100;
+        assert_eq!(
+            dispatch(
+                &mut cpu,
+                "gdi32.dll",
+                "GetTextExtentPoint32A",
+                &[0x0001_0001, text, 5, size],
+                0x0050_0000
+            ),
+            1
+        );
+        assert_eq!(cpu.mem.read_u32(size), 5 * 8);
+        assert_eq!(cpu.mem.read_u32(size + 4), 16);
+    }
+
+    #[test]
+    fn drawing_text_takes_the_five_arguments_of_windows() {
+        // DrawTextA(HDC, LPCSTR, int, LPRECT, UINT): the game pushes five
+        // words, and a sixth would leave its stack shifted.
+        assert_eq!(arg_count("user32.dll", "DrawTextA"), Some(5));
+    }
+
+    #[test]
+    fn a_point_of_the_window_is_already_a_point_of_the_screen() {
+        // The call comes with the window first and the point second: the
+        // point is the one the game wrote, and the window sits at the
+        // corner of the screen, so the point stays where it is.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let point = 0x0050_1000;
+        cpu.mem.write_u32(point, 400);
+        cpu.mem.write_u32(point + 4, 300);
+        let answer = dispatch(
+            &mut cpu,
+            "user32.dll",
+            "ClientToScreen",
+            &[0x0001_0000, point],
+            0x0050_0000,
+        );
+        assert_eq!(answer, 1);
+        assert_eq!(cpu.mem.read_u32(point), 400);
+        assert_eq!(cpu.mem.read_u32(point + 4), 300);
     }
 
     #[test]

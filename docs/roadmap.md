@@ -58,9 +58,11 @@ that is being worked on comes first.
       `GetProcAddress` with `DirectInputCreateA` are answered, the
       devices are built in the memory of the guest and nothing is ever
       pressed.
-- [ ] The message loop: the messages reach the window of the game,
-      but it waits in `GetMessageA` because the two threads it starts
-      are not run.
+- [x] The message loop: the game runs its two threads and its message
+      loop, the messages reach the window of its procedure, and
+      `ShowWindow` tells the procedure that the window is on the screen,
+      has the focus and that the application is active
+      (`WM_ACTIVATEAPP`).
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
@@ -79,6 +81,13 @@ the community and the other recomps do are in
 
 - [x] The surface of DirectDraw in the runtime, and the window of
       the launcher that shows it.
+- [x] The first frame: the game clears the primary surface with a
+      `Blt` of one colour (`DDBLT_COLORFILL`), and the bench presents
+      the picture. The picture is black.
+- [x] The text of the game on its offscreen surface: `GetTextExtentPoint32A`,
+      `GetTextMetricsA`, `TextOutA` and `DrawTextA` read the arguments
+      the game pushes, and the thread of the surfaces draws thirteen texts
+      and one `DrawTextA` on the surface `0x10613C40`.
 - [ ] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window.
 - [ ] The modes of the game: 640x480, 800x600 and 1024x768.
@@ -615,24 +624,125 @@ same as before.
     `TextOutA` and `CreateDIBSection` have the numbers of the header
     (`win32.rs`), and a test says them.
 
-38. The state today: the game opens its window, runs its threads and its
-    message loop for the whole second of the `boot` script. The bench
-    ends with `status: completed`, `reason: script complete`, 104416
-    calls of the system (50265 of them `EnterCriticalSection` and
-    50265 `LeaveCriticalSection`), `last_address: 0x0060D670` and
-    `frames: 0`; the primary surface of 800x600 is there and the game
-    has not presented a frame on it.
+38. The state before the first frame: the game opens its window, runs
+    its threads and its message loop for the whole second of the `boot`
+    script. The bench ends with `status: completed`,
+    `reason: script complete`, 104416 calls of the system (50265 of
+    them `EnterCriticalSection` and 50265 `LeaveCriticalSection`),
+    `last_address: 0x0060D670` and `frames: 0`; the primary surface of
+    800x600 is there and the game has not presented a frame on it.
 
-The next stop is the first frame: the game runs for the whole script
-without presenting one. The `boot` script shows it working in the
-critical sections and in the message loop; which part of the game keeps
-it from drawing, if it waits for a message of the window or for the
-timer of the music (`timeSetEvent` with the procedure `0x0060D640`),
-is the thing to find out. The work of ReSettlered IV
-(`runtime/win32/seh.c`) was the model for the exceptions: the runtime
-walks the chain of `fs:[0]`, builds the record of the exception and the
-context, and lets the handler of the translated C library find the
-`catch`.
+39. The messages of the network: `CDirectPlay::DPReceive`
+    (`0x005C1380`) reads the answer of `IDirectPlay4::Receive` at +100
+    of the table and takes every answer other than `DPERR_NOMESSAGES`
+    (`0x887700BE`) for a message: it called the handler of an unknown
+    player (`0x005BD4C2`), and the trace of the lock of the C library
+    had 10000 `EnterCriticalSection` in one second. `Receive` answers
+    `DPERR_NOMESSAGES` now, and `GetMessageCount` writes 0 in the place
+    the game reads it (the count was a slot of the stack the game never
+    set). The count of the whole 30 second script went from 3.46
+    million calls of the system to about 29.5 thousand.
+
+40. The timers of the multimedia library: `_INMM.dll!timeSetEvent` is
+    called twice with the procedure `0x0060D640`, 500 ms and periodic.
+    The procedure reads the fourth argument (`dwUser`) and sets the
+    event of a `CSync` at +8 of the object at +28. The runtime runs the
+    timers (`crates/s3-runtime/src/timers.rs`): it calls the procedure
+    with the five arguments of Windows, counts the milliseconds and
+    again when the timer is periodic; `timeKillEvent` stops a timer.
+    With `RECOMP_TRACE` the summary of a run prints `history:`, the
+    last calls of the game, and `threads:`, where every thread waits.
+
+41. The window on the screen: `ShowWindow` with `SW_SHOW` took the
+    handle `0x00010000` and the runtime answered without telling the
+    procedure of the window anything. It sends `WM_SHOWWINDOW`
+    (`0x0018`), `WM_NCACTIVATE` (`0x0086`), `WM_ACTIVATE` (`0x0006`,
+    `WA_ACTIVE`) and `WM_SETFOCUS` (`0x0007`) now: the trace of the
+    procedure shows them after `WM_NCCREATE` and `WM_CREATE`, and the
+    game goes on the same way.
+
+42. The first frame: the game clears the primary surface with a `Blt`
+    that has no source, on the thread of the surfaces:
+    `CSurface::DDBlt` (`0x005BF0C0`) at `0x00497FDB` passes the flags
+    `0x1000600` (`DDBLT_COLORFILL`, `DDBLT_ASYNC`, `DDBLT_WAIT`) and a
+    `DDBLTFX` of 100 bytes with the colour 0 at +80. The runtime had no
+    source and did nothing, so the primary surface never got the colour
+    and no frame was presented. `Blt` fills the rectangle, or the whole
+    surface, with that colour now, and the bench presents the picture
+    when the surface is the primary. The `first-frame` script ends with
+    `status: completed`, `reason: script complete`, `frames: 1`,
+    `elapsed: 0.15s`, and the picture of the 800x600 primary surface is
+    black; the `boot` script ends with `status: completed`,
+    `reason: script complete`, `frames: 1`, 24404 calls of the system in
+    1.03s and `last_address: 0x004631C9`.
+
+43. The mouse at the window. The bench moves the mouse and clicks
+    (`click`, `move`); the window of the game had no message for
+    `WM_MOUSEMOVE` and the click stopped the run:
+    `guest access out of range at 0x00010000` at `0x0045B672`,
+    inside `0x0045B630`, the procedure of `WM_LBUTTONDOWN`. The call
+    it makes is `ClientToScreen` (`0x0045B692`) with the window
+    `0x00010000` first and the point second; the runtime read the first
+    argument as the point and wrote the mouse there. Now the point is
+    the second argument and it stays where the game put it, and
+    `move_mouse` pushes `WM_MOUSEMOVE` (`0x0200`) with the place of
+    the mouse. With that the click goes through: the trace shows
+    `wndproc 0x0200`, `0x0201` and `0x0202` at `0x00010000`, the
+    game answers each of them with `SetEvent` on `0x9101` from
+    `0x00430B64`, and the bench ends with `status: completed`. A run of
+    45 s ends with `status: completed`, `frames: 1`, 32241 calls and
+    the same black picture: the click does not draw anything either.
+
+The next stop is why the game does not draw again after the black
+screen. The three threads wait, and the summary of the trace says what
+each of them waits for: t1 in `GetMessageA`, t2 in
+`WaitForMultipleObjects` on `0x9103`, `0x9107` and `0x9108` with
+500 ms, t3 in `CSync::Wait` on `0x9105` with 1000 ms. The events
+`0x9107` and `0x9109` are set from `0x0042CFAD`, the wrapper of
+`SetEvent` that the procedure of the timer `0x0060D640` calls; the
+events `0x9103`, `0x9105` and `0x9108` are never set. The procedure
+of the window gets the messages `0x802`, `0x803` and `0x804`, and
+it is the one that pushes the events of the mouse into the queue of
+the game (`0x004309C0`) and sets `0x9101`; the loop of the game in
+t2 reads that queue (`0x00496C50` from `0x0049402B`) and calls the
+present (`0x00497E50` from `0x00494196`) only when the screen it
+holds has the flag at +30, or the wait gave something, or the state
+`[ebp+260]` is `0x13`. The loop of the trace never calls the present:
+there is no surface of DirectDraw after the one of the black clear.
+Which part of the game signals those events, and what keeps the
+present away, is the thing to find out. The
+work of ReSettlered IV (`runtime/win32/seh.c`) was the model for the
+exceptions: the runtime walks the chain of `fs:[0]`, builds the record
+of the exception and the context, and lets the handler of the
+translated C library find the `catch`.
+
+44. The application is told that it is active, and the text of the
+    game. `ShowWindow` sent `WM_SHOWWINDOW`, `WM_NCACTIVATE`,
+    `WM_ACTIVATE` and `WM_SETFOCUS` to the procedure of the window and
+    never `WM_ACTIVATEAPP` (`0x001C`), the message that tells the
+    application that it is active: `CApplication::SetActiveAll`
+    (`0x005B5620`) was never called and the state of the drawing thread
+    stayed at 3. The message is sent now with the wParam 1 right after
+    `WM_SHOWWINDOW`. With it the thread of the surfaces draws the text of
+    the screen on the offscreen surface `0x10613C40`: thirteen calls of
+    `GetTextExtentPoint32A` and of `GetTextMetricsA`, thirteen of
+    `TextOutA` and one of `DrawTextA` in a run of four seconds. Three
+    of those calls read their arguments in the wrong way and stopped the
+    game: `GetTextExtentPoint32A` read its text from the device
+    (`0x00010001`) and wrote the size on the third argument, the length
+    of the text, and the run stopped at `0x0041BC48` with `guest access
+    out of range at 0x00010001`; `GetTextMetricsA` wrote the metrics on
+    the device and stopped at `0x0041BD62` with the same address;
+    `DrawTextA` was declared with six arguments instead of the five of
+    `wingdi.h`, so the stack of the game went off by four bytes and the
+    call at `0x0041D772` stopped at `0x00416080` with `guest access
+    out of range at 0x0000030C`. The arguments are the ones of the header
+    now (`crates/s3-runtime/src/win32.rs`, four tests). `first-frame`
+    and `boot` end with `status: completed`, `frames: 1` and
+    `last_address: 0x004631C9`, and the picture is still black. The next
+    stop is the branch that brings the state of the drawing thread to 5:
+    at `0x004940DF` it asks for the state 6 at `+8` of the object at
+    `[ebp+240]` (`0x106108F0`, `+8` = 4), and the state stays 3.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

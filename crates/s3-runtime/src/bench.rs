@@ -475,6 +475,12 @@ fn write_summary(bench: &Bench, status: &str, reason: &str, address: u32, log: &
         let _ = writeln!(text, "  {line}");
     }
     let _ = writeln!(text, "log: {log}");
+    if std::env::var_os("RECOMP_TRACE").is_some() {
+        let _ = writeln!(text, "history: {}", crate::history());
+        if let Ok(view) = crate::threads::VIEW.lock() {
+            let _ = writeln!(text, "threads:\n{view}");
+        }
+    }
     if let Err(error) = std::fs::write(bench.out_dir.join("summary.txt"), text) {
         eprintln!("s3-bench: cannot write the summary: {error}");
     }
@@ -973,14 +979,16 @@ timeout 2s").unwrap_err().contains("line 2"));
             messages.push((message.message, message.wparam, message.lparam));
         }
         let place = (50u32 << 16) | 100;
-        assert_eq!(messages[0], (0x0201, 1, place));
-        assert_eq!(messages[1], (0x0202, 1, place));
-        assert_eq!(messages[2], (0x020A, 120u32 << 16, place));
-        assert_eq!(messages[3].0, 0x0100);
-        assert_eq!(messages[3].1, 0x0D);
-        assert_eq!(messages[4].0, 0x0101);
-        assert_eq!(messages[5].0, 0x0012);
-        assert_eq!(messages.len(), 6);
+        // Moving the mouse tells the window where the mouse is.
+        assert_eq!(messages[0], (0x0200, 0, place));
+        assert_eq!(messages[1], (0x0201, 1, place));
+        assert_eq!(messages[2], (0x0202, 1, place));
+        assert_eq!(messages[3], (0x020A, 120u32 << 16, place));
+        assert_eq!(messages[4].0, 0x0100);
+        assert_eq!(messages[4].1, 0x0D);
+        assert_eq!(messages[5].0, 0x0101);
+        assert_eq!(messages[6].0, 0x0012);
+        assert_eq!(messages.len(), 7);
     }
 
     #[test]

@@ -21,6 +21,7 @@ pub mod fpu;
 pub mod registry;
 pub mod seh;
 pub mod threads;
+pub mod timers;
 pub mod win32;
 pub mod window;
 
@@ -458,6 +459,8 @@ pub struct Cpu {
     pub resume_ip: u32,
     /// The threads of the game and the events they wait for.
     pub threads: threads::Threads,
+    /// The timers the game set with timeSetEvent.
+    pub timers: timers::Timers,
 }
 
 impl Cpu {
@@ -493,6 +496,7 @@ impl Cpu {
             waiting: None,
             resume_ip: 0,
             threads: threads::Threads::new(),
+            timers: timers::Timers::new(),
         };
         cpu.setup_thread();
         cpu
@@ -1395,7 +1399,7 @@ pub fn set_eip(ip: u32) {
 static HISTORY: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
 
 /// The last instructions the guest ran, as a line of text.
-fn history() -> String {
+pub fn history() -> String {
     let last = HISTORY.lock().unwrap();
     last.iter()
         .map(|(ip, stack)| format!("0x{ip:08X}/0x{stack:08X}"))
@@ -1536,6 +1540,46 @@ mod tests {
         cpu.push_u32(0x0040_0001);
         assert_eq!(dplay::dp_method(&mut cpu, 35), 0x0040_0001);
         assert_eq!(cpu.r(Reg::Eax), 0);
+    }
+
+    #[test]
+    fn the_network_of_directplay_has_no_message_to_give() {
+        // The game asks DirectPlay for a message: there is none, and
+        // the answer is the one of Windows, or the game takes the
+        // buffer for a message of an unknown player and asks again.
+        let mut cpu = cpu();
+        register_symbol("dp:25", 0x7FFF_0006);
+        let object = dplay::new_object(&mut cpu);
+        let vtable = cpu.mem.read_u32(object);
+        assert_eq!(cpu.mem.read_u32(vtable + 25 * 4), 0x7FFF_0006);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        // Receive(this, &from, &to, 0, data, &size)
+        for value in [0u32, 0, 0, 0, 0x0041_0000, 0x0041_0100, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dplay::dp_method(&mut cpu, 25), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), 0x8877_00BE);
+    }
+
+    #[test]
+    fn the_network_of_directplay_says_that_no_message_waits() {
+        // The game asks how many messages wait: the answer is written in
+        // the place it gives, or the game reads the stack around it and
+        // asks for messages for ever.
+        let mut cpu = cpu();
+        let object = dplay::new_object(&mut cpu);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let count = 0x0041_0000;
+        cpu.mem.write_u32(count, 0xDEAD_BEEF);
+        // GetMessageCount(this, 0, &count)
+        for value in [count, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dplay::dp_method(&mut cpu, 17), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+        assert_eq!(cpu.mem.read_u32(count), 0);
     }
 
     #[test]

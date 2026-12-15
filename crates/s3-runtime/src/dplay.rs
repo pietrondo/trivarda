@@ -12,6 +12,11 @@ use crate::Cpu;
 /// The result of a call that worked.
 const S_OK: u32 = 0;
 
+/// The result of a call that looked for a message and found none:
+/// `DPERR_NOMESSAGES` of `dplay.h`, the only one that says to the game
+/// that there is nothing to read.
+const DPERR_NOMESSAGES: u32 = 0x8877_00BE;
+
 /// The size of the description of what DirectPlay can do.
 const CAPS: u32 = 40;
 
@@ -46,6 +51,8 @@ pub fn dp_method(cpu: &mut Cpu, slot: u32) -> u32 {
         1 => references(cpu, 1),
         2 => references(cpu, 0),
         14 => get_caps(cpu),
+        17 => get_message_count(cpu),
+        25 => receive(cpu),
         35 => enum_connections(cpu),
         _ => simple_method(cpu, DIRECTPLAY_METHODS, slot),
     }
@@ -119,6 +126,23 @@ fn get_caps(cpu: &mut Cpu) -> u32 {
         }
     }
     finish(cpu, S_OK, continuation)
+}
+
+/// The messages that wait to be read: there are none, and the game
+/// must hear so in the place it gives, or it keeps asking for them.
+fn get_message_count(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 3);
+    if args[2] != 0 {
+        cpu.mem.write_u32(args[2], 0);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+/// Looking for a message of the network: there is none, and the game
+/// must hear so, or it reads garbage as a message of a player.
+fn receive(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 6);
+    finish(cpu, DPERR_NOMESSAGES, continuation)
 }
 
 /// The providers of a connection: there are none, so no callback is
