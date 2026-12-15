@@ -1054,6 +1054,37 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             }
             1
         }
+        ("gdi32.dll", "SetTextColor") => {
+            let previous = cpu.ddraw.text_color;
+            cpu.ddraw.text_color = args[1];
+            previous
+        }
+        ("gdi32.dll", "TextOutA") => {
+            // The text of the game, with the length it gives.
+            let length = args[4].min(1024) as usize;
+            if args[3] != 0 && length > 0 {
+                let text = text_of(cpu.mem.read_bytes(args[3], length));
+                crate::ddraw::draw_text(cpu, args[1] as i32, args[2] as i32, &text);
+            }
+            1
+        }
+        ("user32.dll", "DrawTextA") => {
+            // The same picture, put in the rectangle the game gives.
+            let length = args[2] as i32;
+            if args[1] != 0 && args[3] != 0 && length != 0 {
+                let bytes = if length < 0 {
+                    cpu.mem.read_cstr(args[1], 512).into_bytes()
+                } else {
+                    cpu.mem.read_bytes(args[1], length.min(1024) as usize)
+                };
+                let text = text_of(bytes);
+                let left = cpu.mem.read_u32(args[3]) as i32;
+                let top = cpu.mem.read_u32(args[3] + 4) as i32;
+                crate::ddraw::draw_text(cpu, left, top, &text);
+            }
+            // Nothing on the screen is moved by it.
+            0
+        }
         ("gdi32.dll", "CreateDIBSection") => {
             // The picture the game draws in: a piece of memory.
             if args[1] != 0 {
@@ -1361,6 +1392,15 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             None => panic!("missing import {dll}!{name}"),
         },
     }
+}
+
+/// The letters of the game, one byte for each.
+fn text_of(bytes: Vec<u8>) -> String {
+    bytes
+        .into_iter()
+        .take_while(|byte| *byte != 0)
+        .map(|byte| byte as char)
+        .collect()
 }
 
 /// Writes a rectangle: left, top, right and bottom.

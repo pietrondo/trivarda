@@ -24,6 +24,10 @@ pub struct Ddraw {
     pub surfaces: Vec<Surface>,
     /// Where the picture is written, so the launcher can show it.
     pub frame_path: Option<std::path::PathBuf>,
+    /// The surface the device context of the game draws in.
+    pub dc_surface: Option<u32>,
+    /// The colour of the text, the one the game set.
+    pub text_color: u32,
 }
 
 /// A surface of the game: a rectangle of pixels in the memory of the
@@ -50,6 +54,8 @@ impl Ddraw {
             bpp: 16,
             surfaces: Vec::new(),
             frame_path,
+            dc_surface: None,
+            text_color: 0x00FF_FFFF,
         }
     }
 
@@ -157,6 +163,7 @@ pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
     match slot {
         0 => query_interface(cpu),
         5 => blt(cpu),
+        7 => blt_fast(cpu),
         11 => flip(cpu),
         17 => get_dc(cpu),
         22 => get_surface_desc(cpu),
@@ -445,6 +452,25 @@ fn blt(cpu: &mut Cpu) -> u32 {
     finish(cpu, S_OK, continuation)
 }
 
+/// Copies a part of a surface on another one, the way the game
+/// presents its picture.
+///
+/// shortcut: the copy starts at the corner of the target and ignores the
+/// two words before the source surface, the ones the game leaves at zero
+/// when it presents the picture.
+fn blt_fast(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 6);
+    let target = surface_of(cpu, args[0]);
+    let source = surface_of(cpu, args[3]);
+    if let (Some(target), Some(source)) = (target, source) {
+        copy_surface(cpu, &source, &target, read_rect(cpu, args[4]), None);
+        if target.primary {
+            dump_frame(cpu);
+        }
+    }
+    finish(cpu, S_OK, continuation)
+}
+
 /// Colours a part of a surface: the whole one, or the rectangle the
 /// game gives.
 fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u32, u32, u32)>, colour: u32) {
@@ -465,9 +491,64 @@ fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u32, u32, u3
     }
 }
 
-/// The device of the surface: the game does not draw with it.
+/// Writes a line of text on the surface of the device context of the game.
+///
+/// shortcut: one font of eight pixels for every text, no clipping and no
+/// background of its own; the font and the clipping of the game arrive
+/// with the pages that need them.
+pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
+    let surface = match cpu
+        .ddraw
+        .dc_surface
+        .and_then(|number| cpu.ddraw.surfaces.get(number as usize))
+    {
+        Some(surface) => surface.clone(),
+        None => return,
+    };
+    let bytes = surface.bpp / 8;
+    if bytes == 0 {
+        return;
+    }
+    let colour = cpu.ddraw.text_color;
+    let (red, green, blue) = (colour & 0xFF, (colour >> 8) & 0xFF, (colour >> 16) & 0xFF);
+    let pixel = match bytes {
+        2 => ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3),
+        4 => (red << 16) | (green << 8) | blue,
+        _ => (red * 30 + green * 59 + blue * 11) / 100,
+    };
+    for (index, code) in text.bytes().enumerate() {
+        let lines = crate::font::glyph(code);
+        let left = x + index as i32 * 8;
+        for (row, bits) in lines.iter().enumerate() {
+            for column in 0..8u32 {
+                if *bits & (0x80 >> column) == 0 {
+                    continue;
+                }
+                let column = left + column as i32;
+                let line = y + row as i32;
+                if column < 0
+                    || line < 0
+                    || column as u32 >= surface.width
+                    || line as u32 >= surface.height
+                {
+                    continue;
+                }
+                let address =
+                    surface.address + line as u32 * surface.pitch + column as u32 * bytes;
+                for byte in 0..bytes {
+                    cpu.mem.write_u8(address + byte, (pixel >> (8 * byte)) as u8);
+                }
+            }
+        }
+    }
+}
+
+/// The device of the surface: the game draws its text in it.
 fn get_dc(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 2);
+    // shortcut: one device context for the whole game, the last surface
+    // that asked for one; a table of them when the game draws in two.
+    cpu.ddraw.dc_surface = Some(cpu.mem.read_u32(args[0] + 4));
     if args[1] != 0 {
         cpu.mem.write_u32(args[1], 0x0001_0001);
     }
@@ -795,6 +876,56 @@ mod tests {
             + (surface.width - 1) * 2;
         assert_eq!(cpu.mem.read_u16(surface.address), 0x1234);
         assert_eq!(cpu.mem.read_u16(last), 0x1234);
+    }
+
+    #[test]
+    fn the_game_presents_its_picture_with_the_fast_copy() {
+        // BltFast puts the part of the source that the rectangle names on
+        // the target: the source is the fourth word of the call and the
+        // rectangle the fifth, the two before it are zero.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        crate::register_symbol("surface:1", 0x7FFF_0020);
+        let screen = create_surface_of(&mut cpu, 0x200);
+        let picture = create_surface_of(&mut cpu, 0);
+        let drawn = cpu.ddraw.surfaces.last().unwrap().clone();
+        cpu.mem.write_u16(drawn.address, 0x1234);
+        let rect = 0x0041_5000;
+        cpu.mem.write_u32(rect + 8, 4);
+        cpu.mem.write_u32(rect + 12, 2);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0x10u32, rect, picture, 0, 0, screen] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 7), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        let shown = cpu.ddraw.surfaces.first().unwrap().clone();
+        assert_eq!(cpu.mem.read_u16(shown.address), 0x1234);
+        assert_eq!(cpu.mem.read_u16(shown.address + shown.pitch * 2), 0);
+    }
+
+    #[test]
+    fn the_text_of_the_game_becomes_pixels_on_the_surface_of_its_device() {
+        // The device context of a surface is the one the game draws text
+        // in: the letters have to land on the pixels of that surface.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        let surface = cpu.ddraw.surfaces.first().unwrap().clone();
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0x0041_4000u32, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 17), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(0x0041_4000), 0x0001_0001);
+        // A letter of white on the first pixels of the surface.
+        cpu.ddraw.text_color = 0x00FF_FFFF;
+        draw_text(&mut cpu, 0, 0, "A");
+        // The first line of the letter has its third and fourth pixels.
+        assert_eq!(cpu.mem.read_u16(surface.address), 0);
+        assert_eq!(cpu.mem.read_u16(surface.address + 4), 0xFFFF);
     }
 
     #[test]

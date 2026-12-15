@@ -17,6 +17,7 @@ pub mod dplay;
 pub mod dplay_table;
 pub mod dsound;
 pub mod dsound_table;
+pub mod font;
 pub mod fpu;
 pub mod registry;
 pub mod seh;

@@ -26,6 +26,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("dplay_table.rs", include_str!("../../s3-runtime/src/dplay_table.rs")),
     ("dinput.rs", include_str!("../../s3-runtime/src/dinput.rs")),
     ("dinput_table.rs", include_str!("../../s3-runtime/src/dinput_table.rs")),
+    ("font.rs", include_str!("../../s3-runtime/src/font.rs")),
     ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
     ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
     ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
