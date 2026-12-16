@@ -134,9 +134,43 @@ pub fn text_width(text: &str) -> u32 {
     text.chars().map(|letter| proportional(letter).2).sum()
 }
 
+/// Translate only the known main-menu captions. All other text remains
+/// the player's installed language, including the tutorial and missions.
+pub fn menu_label<'a>(text: &'a str, language: &str) -> &'a str {
+    if language != "it" {
+        return text;
+    }
+    match text {
+        "Campaign" => "Campagna",
+        "Mission CD Campaign" => "Campagna Mission CD",
+        "Amazon Campaign" => "Campagna delle Amazzoni",
+        "Campaign: Normal" => "Campagna: normale",
+        "Single Player: Scenario" => "Giocatore singolo: scenario",
+        "Multi-player Game: LAN" => "Multigiocatore: LAN",
+        "Multi-player Game: Internet" => "Multigiocatore: Internet",
+        "Load Game" => "Carica partita",
+        "Online Help" => "Guida in linea",
+        "Tips & Tricks" => "Consigli e trucchi",
+        "Credits" => "Riconoscimenti",
+        "Exit Game" => "Esci dal gioco",
+        _ => text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn italian_menu_is_opt_in_and_keeps_captions_inside_buttons() {
+        assert_eq!(menu_label("Campaign", "en"), "Campaign");
+        assert_eq!(menu_label("Campaign", "it"), "Campagna");
+        assert_eq!(menu_label("Unrelated text", "it"), "Unrelated text");
+        for label in ["Single Player: Scenario", "Multi-player Game: Internet", "Amazon Campaign"] {
+            assert_ne!(menu_label(label, "it"), label);
+            assert!(text_width(menu_label(label, "it")) < 172);
+        }
+    }
 
     #[test]
     fn proportional_menu_labels_fit_the_measured_button() {

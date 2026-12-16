@@ -556,6 +556,7 @@ impl Launcher {
             .arg(&game.exe)
             .current_dir(&game.root)
             .env("RECOMP_DATA_DIR", &self.data_dir)
+            .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
@@ -601,6 +602,47 @@ impl Launcher {
         self.log(message);
     }
 
+    fn draw_settings(&mut self, ui: &mut egui::Ui) {
+        let language = self.language.clone();
+        let tr = |key| i18n::t(&language, key);
+        egui::CollapsingHeader::new(tr("settings")).show(ui, |ui| {
+            let mut changed = false;
+            egui::Grid::new("preferences").num_columns(2).show(ui, |ui| {
+                ui.label(tr("launcher_language"));
+                ui.horizontal(|ui| {
+                    changed |= ui.selectable_value(&mut self.language, "en".into(), "English").changed();
+                    changed |= ui.selectable_value(&mut self.language, "it".into(), "Italiano").changed();
+                });
+                ui.end_row();
+                ui.label(tr("game_language"));
+                ui.add_enabled_ui(self.game.is_none(), |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.selectable_label(self.settings.game_language != "it", "English").clicked() {
+                            self.settings.game_language = "en".into();
+                            changed = true;
+                        }
+                        changed |= ui.selectable_value(&mut self.settings.game_language, "it".into(), "Italiano").changed();
+                    });
+                });
+                ui.end_row();
+                ui.label(tr("graphics_scale"));
+                ui.horizontal(|ui| {
+                    changed |= ui.selectable_value(&mut self.settings.screen_scale, "original".into(), tr("scale_original")).changed();
+                    changed |= ui.selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit")).changed();
+                });
+                ui.end_row();
+                ui.label(tr("graphics_filter"));
+                ui.horizontal(|ui| {
+                    changed |= ui.selectable_value(&mut self.settings.screen_filter, "sharp".into(), tr("filter_sharp")).changed();
+                    changed |= ui.selectable_value(&mut self.settings.screen_filter, "smooth".into(), tr("filter_smooth")).changed();
+                });
+                ui.end_row();
+            });
+            ui.weak(tr("game_language_note"));
+            if changed { self.save(); }
+        });
+    }
+
     /// The window of the game: the picture it draws and what the player
     /// does with the mouse and with the keys.
     fn draw_game(&mut self, ctx: &egui::Context) {
@@ -624,7 +666,12 @@ impl Launcher {
         // The picture of the screen of the game, when it is new.
         let picture = load_frame(&self.data_dir);
         if let Some((image, size)) = picture {
-            let texture = ctx.load_texture("frame", image, egui::TextureOptions::LINEAR);
+            let filter = if self.settings.screen_filter == "smooth" {
+                egui::TextureOptions::LINEAR
+            } else {
+                egui::TextureOptions::NEAREST
+            };
+            let texture = ctx.load_texture("frame", image, filter);
             if let Some(game) = self.game.as_mut() {
                 game.texture = Some(texture);
                 game.size = size;
@@ -647,6 +694,7 @@ impl Launcher {
                         });
                     }
                 });
+                self.draw_settings(ui);
                 ui.add_space(4.0);
                 let available = ui.available_size();
                 if let Some(logo) = &self.logo {
@@ -675,7 +723,8 @@ impl Launcher {
                     ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
                     return;
                 }
-                let scale = (available.x / width as f32).min(available.y / height as f32).min(1.0);
+                let fit = (available.x / width as f32).min(available.y / height as f32);
+                let scale = if self.settings.screen_scale == "fit" { fit } else { fit.min(1.0) };
                 let size = egui::vec2(width as f32 * scale, height as f32 * scale);
                 let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
                 if let Some(game) = self.game.as_ref() {
@@ -834,6 +883,7 @@ impl Launcher {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(EARTH).inner_margin(egui::Margin::symmetric(16, 14)))
             .show(ctx, |ui| {
+                self.draw_settings(ui);
                 egui::Frame::new()
                     .fill(PANEL)
                     .stroke(egui::Stroke::new(1.0, EDGE))

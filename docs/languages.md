@@ -1,42 +1,34 @@
-# Languages
+# Languages and display settings
 
-## The launcher
+Open **Settings** in the launcher or in the game window. Preferences are
+saved in the local `settings.toml`. The two language choices are independent.
 
-The launcher's own words are in English and Italian. The language is a
-setting:
+| Setting | Options | When it applies |
+| --- | --- | --- |
+| `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
+| `game_language` | `en`, `it` | At the next launch; see the scope below |
+| `screen_scale` | `original`, `fit` | Live; both preserve the aspect ratio |
+| `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
 
-```
-ui_language = "it"
-```
+## Game language scope
 
-It can also be given on the command line:
+English leaves the installed game text unchanged, so use an English
+copy for a fully English game. Italian translates the known main-menu
+captions of the English copy. Tutorial instructions, mission text,
+dialogues and audio still use the installed language. It does not patch
+the original executable or redistribute the game's resources. An older
+translated build needs to be rebuilt to pick up the runtime translations.
 
-```
-s3-launcher detect "C:\\GOG Galaxy\\Games\\Settlers 3 Ultimate" it
-```
+## Adding a language
 
-In the window of the launcher the language is chosen with the box at the
-top right, and it is remembered.
-
-The Italian text is not a translation of the whole program yet: only the
-words the launcher prints are there.
-
-## The game
-
-The game speaks the language of the copy. GOG sells *The Settlers 3 -
-Ultimate Collection* in English, German and Polish, each installer with
-its own texts. A copy therefore carries one language, and the launcher
-reads which one from the GOG information file of the copy.
-
-The setting `game_language` says which language the player wants:
-
-```
-game_language = "auto"
-```
-
-With `auto` the language of the copy is used. The other values are
-`English`, `German` and `Polish`.
-
-**There is no Italian text of the game.** Blue Byte never made one for
-*The Settlers III*, and GOG does not sell one. Italian is the language of
-the launcher and of this documentation.
+- **Launcher:** add a locale to the selector and a translation for each
+  string key in `crates/s3-launcher/src/i18n.rs`. Keep the English fallback
+  and check both the launcher and its toolbar.
+- **Game:** add captions to the runtime translation table in
+  `crates/s3-runtime/src/font.rs`. Keep unrecognized text unchanged, use
+  the same translation for measurement and drawing, and test that the
+  longest strings fit the 172-pixel buttons. Add the glyphs required by
+  the locale before using characters the current font cannot draw.
+- Build from a locally owned copy, then capture the menu in each
+  language. Verify button hit targets and tutorial text separately.
+  Only claim support for the screens and assets actually localized.

@@ -305,6 +305,7 @@ fn start(
         .arg(&game.exe)
         .current_dir(&game.root)
         .env("RECOMP_DATA_DIR", data_dir)
+        .env("TRIVARDA_GAME_LANGUAGE", &settings.game_language)
         .status()
         .map_err(|error| error.to_string())?;
     if !status.success() {

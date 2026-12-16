@@ -1049,7 +1049,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 } else {
                     String::new()
                 };
-                cpu.mem.write_u32(args[3], crate::font::text_width(&text));
+                cpu.mem.write_u32(args[3], crate::font::text_width(menu_label(&text)));
                 cpu.mem.write_u32(args[3] + 4, 16);
             }
             1
@@ -1072,7 +1072,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             let length = args[4].min(1024) as usize;
             if args[3] != 0 && length > 0 {
                 let text = text_of(cpu.mem.read_bytes(args[3], length));
-                crate::ddraw::draw_text(cpu, args[1] as i32, args[2] as i32, &text);
+                crate::ddraw::draw_text(cpu, args[1] as i32, args[2] as i32, menu_label(&text));
             }
             1
         }
@@ -1088,7 +1088,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 let text = text_of(bytes);
                 let left = cpu.mem.read_u32(args[3]) as i32;
                 let top = cpu.mem.read_u32(args[3] + 4) as i32;
-                crate::ddraw::draw_text(cpu, left, top, &text);
+                crate::ddraw::draw_text(cpu, left, top, menu_label(&text));
             }
             // Nothing on the screen is moved by it.
             0
@@ -1403,6 +1403,12 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
 }
 
 /// The letters of the game, one byte for each.
+fn menu_label(text: &str) -> &str {
+    static LANGUAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let language = LANGUAGE.get_or_init(|| std::env::var("TRIVARDA_GAME_LANGUAGE").unwrap_or_default());
+    crate::font::menu_label(text, language)
+}
+
 fn text_of(bytes: Vec<u8>) -> String {
     bytes
         .into_iter()
