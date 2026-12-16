@@ -68,8 +68,10 @@ up this change.
 
 In a local GOG smoke test, Single Player: Scenario stopped showing the
 serial prompt after this change, but did not reach a map. Tutorial
-reached the data-loading code and stopped at guest address
-`0x004A67D7`. This is not a verified playable build.
+previously stopped at `0x004A67D7` while loading data; its trace showed an
+eight-byte backward `SetFilePointer` call being treated as an unsigned
+offset. With the corrected seek, the test no longer crashed, but the
+menu remained on screen. This is not a verified playable build.
 
 ## What the launcher reads
 

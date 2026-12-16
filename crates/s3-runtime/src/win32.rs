@@ -2066,26 +2066,50 @@ fn write_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     1
 }
 
-/// Moves the pointer of a file of the game.
+/// Moves the pointer of a file of the game and returns the new low DWORD.
 fn set_file_pointer(cpu: &mut Cpu, args: &[u32]) -> u32 {
-    let handle = args[0];
-    let distance = args[1] as i64;
-    let high = args[2] as i64;
-    let method = args[3];
-    let result = cpu.with_file(handle, |file, _| {
-        use std::io::{Seek, SeekFrom};
-        let start = (high << 32) | (distance as u32 as i64);
-        let position = match method {
-            1 => SeekFrom::Current(start),
-            2 => SeekFrom::End(start),
-            _ => SeekFrom::Start(start as u64),
+    use std::io::{Seek, SeekFrom};
+
+    const INVALID_HANDLE: u32 = 6;
+    const SEEK_ERROR: u32 = 25;
+    const INVALID_PARAMETER: u32 = 87;
+    const NEGATIVE_SEEK: u32 = 131;
+    let [handle, low, high_pointer, method] = [args[0], args[1], args[2], args[3]];
+    let distance = if high_pointer == 0 {
+        i64::from(low as i32)
+    } else {
+        (i64::from(cpu.mem.read_u32(high_pointer)) << 32) | i64::from(low)
+    };
+    let position = cpu.with_file(handle, |file, _| {
+        let base = match method {
+            0 => 0,
+            1 => file.stream_position().map_err(|_| SEEK_ERROR)?,
+            2 => file.metadata().map_err(|_| SEEK_ERROR)?.len(),
+            _ => return Err(INVALID_PARAMETER),
         };
-        match file.seek(position) {
-            Ok(_) => 1,
-            Err(_) => 0,
+        let position = base.checked_add_signed(distance).ok_or(if distance < 0 {
+            NEGATIVE_SEEK
+        } else {
+            INVALID_PARAMETER
+        })?;
+        if position > i64::MAX as u64 || (high_pointer == 0 && position > u64::from(u32::MAX)) {
+            return Err(INVALID_PARAMETER);
         }
+        file.seek(SeekFrom::Start(position)).map_err(|_| SEEK_ERROR)
     });
-    result.unwrap_or(0) as u32
+    match position.unwrap_or(Err(INVALID_HANDLE)) {
+        Ok(position) => {
+            if high_pointer != 0 {
+                cpu.mem.write_u32(high_pointer, (position >> 32) as u32);
+            }
+            cpu.last_error = 0;
+            position as u32
+        }
+        Err(error) => {
+            cpu.last_error = error;
+            u32::MAX
+        }
+    }
 }
 
 /// The size of a file of the game.
@@ -2471,6 +2495,30 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_pointer_returns_the_position_and_sign_extends_backwards_seeks() {
+        let path = std::env::temp_dir().join(format!("trivarda-seek-{}.test", std::process::id()));
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path).unwrap();
+        let handle = cpu.open_file(file);
+        let forward = set_file_pointer(&mut cpu, &[handle, 20, 0, 0]);
+        let back = set_file_pointer(&mut cpu, &[handle, (-8i32) as u32, 0, 1]);
+        let invalid = set_file_pointer(&mut cpu, &[handle, (-13i32) as u32, 0, 1]);
+        let error = cpu.last_error;
+        let high = cpu.mem.alloc(4);
+        cpu.mem.write_u32(high, 1);
+        let wide = set_file_pointer(&mut cpu, &[handle, 4, high, 0]);
+        let upper = cpu.mem.read_u32(high);
+        let repeat = set_file_pointer(&mut cpu, &[handle, 0, 0, 1]);
+        cpu.close_file(handle);
+        std::fs::remove_file(path).unwrap();
+
+        assert_eq!((forward, back), (20, 12));
+        assert_eq!((invalid, error), (u32::MAX, 131));
+        assert_eq!((wide, upper), (4, 1));
+        assert_eq!(repeat, u32::MAX);
+    }
 
     #[test]
     fn the_memory_of_virtual_alloc_starts_on_a_page() {
