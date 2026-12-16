@@ -18,6 +18,23 @@ use crate::i18n;
 use crate::setup;
 use crate::toolchain;
 
+/// The original Trivarda artwork used in the README and launcher.
+const TRIVARDA_LOGO: &[u8] = include_bytes!("../../../assets/branding/trivarda.png");
+const START_BRAND_TIME: std::time::Duration = std::time::Duration::from_millis(1200);
+
+fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let image = eframe::icon_data::from_png_bytes(TRIVARDA_LOGO).ok()?;
+    let size = [image.width as usize, image.height as usize];
+    let pixels = egui::ColorImage::from_rgba_unmultiplied(size, &image.rgba);
+    Some(ctx.load_texture("trivarda-logo", pixels, egui::TextureOptions::LINEAR))
+}
+
+fn show_logo(ui: &mut egui::Ui, logo: &egui::TextureHandle, max: egui::Vec2) {
+    let size = logo.size_vec2();
+    let scale = (max.x / size.x).min(max.y / size.y);
+    ui.image((logo.id(), size * scale));
+}
+
 /// How many functions the translation takes on. More takes longer.
 const MAX_FUNCTIONS: usize = 25000;
 
@@ -48,6 +65,7 @@ struct Game {
     size: (usize, usize),
     /// Where the mouse was the last time.
     mouse: (i32, i32),
+    mouse_down: [bool; 3],
 }
 
 /// The file where the guest writes the picture of the screen.
@@ -81,6 +99,17 @@ fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
         *pixel = egui::Color32::from_rgb(pixels[at], pixels[at + 1], pixels[at + 2]);
     }
     Some((image, (width, height)))
+}
+
+/// Convert a window-space click to guest pixels, including letterbox and DPI scaling.
+fn mouse_command(pressed: bool, number: usize, pos: egui::Pos2, rect: egui::Rect, size: (usize, usize)) -> String {
+    let relative = pos - rect.min;
+    let x = (relative.x * size.0 as f32 / rect.width()).floor() as i32;
+    let y = (relative.y * size.1 as f32 / rect.height()).floor() as i32;
+    let x = x.clamp(0, size.0 as i32 - 1);
+    let y = y.clamp(0, size.1 as i32 - 1);
+    let action = if pressed { "d" } else { "u" };
+    format!("{action} {number} {x} {y}\n")
 }
 
 /// The code of a key of Windows, so the game understands it.
@@ -169,6 +198,7 @@ pub struct Launcher {
     settings: config::Settings,
     /// The game that runs, when there is one.
     game: Option<Game>,
+    logo: Option<egui::TextureHandle>,
 }
 
 /// The little browser of the folders, inside the window.
@@ -330,6 +360,7 @@ impl Launcher {
             data_dir,
             settings,
             game: None,
+            logo: None,
         }
     }
 
@@ -561,6 +592,7 @@ impl Launcher {
             texture: None,
             size: (0, 0),
             mouse: (-1, -1),
+            mouse_down: [false; 3],
         });
         self.busy = true;
         self.building_since = Some(std::time::Instant::now());
@@ -609,9 +641,31 @@ impl Launcher {
                     if ui.button(back_label).clicked() {
                         back = true;
                     }
+                    if let Some(logo) = &self.logo {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            show_logo(ui, logo, egui::vec2(74.0, 40.0));
+                        });
+                    }
                 });
                 ui.add_space(4.0);
                 let available = ui.available_size();
+                if let Some(logo) = &self.logo {
+                    let brand_time = self
+                        .building_since
+                        .and_then(|started| START_BRAND_TIME.checked_sub(started.elapsed()));
+                    let waiting = self.game.as_ref().is_some_and(|game| game.texture.is_none());
+                    if waiting || brand_time.is_some() {
+                        ui.vertical_centered(|ui| {
+                            ui.add_space((available.y * 0.1).max(0.0));
+                            show_logo(ui, logo, egui::vec2(available.x.min(460.0), (available.y * 0.7).max(1.0)));
+                            if waiting {
+                                ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
+                            }
+                        });
+                        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                        return;
+                    }
+                }
                 let (width, height) = self
                     .game
                     .as_ref()
@@ -655,14 +709,20 @@ impl Launcher {
                 }
                 // The buttons of the mouse.
                 for event in ctx.input(|input| input.events.clone()) {
-                    if let egui::Event::PointerButton { button, pressed, .. } = event {
+                    if let egui::Event::PointerButton { pos, button, pressed, .. } = event {
                         let number = match button {
                             egui::PointerButton::Primary => 1,
                             egui::PointerButton::Secondary => 2,
                             egui::PointerButton::Middle => 3,
                             _ => continue,
                         };
-                        self.write_input(&format!("{} {number}\n", if pressed { "d" } else { "u" }));
+                        let Some(game) = self.game.as_mut() else { continue };
+                        let slot = &mut game.mouse_down[number - 1];
+                        if (pressed && !rect.contains(pos)) || (!pressed && !*slot) {
+                            continue;
+                        }
+                        *slot = pressed;
+                        self.write_input(&mouse_command(pressed, number, pos, rect, (width, height)));
                     }
                 }
             });
@@ -717,10 +777,10 @@ impl Launcher {
         let play_label = tr("gui_play");
         let language_label = tr("gui_language");
         let tagline = tr("gui_tagline");
-        let log_label = tr("gui_log");
+        let log_label = tr("gui_details");
         let data_label = format!("{}: {}", tr("gui_data_dir"), self.data_dir.display());
         // Where the game program is, so that it can be run by hand too.
-        let exe_label = format!("{}: {}", tr("gui_exe"), setup::guest(&self.data_dir).display());
+        let exe_label = tr("gui_exe").replace("{}", &setup::guest(&self.data_dir).display().to_string());
 
         egui::TopBottomPanel::top("top")
             .frame(
@@ -730,7 +790,11 @@ impl Launcher {
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    crest(ui);
+                    if let Some(logo) = &self.logo {
+                        show_logo(ui, logo, egui::vec2(112.0, 76.0));
+                    } else {
+                        crest(ui);
+                    }
                     ui.vertical(|ui| {
                         ui.label(
                             egui::RichText::new(tr("gui_title"))
@@ -797,14 +861,14 @@ impl Launcher {
                             egui::Button::new(egui::RichText::new(label).strong()),
                         )
                     };
-                    if button(ui, check_label).clicked() && !busy {
-                        self.check();
-                    }
-                    if button(ui, translate_label).clicked() && !busy {
-                        self.translate();
-                    }
                     if button(ui, play_label).clicked() && !busy {
                         self.play();
+                    }
+                    if ui.button(check_label).clicked() && !busy {
+                        self.check();
+                    }
+                    if ui.button(translate_label).clicked() && !busy {
+                        self.translate();
                     }
                 });
                 ui.add_space(12.0);
@@ -854,24 +918,25 @@ impl Launcher {
                     ui.label(egui::RichText::new(status).color(PARCHMENT));
                 });
                 ui.add_space(8.0);
-                ui.label(egui::RichText::new(log_label).color(GOLD).size(13.0));
-                egui::Frame::new()
-                    .fill(DARKEST)
-                    .stroke(egui::Stroke::new(1.0, EDGE))
-                    .corner_radius(6.0)
-                    .inner_margin(egui::Margin::symmetric(10, 8))
-                    .show(ui, |ui| {
-                        egui::ScrollArea::vertical()
-                            .stick_to_bottom(true)
-                            .auto_shrink([false, false])
-                            .max_height(220.0)
-                            .show(ui, |ui| {
-                                ui.label(egui::RichText::new(&self.log).monospace().color(PARCHMENT));
-                            });
-                    });
-                ui.add_space(8.0);
-                ui.label(egui::RichText::new(data_label).color(LEAF).size(12.0));
-                ui.label(egui::RichText::new(exe_label).color(LEAF).size(12.0));
+                egui::CollapsingHeader::new(log_label).show(ui, |ui| {
+                    egui::Frame::new()
+                        .fill(DARKEST)
+                        .stroke(egui::Stroke::new(1.0, EDGE))
+                        .corner_radius(6.0)
+                        .inner_margin(egui::Margin::symmetric(10, 8))
+                        .show(ui, |ui| {
+                            egui::ScrollArea::vertical()
+                                .stick_to_bottom(true)
+                                .auto_shrink([false, false])
+                                .max_height(220.0)
+                                .show(ui, |ui| {
+                                    ui.label(egui::RichText::new(&self.log).monospace().color(PARCHMENT));
+                                });
+                        });
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new(data_label).color(LEAF).size(12.0));
+                    ui.label(egui::RichText::new(exe_label).color(LEAF).size(12.0));
+                });
             });
 
         self.draw_picker(ctx, &tr);
@@ -952,12 +1017,32 @@ pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
         ..Default::default()
     };
     let title = i18n::t(&settings.ui_language, "gui_title").to_string();
-    eframe::run_native(&title, options, Box::new(move |_cc| {
+    eframe::run_native(&title, options, Box::new(move |cc| {
         let mut launcher = Launcher::new(settings, data_dir);
+        launcher.logo = logo_texture(&cc.egui_ctx);
         if play {
             launcher.play();
         }
         Ok(Box::new(launcher))
     }))
     .expect("the window of the launcher did not open");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn click_packet_includes_scaled_game_coordinates() {
+        let rect = egui::Rect::from_min_size(egui::pos2(20.0, 60.0), egui::vec2(400.0, 300.0));
+        assert_eq!(mouse_command(true, 1, egui::pos2(103.0, 77.0), rect, (800, 600)), "d 1 166 34\n");
+        assert_eq!(mouse_command(false, 1, egui::pos2(421.0, 400.0), rect, (800, 600)), "u 1 799 599\n");
+    }
+
+    #[test]
+    fn startup_logo_decodes() {
+        let logo = eframe::icon_data::from_png_bytes(TRIVARDA_LOGO).unwrap();
+        assert!(logo.width > 0 && logo.height > 0);
+        assert_eq!(logo.rgba.len(), (logo.width * logo.height * 4) as usize);
+    }
 }

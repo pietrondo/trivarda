@@ -160,6 +160,10 @@ install it, with rustup, from the official servers of the Rust project.
 Rust is MIT or Apache-2.0, nothing is bundled with the launcher and no
 right is asked. Nothing of the game leaves the machine.
 
+The launcher shows the original Trivarda artwork at startup and in the
+game toolbar without modifying the guest frame. Use **Play** to open your
+prepared build. Logs and local paths are under **Details**.
+
 ## Where the launcher writes
 
 | System | Data folder |
