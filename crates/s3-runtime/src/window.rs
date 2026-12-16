@@ -30,6 +30,7 @@ pub struct Window {
     /// Where the mouse is.
     pub mouse_x: i32,
     pub mouse_y: i32,
+    mouse_buttons: u32,
     /// The keys that are down.
     pub keys: Vec<u32>,
     /// How much of the file of the input has been read.
@@ -52,6 +53,7 @@ impl Window {
             messages: VecDeque::new(),
             mouse_x: 320,
             mouse_y: 240,
+            mouse_buttons: 0,
             keys: Vec::new(),
             input_read: 0,
         }
@@ -140,11 +142,12 @@ impl Window {
         self.mouse_x = x;
         self.mouse_y = y;
         let lparam = self.position();
+        let wparam = self.mouse_flags();
         for hwnd in self.window_handles() {
             self.push(Message {
                 hwnd,
                 message: 0x0200,
-                wparam: 0,
+                wparam,
                 lparam,
             });
         }
@@ -152,17 +155,25 @@ impl Window {
 
     /// Says a button of the mouse went down or up where the mouse is.
     pub fn button(&mut self, button: u32, down: bool) {
-        let message = match button {
-            2 => if down { 0x0204 } else { 0x0205 },
-            3 => if down { 0x0208 } else { 0x0209 },
-            _ => if down { 0x0201 } else { 0x0202 },
+        let (pressed_message, flag) = match button {
+            2 => (0x0204, 0x0002), // Right.
+            3 => (0x0207, 0x0010), // Middle.
+            _ => (0x0201, 0x0001), // Left.
+        };
+        let message = if down {
+            self.mouse_buttons |= flag;
+            pressed_message
+        } else {
+            self.mouse_buttons &= !flag;
+            pressed_message + 1
         };
         let lparam = self.position();
+        let wparam = self.mouse_flags();
         for hwnd in self.window_handles() {
             self.push(Message {
                 hwnd,
                 message,
-                wparam: button,
+                wparam,
                 lparam,
             });
         }
@@ -171,7 +182,7 @@ impl Window {
     /// Turns the wheel of the mouse: one notch is 120.
     pub fn wheel(&mut self, delta: i32) {
         let lparam = self.position();
-        let wparam = ((delta as u32) & 0xffff) << 16;
+        let wparam = (((delta as u32) & 0xffff) << 16) | self.mouse_flags();
         for hwnd in self.window_handles() {
             self.push(Message {
                 hwnd,
@@ -206,6 +217,13 @@ impl Window {
                 lparam: 0,
             });
         }
+    }
+
+    /// Win32 MK_* flags describe what is held when the message is queued.
+    fn mouse_flags(&self) -> u32 {
+        let shift = self.keys.contains(&0x10) || self.keys.contains(&0xa0) || self.keys.contains(&0xa1);
+        let ctrl = self.keys.contains(&0x11) || self.keys.contains(&0xa2) || self.keys.contains(&0xa3);
+        self.mouse_buttons | (u32::from(shift) << 2) | (u32::from(ctrl) << 3)
     }
 
     /// The place of the mouse, as Windows tells it.

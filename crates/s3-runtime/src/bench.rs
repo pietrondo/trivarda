@@ -963,13 +963,46 @@ timeout 2s").unwrap_err().contains("line 2"));
         // Moving the mouse tells the window where the mouse is.
         assert_eq!(messages[0], (0x0200, 0, place));
         assert_eq!(messages[1], (0x0201, 1, place));
-        assert_eq!(messages[2], (0x0202, 1, place));
+        assert_eq!(messages[2], (0x0202, 0, place));
         assert_eq!(messages[3], (0x020A, 120u32 << 16, place));
         assert_eq!(messages[4].0, 0x0100);
         assert_eq!(messages[4].1, 0x0D);
         assert_eq!(messages[5].0, 0x0101);
         assert_eq!(messages[6].0, 0x0012);
         assert_eq!(messages.len(), 7);
+    }
+
+    #[test]
+    fn mouse_messages_report_the_buttons_still_held() {
+        let mut window = crate::window::Window::new();
+        window.create_window("game");
+        window.key(0x10, true); // Shift.
+        window.button(1, true);
+        window.button(3, true);
+        window.move_mouse(17, 23);
+        window.button(1, false);
+        window.wheel(-120);
+        window.button(3, false);
+        window.key(0x10, false);
+        window.button(2, true);
+        window.button(2, false);
+        let mut messages = Vec::new();
+        while let Some(message) = window.take() {
+            messages.push((message.message, message.wparam));
+        }
+        assert_eq!(
+            messages,
+            [
+                (0x0201, 0x05),
+                (0x0207, 0x15),
+                (0x0200, 0x15),
+                (0x0202, 0x14),
+                (0x020A, 0xFF88_0014),
+                (0x0208, 0x04),
+                (0x0204, 0x02),
+                (0x0205, 0),
+            ]
+        );
     }
 
     #[test]

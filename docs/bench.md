@@ -131,6 +131,18 @@ screenshot after-menu
 quit
 ```
 
+Mouse messages use [Win32 button and modifier flags](https://learn.microsoft.com/en-us/windows/win32/learnwin32/mouse-clicks).
+For example, an unmodified left click queues `WM_LBUTTONDOWN` with
+`wParam=1` and `WM_LBUTTONUP` with `wParam=0`. These messages verify input
+delivery, not that the menu changed. For the latter, compare the pictures
+captured before and after the click.
+
+On the GOG Ultimate Collection build, the Credits smoke test at
+`(160, 496)` reached the button rectangle and delivered the corrected
+release flag. It completed at `0x004631C9` with three presented frames.
+The before/after images were identical to the baseline: Credits did not
+open in this test. The mouse-state fix does not resolve that menu issue.
+
 ## Scripts in the repository
 
 | Script | What it does |
