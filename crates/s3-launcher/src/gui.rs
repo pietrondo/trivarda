@@ -35,9 +35,6 @@ fn show_logo(ui: &mut egui::Ui, logo: &egui::TextureHandle, max: egui::Vec2) {
     ui.image((logo.id(), size * scale));
 }
 
-/// How many functions the translation takes on. More takes longer.
-const MAX_FUNCTIONS: usize = 25000;
-
 // The colours of the window: earth, brass and parchment.
 const EARTH: egui::Color32 = egui::Color32::from_rgb(0x24, 0x1a, 0x11);
 const PANEL: egui::Color32 = egui::Color32::from_rgb(0x33, 0x25, 0x18);
@@ -521,7 +518,7 @@ impl Launcher {
                 };
                 let _ = progress_sender.send(Message::Log(text));
             };
-            match setup::run(&game, &data_dir, MAX_FUNCTIONS, &cargo, &mut progress) {
+            match setup::run(&game, &data_dir, crate::MAX_FUNCTIONS, &cargo, &mut progress) {
                 Ok(outcome) => {
                     let mut lines = vec![i18n::t(&language, "translated")
                         .replacen("{}", &outcome.functions.to_string(), 1)

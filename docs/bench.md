@@ -234,3 +234,12 @@ different screenshot of the pressed menu button does not pass that check.
 For the next diagnostic, trace the return from the map loader and the
 internal menu event at guest call site `0x004755ED` before changing the
 mouse or renderer again. Keep raw traces and screen captures local.
+
+### Translation coverage at setup
+
+The launcher and `prepare` use the same default limit of 40,000
+functions. The older graphical setup capped the same GOG English copy
+at 25,000 and omitted guest block `0x00401000`; it built an executable
+that stopped before the menu. A successful Cargo build alone does not
+prove that the translated game starts. Use a fresh data folder when
+checking translation changes so an existing guest is not reused.
