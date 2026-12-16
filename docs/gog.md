@@ -57,6 +57,20 @@ The two executables are the same program with seven bytes apart: one has
 the string `SingleNumber`, the other `SerialNumber`. GOG starts
 `S3.EXE`, the one without the serial number check.
 
+### Single player on Windows
+
+A newly prepared Windows guest reads the installed game's `SingleNumber`
+setting from the 32-bit Windows registry. It does not write to the real
+registry, copy a serial number, or change the game's validation. If no
+setting is found, the guest keeps its previous default. An existing
+translated build needs to be prepared again from the GOG folder to pick
+up this change.
+
+In a local GOG smoke test, Single Player: Scenario stopped showing the
+serial prompt after this change, but did not reach a map. Tutorial
+reached the data-loading code and stopped at guest address
+`0x004A67D7`. This is not a verified playable build.
+
 ## What the launcher reads
 
 - `S3.EXE`: the file that is translated and the file whose hash is

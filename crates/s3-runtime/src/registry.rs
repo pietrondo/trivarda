@@ -164,6 +164,16 @@ impl Registry {
         registry
     }
 
+    /// On Windows, carry over the single-player setting from an installed copy.
+    /// This reads one value only; it does not write to the real registry.
+    pub fn load_installed_single_player_setting(&mut self) {
+        #[cfg(windows)]
+        if let Some(value) = installed_single_player_setting() {
+            let general = format!("{GAME_KEY}\\General").to_ascii_lowercase();
+            self.set_value_at(&general, "SingleNumber", value);
+        }
+    }
+
     /// The whole path of the key a handle stands for.
     fn path(&self, handle: u32) -> Option<String> {
         if let Some((_, name)) = ROOTS.iter().find(|(known, _)| *known == handle) {
@@ -290,6 +300,51 @@ impl Registry {
         self.values.retain(|key, _| key != &path && !key.starts_with(&prefix));
         true
     }
+}
+
+// The original game is 32-bit even when the translated runtime is 64-bit.
+#[cfg(windows)]
+fn installed_single_player_setting() -> Option<Value> {
+    use std::ffi::c_void;
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegGetValueA(
+            key: isize,
+            subkey: *const u8,
+            name: *const u8,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut c_void,
+            size: *mut u32,
+        ) -> i32;
+    }
+
+    const HKLM: isize = -2_147_483_646;
+    const RRF_RT_REG_SZ: u32 = 0x0000_0002;
+    const RRF_SUBKEY_WOW6432KEY: u32 = 0x0002_0000;
+    let mut buffer = [0u8; 256];
+    let mut size = buffer.len() as u32;
+    // SAFETY: NUL-terminated static names, plus a writable buffer and byte count.
+    let status = unsafe {
+        RegGetValueA(
+            HKLM,
+            b"Software\\BlueByte\\Siedler3\\1.0\\General\0".as_ptr(),
+            b"SingleNumber\0".as_ptr(),
+            RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY,
+            std::ptr::null_mut(),
+            buffer.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let bytes = buffer.get(..size as usize)?;
+    if bytes.len() < 2 || bytes[0] == 0 || !bytes.ends_with(&[0]) {
+        return None;
+    }
+    Some(Value { kind: REG_SZ, data: bytes.to_vec() })
 }
 
 #[cfg(test)]

@@ -327,6 +327,7 @@ fn main() {
     // data.
     let game = std::fs::canonicalize(&exe).unwrap_or_else(|_| std::path::PathBuf::from(&exe));
     cpu.game_path = game.display().to_string();
+    cpu.registry.load_installed_single_player_setting();
     let image = module.image(&data);
     cpu.mem.write_bytes(module.image_base, &image);
     // The import table of the file still holds the names of the functions
