@@ -1,6 +1,8 @@
 # Languages and display settings
 
-Open **Settings** in the launcher or in the game window. Preferences are
+Open **Settings** in the launcher or **Options** at the top right of the
+game screen. The panel intercepts its own inputs and has a separate Audio
+section; audio playback is not implemented yet. Preferences are
 saved in the local `settings.toml`. The two language choices are independent.
 
 | Setting | Options | When it applies |

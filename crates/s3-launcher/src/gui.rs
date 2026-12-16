@@ -66,6 +66,7 @@ struct Game {
     /// Where the mouse was the last time.
     mouse: (i32, i32),
     mouse_down: [bool; 3],
+    keys_down: [bool; 256],
 }
 
 /// The file where the guest writes the picture of the screen.
@@ -110,6 +111,25 @@ fn mouse_command(pressed: bool, number: usize, pos: egui::Pos2, rect: egui::Rect
     let y = y.clamp(0, size.1 as i32 - 1);
     let action = if pressed { "d" } else { "u" };
     format!("{action} {number} {x} {y}\n")
+}
+
+fn options_button_rect(game: egui::Rect) -> egui::Rect {
+    let width = game.width().min(104.0);
+    let height = game.height().min(28.0);
+    let right = game.right() - ((game.width() - width) / 2.0).clamp(0.0, 8.0);
+    let top = game.top() + ((game.height() - height) / 2.0).clamp(0.0, 8.0);
+    egui::Rect::from_min_size(egui::pos2(right - width, top), egui::vec2(width, height))
+}
+
+fn send_game_button(
+    game: egui::Rect, options: egui::Rect, options_open: bool,
+    position: egui::Pos2, pressed: bool, already_down: bool,
+) -> bool {
+    if pressed {
+        !options_open && game.contains(position) && !options.contains(position)
+    } else {
+        already_down
+    }
 }
 
 /// The code of a key of Windows, so the game understands it.
@@ -198,6 +218,7 @@ pub struct Launcher {
     settings: config::Settings,
     /// The game that runs, when there is one.
     game: Option<Game>,
+    game_options: bool,
     logo: Option<egui::TextureHandle>,
 }
 
@@ -360,6 +381,7 @@ impl Launcher {
             data_dir,
             settings,
             game: None,
+            game_options: false,
             logo: None,
         }
     }
@@ -594,6 +616,7 @@ impl Launcher {
             size: (0, 0),
             mouse: (-1, -1),
             mouse_down: [false; 3],
+            keys_down: [false; 256],
         });
         self.busy = true;
         self.building_since = Some(std::time::Instant::now());
@@ -605,42 +628,50 @@ impl Launcher {
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
         let language = self.language.clone();
         let tr = |key| i18n::t(&language, key);
-        egui::CollapsingHeader::new(tr("settings")).show(ui, |ui| {
-            let mut changed = false;
-            egui::Grid::new("preferences").num_columns(2).show(ui, |ui| {
-                ui.label(tr("launcher_language"));
-                ui.horizontal(|ui| {
-                    changed |= ui.selectable_value(&mut self.language, "en".into(), "English").changed();
-                    changed |= ui.selectable_value(&mut self.language, "it".into(), "Italiano").changed();
-                });
-                ui.end_row();
-                ui.label(tr("game_language"));
-                ui.add_enabled_ui(self.game.is_none(), |ui| {
-                    ui.horizontal(|ui| {
-                        if ui.selectable_label(self.settings.game_language != "it", "English").clicked() {
-                            self.settings.game_language = "en".into();
-                            changed = true;
-                        }
-                        changed |= ui.selectable_value(&mut self.settings.game_language, "it".into(), "Italiano").changed();
-                    });
-                });
-                ui.end_row();
-                ui.label(tr("graphics_scale"));
-                ui.horizontal(|ui| {
-                    changed |= ui.selectable_value(&mut self.settings.screen_scale, "original".into(), tr("scale_original")).changed();
-                    changed |= ui.selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit")).changed();
-                });
-                ui.end_row();
-                ui.label(tr("graphics_filter"));
-                ui.horizontal(|ui| {
-                    changed |= ui.selectable_value(&mut self.settings.screen_filter, "sharp".into(), tr("filter_sharp")).changed();
-                    changed |= ui.selectable_value(&mut self.settings.screen_filter, "smooth".into(), tr("filter_smooth")).changed();
-                });
-                ui.end_row();
+        egui::CollapsingHeader::new(tr("settings")).show(ui, |ui| self.settings_controls(ui));
+    }
+
+    fn settings_controls(&mut self, ui: &mut egui::Ui) {
+        let language = self.language.clone();
+        let tr = |key| i18n::t(&language, key);
+        let mut changed = false;
+        ui.strong(tr("options_graphics_language"));
+        egui::Grid::new("preferences").num_columns(2).show(ui, |ui| {
+            ui.label(tr("launcher_language"));
+            ui.horizontal(|ui| {
+                changed |= ui.selectable_value(&mut self.language, "en".into(), "English").changed();
+                changed |= ui.selectable_value(&mut self.language, "it".into(), "Italiano").changed();
             });
-            ui.weak(tr("game_language_note"));
-            if changed { self.save(); }
+            ui.end_row();
+            ui.label(tr("game_language"));
+            ui.horizontal(|ui| {
+                if ui.selectable_label(self.settings.game_language != "it", "English").clicked() {
+                    self.settings.game_language = "en".into();
+                    changed = true;
+                }
+                changed |= ui.selectable_value(&mut self.settings.game_language, "it".into(), "Italiano").changed();
+            });
+            ui.end_row();
+            ui.label(tr("graphics_scale"));
+            ui.horizontal(|ui| {
+                changed |= ui.selectable_value(&mut self.settings.screen_scale, "original".into(), tr("scale_original")).changed();
+                changed |= ui.selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit")).changed();
+            });
+            ui.end_row();
+            ui.label(tr("graphics_filter"));
+            ui.horizontal(|ui| {
+                changed |= ui.selectable_value(&mut self.settings.screen_filter, "sharp".into(), tr("filter_sharp")).changed();
+                changed |= ui.selectable_value(&mut self.settings.screen_filter, "smooth".into(), tr("filter_smooth")).changed();
+            });
+            ui.end_row();
         });
+        ui.weak(tr("game_language_note"));
+        ui.separator();
+        ui.strong(tr("options_audio"));
+        ui.weak(tr("options_audio_unavailable"));
+        if changed {
+            self.save();
+        }
     }
 
     /// The window of the game: the picture it draws and what the player
@@ -652,6 +683,7 @@ impl Launcher {
         let back_label = tr("gui_back");
         let mut stop = false;
         let mut back = false;
+        let mut blocked = self.game_options;
 
         // When the game stops, the launcher comes back.
         let finished = self
@@ -694,7 +726,6 @@ impl Launcher {
                         });
                     }
                 });
-                self.draw_settings(ui);
                 ui.add_space(4.0);
                 let available = ui.available_size();
                 if let Some(logo) = &self.logo {
@@ -726,7 +757,7 @@ impl Launcher {
                 let fit = (available.x / width as f32).min(available.y / height as f32);
                 let scale = if self.settings.screen_scale == "fit" { fit } else { fit.min(1.0) };
                 let size = egui::vec2(width as f32 * scale, height as f32 * scale);
-                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
                 if let Some(game) = self.game.as_ref() {
                     if let Some(texture) = &game.texture {
                         ui.painter()
@@ -741,9 +772,15 @@ impl Launcher {
                             );
                     }
                 }
+                let control = options_button_rect(rect);
+                if ui.put(control, egui::Button::new(tr("game_options"))).clicked() {
+                    self.game_options = true;
+                    blocked = true;
+                }
+
                 // Where the mouse is, in the place of the game. The
                 // place is written only when it changes.
-                if let Some(pointer) = response.hover_pos() {
+                if let Some(pointer) = response.hover_pos().filter(|pos| !blocked && !control.contains(*pos)) {
                     let x = ((pointer.x - rect.min.x) / scale).round() as i32;
                     let y = ((pointer.y - rect.min.y) / scale).round() as i32;
                     let x = x.clamp(0, width as i32 - 1);
@@ -767,7 +804,7 @@ impl Launcher {
                         };
                         let Some(game) = self.game.as_mut() else { continue };
                         let slot = &mut game.mouse_down[number - 1];
-                        if (pressed && !rect.contains(pos)) || (!pressed && !*slot) {
+                        if !send_game_button(rect, control, blocked, pos, pressed, *slot) {
                             continue;
                         }
                         *slot = pressed;
@@ -776,12 +813,30 @@ impl Launcher {
                 }
             });
 
-        // The keys of the player.
+        if self.game_options {
+            let mut open = true;
+            egui::Window::new(tr("game_options"))
+                .id(egui::Id::new("trivarda-game-options"))
+                .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(false)
+                .show(ctx, |ui| self.settings_controls(ui));
+            self.game_options = open;
+        }
+
+        // Releases must still reach the guest for keys it saw pressed
+        // before the options panel opened.
         for event in ctx.input(|input| input.events.clone()) {
             if let egui::Event::Key { key, pressed, .. } = event {
-                if let Some(code) = virtual_key(key) {
-                    self.write_input(&format!("k {code} {}\n", u8::from(pressed)));
+                let Some(code) = virtual_key(key) else { continue };
+                let Some(game) = self.game.as_mut() else { continue };
+                let slot = &mut game.keys_down[code as usize];
+                if (pressed && blocked) || (!pressed && !*slot) {
+                    continue;
                 }
+                *slot = pressed;
+                self.write_input(&format!("k {code} {}\n", u8::from(pressed)));
             }
         }
 
@@ -813,6 +868,7 @@ impl Launcher {
         }
         self.busy = false;
         self.building_since = None;
+        self.game_options = false;
     }
 
     /// The window of the launcher.
@@ -1081,6 +1137,79 @@ pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_game_options_capture_clicks_without_stranding_guest_buttons() {
+        let game = egui::Rect::from_min_size(egui::pos2(16.0, 48.0), egui::vec2(800.0, 600.0));
+        let options = options_button_rect(game);
+        let point = options.center();
+        assert!(game.contains(point));
+        assert!(!send_game_button(game, options, false, point, true, false));
+        assert!(!send_game_button(game, options, true, game.center(), true, false));
+        assert!(send_game_button(game, options, false, game.center(), true, false));
+        assert!(send_game_button(game, options, true, point, false, true));
+        assert!(!send_game_button(game, options, true, point, false, false));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn clicking_options_on_the_game_view_opens_the_panel() {
+        let ctx = egui::Context::default();
+        let data = std::env::temp_dir().join(format!(
+            "trivarda-options-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        settings.ui_language = "it".into();
+        let mut launcher = Launcher::new(settings, data.clone());
+        let child = Command::new("sleep").arg("20").spawn().unwrap();
+        launcher.game = Some(Game {
+            child,
+            texture: None,
+            size: (800, 600),
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        let run = |launcher: &mut Launcher, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| launcher.draw_game(ctx),
+            )
+        };
+        fn position(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(text) if text.galley.text() == label => {
+                    Some(text.pos + text.galley.rect.center().to_vec2())
+                }
+                egui::Shape::Vec(children) => children.iter().find_map(|x| position(x, label)),
+                _ => None,
+            }
+        }
+        let first = run(&mut launcher, Vec::new());
+        let button = first.shapes.iter().find_map(|x| position(&x.shape, "Opzioni"));
+        let shown = button.map(|button| {
+            let press = |pressed| egui::Event::PointerButton {
+                pos: button,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(&mut launcher, vec![egui::Event::PointerMoved(button)]);
+            run(&mut launcher, vec![press(true)]);
+            run(&mut launcher, vec![press(false)]);
+            let panel = run(&mut launcher, Vec::new());
+            launcher.game_options && panel.shapes.iter().any(|x| position(&x.shape, "Audio").is_some())
+        });
+        launcher.stop_game();
+        assert_eq!(shown, Some(true));
+    }
 
     #[test]
     fn click_packet_includes_scaled_game_coordinates() {
