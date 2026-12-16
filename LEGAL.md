@@ -27,7 +27,7 @@ belong to their owners.
 ## Rights holders
 
 Write to the maintainers of
-[pietrondo/the-settlers-3-recomp](https://github.com/pietrondo/the-settlers-3-recomp)
+[pietrondo/trivarda](https://github.com/pietrondo/trivarda)
 with the repository in the subject. Please include:
 
 - what you hold the rights to

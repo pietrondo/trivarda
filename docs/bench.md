@@ -153,3 +153,49 @@ menu and a game come after that.
 `cargo test` runs the tests of the script parser, of the keys and of the
 PNG writer (header, CRC and the checksum of zlib) with the rest of the
 runtime.
+
+## Menu click
+
+Use the GOG Ultimate Collection revision listed in [gog.md](gog.md).
+Wait for the menu, capture a baseline, click Credits, then capture again.
+For the observed 800×600 menu the script is:
+
+```
+timeout 18s
+wait 9s
+screenshot before
+click 160 496
+wait 3s
+screenshot after
+```
+
+Use the coordinates of the visible menu if the resolution changes. A
+completed run with more frames is not proof of a screen change. The
+baseline completes at `0x004631C9`; the captures before and after the
+click are identical. The trace shows pressure and release reaching
+both the visible game window and the CDAUDIO window. The CDAUDIO
+procedure forwards mouse pressure/release to the default window
+procedure rather than handling the menu.
+
+The same test directed to the visible window alone still ends at
+`0x004631C9` with identical before/after screenshots. In both runs
+`PtInRect` accepts `(160, 496)` for the control rectangle
+`(80, 480)–(252, 512)`. Delivery to the audio window is not sufficient
+to explain the unresponsive button. The release was deliberately kept
+unchanged (`wParam = 1`) to isolate window routing.
+
+Next compare `WM_LBUTTONUP` and its callback against the same GOG
+executable. The menu dispatch calls virtual slot `+0x3C` at
+`0x0045CBC2`; the hit test alone cannot prove that the action runs.
+Keep game captures and raw traces locally.
+
+### Reference method
+
+[Red Alert 2 Recomp](https://github.com/sp00nznet/redalert2-recomp/blob/main/docs/testing.md)
+compares scripted input against the shipping machine code. The
+[pcrecomp replay protocol](https://github.com/sp00nznet/pcrecomp) keys
+input to game progress rather than elapsed wall-clock time; the same
+principle avoids clicking during startup when a diagnostic build runs
+slowly. For Settlers III, find the actual menu in both runs first, then
+compare the same button press, release and resulting screen. Keep the
+Windows message trace separate from the game's internal callback trace.
