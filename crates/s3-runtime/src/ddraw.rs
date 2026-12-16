@@ -516,9 +516,11 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
         4 => (red << 16) | (green << 8) | blue,
         _ => (red * 30 + green * 59 + blue * 11) / 100,
     };
-    for (index, code) in text.bytes().enumerate() {
-        let lines = crate::font::glyph(code);
-        let left = x + index as i32 * 8;
+    let mut origin = x;
+    for letter in text.chars() {
+        let (lines, bearing, advance) = crate::font::proportional(letter);
+        let left = origin - bearing as i32;
+        origin += advance as i32;
         for (row, bits) in lines.iter().enumerate() {
             for column in 0..8u32 {
                 if *bits & (0x80 >> column) == 0 {

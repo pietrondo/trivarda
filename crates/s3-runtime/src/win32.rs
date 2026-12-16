@@ -1043,8 +1043,13 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         }
         ("gdi32.dll", "GetTextExtentPoint32A") => {
             if args[3] != 0 {
-                let text = cpu.mem.read_cstr(args[1], 256);
-                cpu.mem.write_u32(args[3], text.len() as u32 * 8);
+                let count = (args[2] as i32).clamp(0, 1024) as usize;
+                let text = if count > 0 && args[1] != 0 {
+                    text_of(cpu.mem.read_bytes(args[1], count))
+                } else {
+                    String::new()
+                };
+                cpu.mem.write_u32(args[3], crate::font::text_width(&text));
                 cpu.mem.write_u32(args[3] + 4, 16);
             }
             1
@@ -2709,7 +2714,7 @@ mod tests {
             ),
             1
         );
-        assert_eq!(cpu.mem.read_u32(size), 5 * 8);
+        assert_eq!(cpu.mem.read_u32(size), crate::font::text_width("Hello"));
         assert_eq!(cpu.mem.read_u32(size + 4), 16);
     }
 

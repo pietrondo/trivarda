@@ -116,3 +116,33 @@ pub fn glyph(code: u8) -> [u8; 8] {
     }
     lines
 }
+
+
+/// The bitmap and its proportional horizontal metrics: first ink column,
+/// then advance including one blank pixel. Blank glyphs advance four pixels.
+pub fn proportional(letter: char) -> ([u8; 8], u32, u32) {
+    let rows = glyph(u8::try_from(u32::from(letter)).unwrap_or(b' '));
+    let ink = rows.iter().fold(0, |acc, row| acc | row);
+    if ink == 0 {
+        return (rows, 0, 4);
+    }
+    let left = ink.leading_zeros();
+    (rows, left, 9 - left - ink.trailing_zeros())
+}
+
+pub fn text_width(text: &str) -> u32 {
+    text.chars().map(|letter| proportional(letter).2).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proportional_menu_labels_fit_the_measured_button() {
+        assert!(text_width("Single Player: Scenario") <= 172);
+        assert!(text_width("Multi-player Game: Internet") <= 172);
+        assert!(text_width("iii") < text_width("WWW"));
+        assert_eq!(text_width("A A"), 2 * text_width("A") + 4);
+    }
+}
