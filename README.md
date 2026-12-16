@@ -1,4 +1,8 @@
-# The Settlers 3 Recomp
+# Trivarda
+
+<p align="center"><img src="https://raw.githubusercontent.com/pietrondo/trivarda/main/assets/branding/trivarda.png" width="280" alt="Trivarda: three gates around a hearth"></p>
+
+An unofficial Rust recompilation project for the GOG edition of The Settlers III.
 
 **The Settlers 3 - Ultimate Collection** (the GOG release, patch 1.6) for
 Windows and Linux, written in Rust. The game's own code is translated to
@@ -9,7 +13,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 </p>
 
 <p align="center">
-<a href="https://github.com/pietrondo/the-settlers-3-recomp/releases/latest"></a>
+<a href="https://github.com/pietrondo/trivarda/releases/latest"></a>
 <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
 <img alt="Platform: Linux on x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-FBC433?labelColor=341804&logo=linux&logoColor=white">
 <img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-FBC433?labelColor=341804">
@@ -59,16 +63,9 @@ The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, and it says where the
 program of the game is built, so it can be started by hand too.
 
-**The game is not playable yet.** The next stop is the game itself: the
-first picture it draws and the first window it opens. The translated
-game goes past the `catch` of its exception of C++: the stop at
-`0x00623DEE`, in the second search of the `catch`, is behind it, and the
-caller that watches the function it calls goes on with its own code. It
-stops at DirectPlay: `CoCreateInstance` answers that the class of
-DirectPlay is not registered (the runtime has only the class of
-DirectDraw), the game throws `CDirectPlay::DPConnect`, no handler of the
-chain of the thread takes the exception and the game ends with
-`ExitProcess(-1)`.
+**The game is not playable yet.** The translated game displays its own
+800×600 menu. A click no longer stops the runtime, but opening Credits or
+entering a match has not been verified. See the [menu test](docs/bench.md#menu-click).
 
 What is still missing:
 
@@ -133,13 +130,18 @@ Do not publish local paths, private logs, or files from the original game.
 
 ### RecompLauncher
 
-In RecompLauncher's **Easy Setup**, choose the folder GOG installed the game
-in. After the setup, press **Play**. See
+In RecompLauncher's **Easy Setup**, choose your installed GOG folder (the
+one with `S3.EXE` and `GFX`). Setup verifies the folder and compiles the
+game locally. If Rust is not installed, enable **Install the Rust toolchain**
+when prompted. Keep the GOG folder: the game reads assets from it. After
+setup, press **Play** to open the game window. See
 [docs/recomplauncher.md](docs/recomplauncher.md) for the details.
 
 ### By hand
 
-1. Build the launcher (see [Building](#building)).
+1. Unzip the portable release when available, or build the launcher
+   (see [Building](#building)). No separate installer or administrator
+   access is needed.
 2. Start it without arguments: the window opens. Choose the folder GOG
    installed the game in, press **Check the copy**, then **Translate and
    build**, then **Play**.
@@ -148,7 +150,7 @@ in. After the setup, press **Play**. See
    ```
    s3-launcher detect "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
    s3-launcher setup  "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
-   s3-launcher run   "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
+   s3-launcher play  "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
    ```
 
 The setup step translates your copy and builds it. The translated

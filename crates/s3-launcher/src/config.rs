@@ -26,6 +26,19 @@ impl Settings {
             Ok(text) => text,
             Err(_) => return settings,
         };
+        if let Ok(doc) = toml_edit::Document::parse(text.as_str()) {
+            for (key, target) in [
+                ("ui_language", &mut settings.ui_language),
+                ("game_language", &mut settings.game_language),
+                ("game_folder", &mut settings.game_folder),
+            ] {
+                if let Some(value) = doc.get(key).and_then(toml_edit::Item::as_str) {
+                    *target = value.to_owned();
+                }
+            }
+            return settings;
+        }
+        // Older Windows builds wrote unescaped paths in double quotes.
         for line in text.lines() {
             let line = line.trim();
             if line.starts_with('#') || line.is_empty() {
@@ -50,11 +63,29 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = \"{}\"\ngame_language = \"{}\"\ngame_folder = \"{}\"\n",
-            self.ui_language, self.game_language, self.game_folder
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\n",
+            toml_string(&self.ui_language),
+            toml_string(&self.game_language),
+            toml_string(&self.game_folder)
         );
         std::fs::write(path, text).map_err(|error| error.to_string())
     }
+}
+
+/// Quotes one TOML basic string, including Windows path separators.
+fn toml_string(value: &str) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::from("\"");
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => write!(&mut out, "\\u{:04X}", c as u32).unwrap(),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Where the launcher keeps its settings, the translated game and the logs.
@@ -98,6 +129,12 @@ mod tests {
             game_folder: "C:\\Games\\Settlers 3".to_string(),
         };
         settings.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let parsed = toml_edit::Document::parse(text.as_str()).unwrap();
+        assert_eq!(
+            parsed["game_folder"].as_str(),
+            Some(settings.game_folder.as_str())
+        );
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.game_language, "German");

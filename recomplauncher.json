@@ -1,24 +1,23 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "The Settlers 3 - Ultimate Collection",
-  "repo": "pietrondo/the-settlers-3-recomp",
+  "name": "Trivarda",
+  "repo": "pietrondo/trivarda",
   "inputs": [
     {
       "id": "game",
       "label": "Your copy of The Settlers 3 - Ultimate Collection from GOG: the folder the game was installed in.",
-      "help": "The folder with S3.EXE in it. GOG installs it under GOG Galaxy\\Games.",
+      "help": "The folder with S3.EXE in it. Keep this folder after setup; the game reads its assets from it.",
       "role": "game",
       "formats": [{ "type": "folder" }],
       "check": { "file": "S3.EXE" }
     }
   ],
   "prepare": {
-    "program": ["s3-launcher.exe", "s3-launcher"],
+    "program": ["s3-launcher.exe", "s3-launcher", "usr/bin/s3-launcher"],
     "args": ["prepare", "--game={input:game}"],
     "label": "Translating the game and building it",
     "done": ["{data}/build/build.version"],
-    "keeps_copy": true,
     "options": [
       {
         "id": "rust",
@@ -30,8 +29,8 @@
     ]
   },
   "start": {
-    "program": ["s3-launcher.exe", "s3-launcher"],
-    "args": ["run", "--game={input:game}"]
+    "program": ["s3-launcher.exe", "s3-launcher", "usr/bin/s3-launcher"],
+    "args": ["play", "--game={input:game}"]
   },
   "config": [
     {

@@ -12,7 +12,7 @@ the one of the
 |---|---|
 | `inputs` | The one input is the folder GOG installed the game in. The launcher checks that `S3.EXE` is in it |
 | `prepare` | The setup step: `s3-launcher prepare --game=...` translates the copy and builds it, with no window |
-| `start` | The game: `s3-launcher run --game=...` starts the translated game |
+| `start` | The game: `s3-launcher play --game=...` starts the translated game in its window |
 | `config` | The settings of the launcher, in `{data}/settings.toml`, with the folder of the copy in `game_folder` |
 | `settings` | The language of the launcher and the language of the game, in the launcher's page |
 | `folders` | The build, the saves and the logs of the player |
@@ -53,8 +53,9 @@ progress 1 The translated game is ready
   `progress 1 Already built` and ends at once;
 - when the copy is wrong, it prints `wrong-input game ...` and ends with
   a code that is not zero;
-- it keeps what it made in `build`, so a new release can build again
-  without asking for the copy (`keeps_copy` in the file);
+- it keeps what it made in `build`, but still reads assets from the
+  original GOG folder. Keep that folder after setup; do not copy it into
+  the release or delete it after building;
 - `build/build.version` is written when the build is finished, and it is
   the file the manifest names as `done`.
 

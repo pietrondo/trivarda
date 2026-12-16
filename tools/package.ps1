@@ -14,10 +14,11 @@ Set-Location $root
 if (-not $Version) {
     $Version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 }
-$platform = if ($env:OS -eq 'Windows_NT') { 'Windows-x64' } else { 'Linux-x64' }
+$windows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$platform = if ($windows) { 'Windows-x64' } else { 'Linux-x64' }
 $name = "the-settlers-3-recomp-$Version-$platform"
 $folder = Join-Path $OutDir $name
-$exe = if ($env:OS -eq 'Windows_NT') { 's3-launcher.exe' } else { 's3-launcher' }
+$exe = if ($windows) { 's3-launcher.exe' } else { 's3-launcher' }
 $built = Join-Path $root "target/release/$exe"
 
 if (-not (Test-Path $built)) {
@@ -26,18 +27,22 @@ if (-not (Test-Path $built)) {
 
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 Copy-Item $built $folder
-foreach ($file in 'recomplauncher.json', 'README.md', 'LICENSE', 'CREDITS.md', 'PRIVACY.md', 'LEGAL.md') {
+$docs = @('recomplauncher.json', 'README.md', 'LICENSE', 'CREDITS.md', 'PRIVACY.md', 'LEGAL.md')
+$payload = @($exe) + $docs
+foreach ($file in $docs) {
     Copy-Item (Join-Path $root $file) $folder
 }
 
-if ($env:OS -eq 'Windows_NT') {
+if ($windows) {
     $archive = Join-Path $OutDir "$name.zip"
     Remove-Item $archive -ErrorAction SilentlyContinue
-    Compress-Archive -Path $folder -DestinationPath $archive
+    $files = $payload | ForEach-Object { Join-Path $folder $_ }
+    Compress-Archive -LiteralPath $files -DestinationPath $archive
 } else {
     $archive = Join-Path $OutDir "$name.tar.gz"
     Remove-Item $archive -ErrorAction SilentlyContinue
-    tar -czf $archive -C $OutDir $name
+    & tar -czf $archive -C $folder @payload
+    if ($LASTEXITCODE -ne 0) { throw "tar failed: $LASTEXITCODE" }
 }
 
 Write-Output $folder

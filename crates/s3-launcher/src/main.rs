@@ -77,7 +77,7 @@ fn main() {
     let result = match command {
         // Without a command the window of the launcher opens.
         "" => {
-            gui::run(settings, data_dir);
+            gui::run(settings, data_dir, false);
             Ok(())
         }
         "prepare" | "setup" => {
@@ -85,6 +85,10 @@ fn main() {
         }
         "detect" | "info" => describe(folder.as_deref(), &settings),
         "run" => start(folder.as_deref(), &settings, &data_dir),
+        "play" => {
+            gui::run(settings, data_dir, true);
+            Ok(())
+        }
         "home" => show_home(folder.as_deref(), &settings, &data_dir),
         _ => {
             print_help();
@@ -189,9 +193,8 @@ fn prepare_step(
         None if !old_version.trim().is_empty() => old_version,
         None => format!("{version}\n"),
     };
-    if let Err(error) = std::fs::write(&version_file, stamp) {
-        eprintln!("{error}");
-    }
+    std::fs::write(&version_file, stamp)
+        .map_err(|error| format!("cannot record the completed build: {error}"))?;
     println!("progress 1 {}", i18n::t(language, "prepared"));
     Ok(())
 }
@@ -206,7 +209,8 @@ chooses the folder of the game, checks the copy, translates it and plays.
 commands:
   detect    show the copy of the game the launcher found
   prepare   translate the copy and build the translated game
-  run       start the translated game
+  run       start the translated guest directly
+  play      open the translated game in its window
   bench     run the game headless with a script and write its summary
   home      write the home page and open it in the browser
   help      this text

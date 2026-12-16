@@ -946,14 +946,18 @@ impl eframe::App for Launcher {
 }
 
 /// Opens the window of the launcher.
-pub fn run(settings: config::Settings, data_dir: PathBuf) {
+pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 680.0]),
         ..Default::default()
     };
     let title = i18n::t(&settings.ui_language, "gui_title").to_string();
     eframe::run_native(&title, options, Box::new(move |_cc| {
-        Ok(Box::new(Launcher::new(settings, data_dir)))
+        let mut launcher = Launcher::new(settings, data_dir);
+        if play {
+            launcher.play();
+        }
+        Ok(Box::new(launcher))
     }))
     .expect("the window of the launcher did not open");
 }

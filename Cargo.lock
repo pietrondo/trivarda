@@ -2550,6 +2550,7 @@ dependencies = [
  "s3-recomp",
  "s3-runtime",
  "sha2",
+ "toml_edit",
 ]
 
 [[package]]

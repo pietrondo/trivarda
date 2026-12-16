@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
 rust-version = "1.81"
-repository = "https://github.com/pietrondo/the-settlers-3-recomp"
+repository = "https://github.com/pietrondo/trivarda"
 
 [profile.release]
 opt-level = 2

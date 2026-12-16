@@ -31,6 +31,14 @@ jobs:
       - name: Package
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/package.ps1 -Version $env:VERSION
+      - name: Check the portable Windows release
+        shell: pwsh
+        run: |
+          python -m pip install jsonschema
+          $schema = Join-Path $env:RUNNER_TEMP 'recomplauncher.schema.json'
+          Invoke-WebRequest https://recomplauncher.com/schema/recomplauncher.json -OutFile $schema
+          python tools/check-recomplauncher.py --schema $schema --windows-zip "dist/the-settlers-3-recomp-$env:VERSION-Windows-x64.zip"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -68,7 +76,9 @@ jobs:
           appdir="$name.AppDir"
           mkdir -p "$appdir/usr/bin"
           cp "dist/$name/s3-launcher" "$appdir/usr/bin/"
-          cp "dist/$name/recomplauncher.json" "dist/$name/README.md" "$appdir/"
+          for doc in recomplauncher.json README.md LICENSE CREDITS.md PRIVACY.md LEGAL.md; do
+            cp "dist/$name/$doc" "$appdir/"
+          done
           # AppRun is what the launcher runs after it unpacks the AppImage.
           cat > "$appdir/AppRun" <<'EOF'
           #!/bin/sh
