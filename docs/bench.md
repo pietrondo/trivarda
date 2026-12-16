@@ -211,3 +211,26 @@ principle avoids clicking during startup when a diagnostic build runs
 slowly. For Settlers III, find the actual menu in both runs first, then
 compare the same button press, release and resulting screen. Keep the
 Windows message trace separate from the game's internal callback trace.
+
+
+## Tutorial start regression
+
+From the repository root, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/bench.ps1 tutorial-start -Rebuild
+```
+
+This clicks Tutorial in the 800x600 GOG menu and captures the resulting
+screen several times. On the baseline at `b9a2ae4`, the click opens and
+reads `Map/Tutorial/t1.map` without the earlier seek-related crash. The
+first capture shows the pressed control; the later captures match the
+initial menu. The run completes at `0x004631C9` with four presented
+frames. None shows the terrain.
+
+A passing gameplay check must show the tutorial terrain and a visible
+response to an in-game input. A zero exit code, an opened map, or a
+different screenshot of the pressed menu button does not pass that check.
+For the next diagnostic, trace the return from the map loader and the
+internal menu event at guest call site `0x004755ED` before changing the
+mouse or renderer again. Keep raw traces and screen captures local.
