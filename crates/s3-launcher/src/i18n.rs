@@ -38,8 +38,8 @@ const WORDS: &[(&str, &str, &str)] = &[
     ),
     (
         "build_failed",
-        "The build did not finish. A Rust toolchain (cargo) is needed.",
-        "La compilazione non e finita. Serve una toolchain Rust (cargo).",
+        "Compilation failed. See the build log for the error.",
+        "La compilazione non è riuscita. Consulta il registro per vedere l’errore.",
     ),
     ("home", "The home page is written here: {}", "La pagina iniziale e qui: {}"),
     (

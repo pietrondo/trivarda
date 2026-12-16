@@ -31,6 +31,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
     ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
     ("threads.rs", include_str!("../../s3-runtime/src/threads.rs")),
+    ("timers.rs", include_str!("../../s3-runtime/src/timers.rs")),
 ];
 const PE_SRC: &str = include_str!("../../s3-recomp/src/pe.rs");
 
@@ -75,12 +76,7 @@ pub fn run(
 
     progress(Step::Progress(0.5, "Writing the translated code".to_string()));
     // The runtime is a crate of its own.
-    let runtime = build.join("runtime");
-    std::fs::create_dir_all(runtime.join("src")).map_err(|error| error.to_string())?;
-    for (name, text) in RUNTIME_FILES {
-        write(&runtime.join("src").join(name), text)?;
-    }
-    write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)?;
+    write_runtime(&build)?;
     write(
         &src.join("lib.rs"),
         // The names of the blocks are the addresses of the game: they are
@@ -147,6 +143,7 @@ pub fn rebuild(data_dir: &Path, cargo: &Path, progress: Progress) -> Result<Outc
     if !build.join("src/lib.rs").is_file() {
         return Err("there is no build to make again".to_string());
     }
+    write_runtime(&build)?;
     progress(Step::Progress(0.7, "Building the translated game again".to_string()));
     let (built, build_error) = build_crate(&build, cargo, progress);
     Ok(Outcome {
@@ -210,6 +207,15 @@ fn build_crate(build: &Path, cargo: &Path, progress: Progress) -> (bool, Option<
         Ok(_) => (false, Some(tail.join("\n"))),
         Err(error) => (false, Some(error.to_string())),
     }
+}
+
+fn write_runtime(build: &Path) -> Result<(), String> {
+    let runtime = build.join("runtime");
+    std::fs::create_dir_all(runtime.join("src")).map_err(|error| error.to_string())?;
+    for (name, text) in RUNTIME_FILES {
+        write(&runtime.join("src").join(name), text)?;
+    }
+    write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -348,3 +354,23 @@ fn main() {
     println!("the guest stopped at 0x{end:08X}");
 }
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn embedded_runtime_contains_every_source_file() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../s3-runtime/src");
+        let files = std::fs::read_dir(source)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect::<BTreeSet<_>>();
+        let embedded = RUNTIME_FILES.iter().map(|(name, _)| name.to_string()).collect::<BTreeSet<_>>();
+        assert_eq!(files, embedded);
+        assert_eq!(embedded.len(), RUNTIME_FILES.len(), "duplicate embedded files");
+    }
+}
