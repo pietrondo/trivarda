@@ -88,6 +88,10 @@ the community and the other recomps do are in
       `GetTextMetricsA`, `TextOutA` and `DrawTextA` read the arguments
       the game pushes, and the thread of the surfaces draws thirteen texts
       and one `DrawTextA` on the surface `0x10613C40`.
+- [x] The menu of the game on the screen: `TextOutA` and `DrawTextA`
+      write the pixels of the offscreen surface and `BltFast` copies them
+      on the primary, which shows the menu and its labels (480000 pixels,
+      479871 not black, 5837 colours).
 - [ ] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window.
 - [ ] The modes of the game: 640x480, 800x600 and 1024x768.
@@ -743,6 +747,79 @@ translated C library find the `catch`.
     stop is the branch that brings the state of the drawing thread to 5:
     at `0x004940DF` it asks for the state 6 at `+8` of the object at
     `[ebp+240]` (`0x106108F0`, `+8` = 4), and the state stays 3.
+
+45. The menu of the game shows its text. The device context that a
+    surface gives with `GetDC` (`0x00010001`) belonged to no surface
+    and `TextOutA` and `DrawTextA` answered without writing a pixel;
+    `BltFast`, the seventh method of the surface, answered that it had
+    worked and copied nothing, so the picture that the game draws on the
+    offscreen surface never reached the primary. The device context is
+    now the surface that asked for it (`crates/s3-runtime/src/ddraw.rs`,
+    `get_dc`), the two calls of the text write the letters of a table of
+    eight pixels (`crates/s3-runtime/src/font.rs`, Arial at nine pixels,
+    the colour of `SetTextColor`) on that surface, and `BltFast`
+    copies the part of the source that its rectangle names — the game
+    calls it with `0x005BF130`: `(target, 0, 0, source, rect, flag)`
+    and the rectangle is the whole surface. The script of eight seconds
+    (`timeout 8s`, `wait 8s`) ends with `status: completed`,
+    `frames: 2`, `last_address: 0x004631C9` and 26042 calls of the
+    system; `pngstat` on the picture counts 480000 pixels, 479871 not
+    black (99.97%) and 5837 colours, and the menu of the game reads its
+    labels. The runtime has 82 tests, the two new ones on the pixels of
+    the text and on the fast copy (commit `959e634`).
+
+    The loop of the network of the menu, `0x0045F4C0`, calls
+    `0x00470E10` only while `0x005C1440` answers yes: that answer is
+    the count of messages that `IDirectPlay4::GetMessageCount` writes in
+    the place the game gives it (`0x005C1450` returns that word). The
+    runtime writes zero there (`crates/s3-runtime/src/dplay.rs`,
+    `get_message_count`), so the loop is skipped. The branch at
+    `0x0045F5AF` that puts the state to 6 is reached only when
+    `0x00470E10` returns 1, and the codes that `0x00470E10` returns
+    come from a message of the network (the switch on the type byte at
+    `0x00470E61` and the flags at `+0x100`..`+0x107` of the queue
+    object). The gate at `0x004940CE` belongs to no procedure that
+    Ghidra finds. The state that stays at 3 is therefore not explained
+    yet: nothing was changed.
+
+    Two labels of the menu showed only the letters that fell outside
+    their box. The routine `0x0041B980` computes the place of the text
+    as `((bottom - top) - tmHeight) / 2 + top` from the metrics of
+    `GetTextMetricsA`, and the runtime answered `tmHeight = 88`: every
+    label stood 28 pixels above its box, out of the clip region that the
+    game sets with `CreateRectRgn` and `SelectClipRgn` and the runtime
+    ignores, and the labels at y=192 (23 characters) and y=412 (13
+    characters) were covered by the box that the game draws after them.
+    It is not the order of drawing of the game and not `GdiFlush` (the
+    game does not call it in the run). `GetTextMetricsA` answers
+    `tmHeight = 16` now, the height that `GetTextExtentPoint32A` gives,
+    and the labels are centred in their boxes: with the same script the
+    menu reads all of its entries, `Tutorial` and `Single Player :
+    Scenario` included.
+
+    A click on the menu stops the game no more. The entries of the menu
+    are rectangles that the game tests with `PtInRect` when the mouse
+    comes: `0x00415800` masks the two words of the point, adds eight to
+    the rectangle and calls `USER32.dll!PtInRect`; `0x00415890` is the
+    caller that reads the type of the event at `[edx]` and the point at
+    `[edx+8]` and `[edx+0xA]`, and the dispatch reaches it through
+    `0x00417100`. The shim read the point as a pointer (`[args[1]]`)
+    and the count of the call was two words where the game pushes
+    three, so the first click read the memory at `0x000000A0` — the x
+    of the click, 160 — and the run ended at `0x00415800`, 8.05s in,
+    with `status: stopped-by-runtime`, `guest access out of range at
+    0x000000A0`, `frames: 2`. The shim reads `args[1]` and `args[2]`
+    as the point and the count is three (`crates/s3-runtime/src/win32.rs`);
+    the test `the_point_of_p_in_rect_comes_by_value` checks it and the
+    runtime has 83 tests. With the same click (160, 556) the run ends
+    `status: completed`, `frames: 3`, 11.06s, no log; the trace shows
+    the messages of the click (`wndproc 0x0200`, `0x0201`, `0x0202`
+    with lParam `0x022C00A0`), 22 calls of `PtInRect` with (160, 556)
+    and the same menu on the screen. The run without the mouse calls
+    `PtInRect` zero times. Holding the button for 500ms on `Credits`
+    (160, 496) or `Exit Game` (160, 556) changes nothing either: what
+    the game does with the hit is not proven yet and nothing was
+    changed for it.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

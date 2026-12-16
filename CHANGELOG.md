@@ -2,6 +2,60 @@
 
 ## Not released yet
 
+- A click on the menu of the game no longer stops the run. Every entry
+  of the menu is a rectangle that the game tests with `PtInRect`
+  (`0x00415800`) when the mouse comes; the shim read the two words of
+  the point as a pointer and declared two arguments where the game
+  pushes three, so the first click read the memory at `0x000000A0` —
+  the x of the click, 160 — and the run ended with `guest access out of
+  range at 0x000000A0` (`crates/s3-runtime/src/win32.rs`, the `PtInRect`
+  shim and its count). The point comes by value now and the call takes
+  its three words off the stack; the test is
+  `the_point_of_p_in_rect_comes_by_value` and the runtime has 83 tests.
+  With the same click (160, 556) the run ends `status: completed`,
+  `frames: 3`, 11.06s where it stopped at 8.05s; the trace shows
+  `wndproc 0x0201` with lParam `0x022C00A0` and 22 calls of `PtInRect`
+  with (160, 556), and the picture is still the menu. Why the entry
+  does nothing (clicked, or held for 500ms) is not proven and nothing
+  was changed for it.
+- The menu of the game shows its text. The device context of a surface
+  (`GetDC`, the handle `0x00010001`) belonged to no surface and
+  `TextOutA` and `DrawTextA` answered without writing a pixel;
+  `BltFast`, the seventh method of the surface, answered that it worked
+  and copied nothing, so the picture of the offscreen surface never
+  reached the screen. The device context is now the surface that asked
+  for it, the two calls of the text write the letters of a table of
+  eight pixels (`crates/s3-runtime/src/font.rs`, Arial at nine pixels)
+  in the colour of `SetTextColor`, and `BltFast` copies the part of
+  the source that its rectangle names (`crates/s3-runtime/src/ddraw.rs`).
+  With that the menu of the game appears: the script of eight seconds
+  ends with `status: completed`, `frames: 2`, `last_address:
+  0x004631C9` and 26042 calls of the system, and `pngstat` on the
+  picture counts 480000 pixels, 479871 not black (99.97%) and 5837
+  colours. The runtime has 82 tests; the two new ones are
+  `the_text_of_the_game_becomes_pixels_on_the_surface_of_its_device`
+  and `the_game_presents_its_picture_with_the_fast_copy`. (Commit
+  `959e634`.)
+- The loop of the network of the menu. `0x0045F4C0` calls
+  `0x00470E10` only while `0x005C1440` answers yes, and the answer is
+  the count of messages that `IDirectPlay4::GetMessageCount` wrote in
+  the place the game gives it: the runtime writes zero there
+  (`crates/s3-runtime/src/dplay.rs`), so the loop is skipped. The
+  branch at `0x0045F5AF` that puts the state to 6 is reached only when
+  `0x00470E10` returns 1, a code that comes from a message of the
+  network. No cause is proven yet for the state that stays at 3 and
+  nothing is changed. The host of s4-native, a recompilation of the
+  fourth game (MIT licence, read and not run), answers the same count
+  with the length of the queues of its session: no session, no queue,
+  zero.
+- Two labels of the menu showed only the letters that fell outside their
+  box: the routine `0x0041B980` centres the text with the height that
+  `GetTextMetricsA` gives (`((bottom - top) - tmHeight) / 2 + top`)
+  and the runtime answered `tmHeight = 88`, so every label stood 28
+  pixels above its box, out of the clip region that the runtime ignores,
+  and the box drawn later covered it. `GetTextMetricsA` answers 16 now,
+  the height that `GetTextExtentPoint32A` gives, and the labels are
+  centred in their boxes (`crates/s3-runtime/src/win32.rs`, one test).
 - The window tells the application that it is active, and the text of the
   game reads its own arguments. `ShowWindow` sent `WM_SHOWWINDOW`,
   `WM_NCACTIVATE`, `WM_ACTIVATE` and `WM_SETFOCUS` and never

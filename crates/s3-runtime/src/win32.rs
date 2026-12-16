@@ -220,7 +220,7 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("user32.dll", "GetSystemMetrics", 1),
     ("user32.dll", "SetRect", 5),
     ("user32.dll", "IsRectEmpty", 1),
-    ("user32.dll", "PtInRect", 2),
+    ("user32.dll", "PtInRect", 3),
     ("user32.dll", "IntersectRect", 3),
     ("user32.dll", "DrawTextA", 5),
     ("user32.dll", "wsprintfA", 2),
@@ -978,8 +978,9 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         }
         ("user32.dll", "PtInRect") => {
             let rect = args[0];
-            let x = cpu.mem.read_u32(args[1]) as i32;
-            let y = cpu.mem.read_u32(args[1] + 4) as i32;
+            // The point comes by value, the two words after the rectangle.
+            let x = args[1] as i32;
+            let y = args[2] as i32;
             let left = cpu.mem.read_u32(rect) as i32;
             let top = cpu.mem.read_u32(rect + 4) as i32;
             let right = cpu.mem.read_u32(rect + 8) as i32;
@@ -1031,8 +1032,10 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             _ => 0,
         },
         ("gdi32.dll", "GetTextMetricsA") => {
+            // The height of the font, the one the text is centred with in
+            // the boxes of the game.
             if args[1] != 0 {
-                cpu.mem.write_u32(args[1], 88);
+                cpu.mem.write_u32(args[1], 16);
                 cpu.mem.write_u32(args[1] + 4, 16);
                 cpu.mem.write_u32(args[1] + 8, 8);
             }
@@ -2636,7 +2639,7 @@ mod tests {
             ),
             1
         );
-        assert_eq!(cpu.mem.read_u32(metrics), 88);
+        assert_eq!(cpu.mem.read_u32(metrics), 16);
         assert_eq!(cpu.mem.read_u32(metrics + 4), 16);
         assert_eq!(cpu.mem.read_u32(metrics + 8), 8);
     }
@@ -2899,6 +2902,19 @@ mod tests {
         assert_eq!(arg_count("gdi32.dll", "GetTextExtentExPointA"), Some(7));
         assert_eq!(arg_count("gdi32.dll", "TextOutA"), Some(5));
         assert_eq!(arg_count("gdi32.dll", "CreateDIBSection"), Some(6));
+    }
+
+    #[test]
+    fn the_point_of_p_in_rect_comes_by_value() {
+        // PtInRect takes the rectangle and the two words of the point:
+        // a pointer in place of the point would read the coordinate.
+        assert_eq!(arg_count("user32.dll", "PtInRect"), Some(3));
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let rect = cpu.mem.alloc(16);
+        dispatch(&mut cpu, "user32.dll", "SetRect", &[rect, 10, 20, 100, 200], 0);
+        let inside = dispatch(&mut cpu, "user32.dll", "PtInRect", &[rect, 10, 20], 0);
+        let outside = dispatch(&mut cpu, "user32.dll", "PtInRect", &[rect, 5, 20], 0);
+        assert_eq!((inside, outside), (1, 0));
     }
 
     #[test]
