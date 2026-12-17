@@ -55,7 +55,7 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
     if rebuild || !guest.is_file() {
         let cargo = toolchain::cargo().ok_or("no cargo found to build the translated game")?;
         let mut progress = |step: setup::Step| match step {
-            setup::Step::Progress(value, text) => println!("progress {value:.1} {text}"),
+            setup::Step::Phase(phase) => println!("{}", phase.caption("en")),
             setup::Step::Line(line) => println!("{line}"),
         };
         let outcome = setup::run(&game, &data_dir, crate::MAX_FUNCTIONS, &cargo, &mut progress)?;

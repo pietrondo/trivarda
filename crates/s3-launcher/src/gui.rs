@@ -49,6 +49,7 @@ const LEAF: egui::Color32 = egui::Color32::from_rgb(0x7a, 0x9a, 0x4b);
 /// What the work in the background sends to the window.
 enum Message {
     Log(String),
+    Phase(setup::Phase),
     Done(String),
 }
 
@@ -208,6 +209,7 @@ pub struct Launcher {
     busy: bool,
     need_toolchain: bool,
     building_since: Option<std::time::Instant>,
+    setup_phase: Option<setup::Phase>,
     picker: Option<Picker>,
     receiver: Option<Receiver<Message>>,
     sender: Sender<Message>,
@@ -372,6 +374,7 @@ impl Launcher {
             busy: false,
             need_toolchain: false,
             building_since: None,
+            setup_phase: None,
             picker: None,
             receiver: Some(receiver),
             sender,
@@ -406,7 +409,14 @@ impl Launcher {
         while let Ok(message) = receiver.try_recv() {
             match message {
                 Message::Log(line) => self.log(line),
+                Message::Phase(phase) => {
+                    self.setup_phase = Some(phase);
+                    let label = i18n::t(&self.language, phase.label()).to_string();
+                    self.status = label.clone();
+                    self.log(label);
+                }
                 Message::Done(status) => {
+                    self.setup_phase = None;
                     self.busy = false;
                     self.building_since = None;
                     self.status = status;
@@ -504,19 +514,19 @@ impl Launcher {
         let sender = self.sender.clone();
         self.busy = true;
         self.building_since = Some(std::time::Instant::now());
-        let working = i18n::t(&language, "gui_working").to_string();
-        self.status = working;
+        self.setup_phase = Some(setup::Phase::Read);
+        self.status = i18n::t(&language, setup::Phase::Read.label()).to_string();
         thread::spawn(move || {
             let _ = sender.send(Message::Log(
                 i18n::t(&language, "gui_translating").to_string(),
             ));
             let progress_sender = sender.clone();
             let mut progress = |step: setup::Step| {
-                let text = match step {
-                    setup::Step::Progress(_value, text) => text,
-                    setup::Step::Line(line) => line,
+                let message = match step {
+                    setup::Step::Phase(phase) => Message::Phase(phase),
+                    setup::Step::Line(line) => Message::Log(line),
                 };
-                let _ = progress_sender.send(Message::Log(text));
+                let _ = progress_sender.send(message);
             };
             match setup::run(&game, &data_dir, crate::MAX_FUNCTIONS, &cargo, &mut progress) {
                 Ok(outcome) => {
@@ -541,8 +551,8 @@ impl Launcher {
                     for line in lines {
                         let _ = sender.send(Message::Log(line));
                     }
-                    let done = i18n::t(&language, "gui_ready").to_string();
-                    let _ = sender.send(Message::Done(done));
+                    let key = if outcome.built { "prepared" } else { "gui_failed" };
+                    let _ = sender.send(Message::Done(i18n::t(&language, key).to_string()));
                 }
                 Err(error) => {
                     let _ = sender.send(Message::Log(error));
@@ -1020,6 +1030,18 @@ impl Launcher {
                     };
                     ui.label(egui::RichText::new(status).color(PARCHMENT));
                 });
+                if let Some(phase) = self.setup_phase {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.add(
+                            egui::ProgressBar::new(f32::from(phase.completed()) / 4.0)
+                                .desired_width(ui.available_width())
+                                .desired_height(22.0)
+                                .fill(GOLD)
+                                .text(phase.caption(&self.language)),
+                        );
+                    });
+                }
                 ui.add_space(8.0);
                 egui::CollapsingHeader::new(log_label).show(ui, |ui| {
                     egui::Frame::new()
@@ -1134,6 +1156,49 @@ pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn setup_bar_updates_phase_without_a_percentage_and_stops_on_error() {
+        let mut settings = config::Settings::default();
+        settings.ui_language = "it".into();
+        let mut ui = Launcher::new(settings, std::env::temp_dir());
+        ui.busy = true;
+        ui.building_since = Some(std::time::Instant::now());
+        ui.sender.send(Message::Phase(setup::Phase::Build)).unwrap();
+        ui.drain();
+        let phase = ui.setup_phase.expect("compilation phase visible");
+        assert_eq!(phase.completed(), 3);
+        assert!(phase.caption("it").contains("Compilazione"));
+        assert!(phase.caption("en").contains("Building"));
+        assert!(!phase.caption("it").contains('%'));
+
+        fn has_caption(shape: &egui::Shape, caption: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text() == caption,
+                egui::Shape::Vec(shapes) => shapes.iter().any(|s| has_caption(s, caption)),
+                _ => false,
+            }
+        }
+        let ctx = egui::Context::default();
+        for (language, width) in [("it", 640.0), ("en", 1040.0)] {
+            ui.language = language.into();
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO, egui::vec2(width, 640.0),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| ui.draw(ctx),
+            );
+            assert!(output.shapes.iter().any(|s| has_caption(&s.shape, &phase.caption(language))));
+        }
+        ui.sender.send(Message::Done("Compilazione non riuscita".into())).unwrap();
+        ui.drain();
+        assert!(ui.setup_phase.is_none());
+        assert!(!ui.busy);
+        assert_eq!(ui.status, "Compilazione non riuscita");
+    }
 
     #[test]
     fn in_game_options_capture_clicks_without_stranding_guest_buttons() {

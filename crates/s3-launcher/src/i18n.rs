@@ -80,6 +80,12 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("gui_use", "Use this folder", "Usa questa cartella"),
     ("gui_cancel", "Cancel", "Annulla"),
     ("gui_working", "Working...", "Al lavoro..."),
+    ("setup_step", "Step", "Fase"),
+    ("setup_read", "Reading the copy of the game", "Lettura della copia del gioco"),
+    ("setup_translate", "Translating the code of the game", "Traduzione del codice del gioco"),
+    ("setup_write", "Writing the translated code", "Salvataggio del codice tradotto"),
+    ("setup_build", "Building the translated game", "Compilazione del gioco tradotto"),
+    ("setup_rebuild", "Building the translated game again", "Nuova compilazione del gioco tradotto"),
     ("gui_ready", "Ready", "Pronto"),
     (
         "gui_no_copy",

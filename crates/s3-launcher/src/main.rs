@@ -156,7 +156,7 @@ fn prepare_step(
                 eprintln!("{}", i18n::t(language, "no_rust"));
                 std::process::exit(1);
             }
-            let mut say = |text: &str| println!("progress 0.05 {text}");
+            let mut say = |text: &str| println!("progress 0 {text}");
             match toolchain::install(&mut say) {
                 Ok(path) => path,
                 Err(error) => {
@@ -172,7 +172,7 @@ fn prepare_step(
     let _ = std::fs::remove_file(&version_file);
 
     let mut progress = |step: setup::Step| match step {
-        setup::Step::Progress(value, text) => println!("progress {value:.1} {text}"),
+        setup::Step::Phase(phase) => println!("progress 0 {}", phase.caption(language)),
         setup::Step::Line(line) => println!("{line}"),
     };
     let outcome = match &copy {

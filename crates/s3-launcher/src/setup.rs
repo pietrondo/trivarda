@@ -45,10 +45,47 @@ pub struct Outcome {
     pub guest: PathBuf,
 }
 
+/// Completed milestones are counted, not estimated by duration.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Read,
+    Translate,
+    Write,
+    Build,
+    Rebuild,
+}
+
+impl Phase {
+    pub fn completed(self) -> u8 {
+        match self {
+            Self::Read => 0,
+            Self::Translate => 1,
+            Self::Write => 2,
+            Self::Build | Self::Rebuild => 3,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Read => "setup_read",
+            Self::Translate => "setup_translate",
+            Self::Write => "setup_write",
+            Self::Build => "setup_build",
+            Self::Rebuild => "setup_rebuild",
+        }
+    }
+
+    pub fn caption(self, language: &str) -> String {
+        let phase = crate::i18n::t(language, "setup_step");
+        let label = crate::i18n::t(language, self.label());
+        format!("{phase} {}/4: {label}", self.completed() + 1)
+    }
+
+}
+
 /// What the setup says while it works.
 pub enum Step {
-    /// A step of the work, with how much of it is done.
-    Progress(f32, String),
+    Phase(Phase),
     /// A line of the output of the tools.
     Line(String),
 }
@@ -68,13 +105,13 @@ pub fn run(
     let src = build.join("src");
     std::fs::create_dir_all(&src).map_err(|error| error.to_string())?;
 
-    progress(Step::Progress(0.1, "Reading the copy of the game".to_string()));
+    progress(Step::Phase(Phase::Read));
     let exe = std::fs::read(&copy.exe)
         .map_err(|error| format!("cannot read {}: {error}", copy.exe.display()))?;
-    progress(Step::Progress(0.2, "Translating the code of the game".to_string()));
+    progress(Step::Phase(Phase::Translate));
     let translation = s3_recomp::translate(&exe, max_functions)?;
 
-    progress(Step::Progress(0.5, "Writing the translated code".to_string()));
+    progress(Step::Phase(Phase::Write));
     // The runtime is a crate of its own.
     write_runtime(&build)?;
     write(
@@ -124,7 +161,7 @@ pub fn run(
     }
     write(&build.join("report.md"), &report)?;
 
-    progress(Step::Progress(0.6, "Building the translated game".to_string()));
+    progress(Step::Phase(Phase::Build));
     let (built, build_error) = build_crate(&build, cargo, progress);
     Ok(Outcome {
         functions: translation.report.functions,
@@ -144,7 +181,7 @@ pub fn rebuild(data_dir: &Path, cargo: &Path, progress: Progress) -> Result<Outc
         return Err("there is no build to make again".to_string());
     }
     write_runtime(&build)?;
-    progress(Step::Progress(0.7, "Building the translated game again".to_string()));
+    progress(Step::Phase(Phase::Rebuild));
     let (built, build_error) = build_crate(&build, cargo, progress);
     Ok(Outcome {
         functions: 0,
