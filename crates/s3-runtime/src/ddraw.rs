@@ -455,15 +455,22 @@ fn blt(cpu: &mut Cpu) -> u32 {
 /// Copies a part of a surface on another one, the way the game
 /// presents its picture.
 ///
-/// shortcut: the copy starts at the corner of the target and ignores the
-/// two words before the source surface, the ones the game leaves at zero
-/// when it presents the picture.
+/// The first two words after the object pointer are destination x and y.
 fn blt_fast(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
     let target = surface_of(cpu, args[0]);
     let source = surface_of(cpu, args[3]);
     if let (Some(target), Some(source)) = (target, source) {
-        copy_surface(cpu, &source, &target, read_rect(cpu, args[4]), None);
+        let source_rect = read_rect(cpu, args[4]);
+        let (left, top, right, bottom) = source_rect.unwrap_or((0, 0, source.width, source.height));
+        let (x, y) = (args[1], args[2]);
+        let target_rect = Some((
+            x,
+            y,
+            x.saturating_add(right.saturating_sub(left)),
+            y.saturating_add(bottom.saturating_sub(top)),
+        ));
+        copy_surface(cpu, &source, &target, source_rect, target_rect);
         if target.primary {
             dump_frame(cpu);
         }
@@ -610,22 +617,28 @@ fn copy_surface(
     target_rect: Option<(u32, u32, u32, u32)>,
 ) {
     let bytes = source.bpp / 8;
+    // Do not reinterpret a different pixel format as our row stride.
+    if bytes == 0 || source.bpp != target.bpp {
+        return;
+    }
     let (source_left, source_top, source_right, source_bottom) =
         source_rect.unwrap_or((0, 0, source.width, source.height));
     let (target_left, target_top, target_right, target_bottom) =
         target_rect.unwrap_or((0, 0, target.width, target.height));
-    let width = source_right.saturating_sub(source_left).min(target_right.saturating_sub(target_left));
+    let width = source_right
+        .min(source.width)
+        .saturating_sub(source_left)
+        .min(target_right.min(target.width).saturating_sub(target_left));
     let height = source_bottom
+        .min(source.height)
         .saturating_sub(source_top)
-        .min(target_bottom.saturating_sub(target_top));
+        .min(target_bottom.min(target.height).saturating_sub(target_top));
     for row in 0..height {
         for column in 0..width {
-            let from = source.address
-                + (source_top + row) * source.pitch
-                + (source_left + column) * bytes;
-            let to = target.address
-                + (target_top + row) * target.pitch
-                + (target_left + column) * bytes;
+            let from =
+                source.address + (source_top + row) * source.pitch + (source_left + column) * bytes;
+            let to =
+                target.address + (target_top + row) * target.pitch + (target_left + column) * bytes;
             for byte in 0..bytes {
                 let value = cpu.mem.read_u8(from + byte);
                 cpu.mem.write_u8(to + byte, value);
@@ -971,4 +984,33 @@ mod tests {
         assert_eq!(cpu.mem.read_u32(desc + 104), 0x200);
         assert_eq!(cpu.mem.read_u32(desc + 36), surface.address);
     }
+
+    #[test]
+    fn fast_copy_honours_the_destination_without_wrapping_scanlines() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 3;
+        let target = create_surface_of(&mut cpu, 0);
+        let picture = create_surface_of(&mut cpu, 0);
+        let surface = surface_of(&cpu, target).unwrap();
+        let drawn = surface_of(&cpu, picture).unwrap();
+        cpu.mem.write_u16(drawn.address, 0x2468);
+        cpu.mem.write_u16(drawn.address + 2, 0x5555);
+        let rect = 0x0041_5000;
+        cpu.mem.write_u32(rect + 8, 2);
+        cpu.mem.write_u32(rect + 12, 1);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0, rect, picture, 1, 3, target] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(blt_fast(&mut cpu), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u16(surface.address), 0);
+        assert_eq!(
+            cpu.mem.read_u16(surface.address + surface.pitch + 6),
+            0x2468
+        );
+        assert_eq!(cpu.mem.read_u16(surface.address + surface.pitch * 2), 0);
+    }
+
 }

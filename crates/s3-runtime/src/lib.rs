@@ -957,24 +957,25 @@ impl Cpu {
             self.flags.of = true;
             return;
         }
-        let (quotient, remainder) = if signed {
-            let value = dividend as i64 as i32 as i64;
+        let result = if signed {
+            let value = dividend as i64;
             let divisor = divisor as i32 as i64;
-            (value / divisor, value % divisor)
+            value.checked_div(divisor).and_then(|quotient| {
+                i32::try_from(quotient).ok()
+                    .map(|quotient| (quotient as u32, (value % divisor) as u32))
+            })
         } else {
             let divisor = divisor as u64;
-            (
-                (dividend / divisor) as i64,
-                (dividend % divisor) as i64,
-            )
+            u32::try_from(dividend / divisor).ok()
+                .map(|quotient| (quotient, (dividend % divisor) as u32))
         };
-        if quotient > u32::MAX as i64 || quotient < 0 {
+        let Some((quotient, remainder)) = result else {
             self.flags.cf = true;
             self.flags.of = true;
             return;
-        }
-        self.sr(Reg::Eax, quotient as u32);
-        self.sr(Reg::Edx, remainder as u32);
+        };
+        self.sr(Reg::Eax, quotient);
+        self.sr(Reg::Edx, remainder);
         self.flags.cf = false;
         self.flags.of = false;
     }
@@ -1449,6 +1450,44 @@ mod tests {
 
     fn cpu() -> Cpu {
         Cpu::new(0x0040_0000, 0x0100_0000)
+    }
+
+    #[test]
+    fn signed_division_preserves_negative_terrain_steps() {
+        let mut cpu = cpu();
+        // CDQ; IDIV is used by the terrain rasterizer for signed increments.
+        cpu.sr(Reg::Edx, u32::MAX);
+        cpu.sr(Reg::Eax, (-2048i32) as u32);
+        cpu.alu_div(9, true);
+        assert_eq!(cpu.r(Reg::Eax) as i32, -227);
+        assert_eq!(cpu.r(Reg::Edx) as i32, -5);
+    }
+
+    #[test]
+    fn signed_division_uses_full_double_width_dividend() {
+        let mut cpu = cpu();
+        cpu.sr(Reg::Edx, 1);
+        cpu.sr(Reg::Eax, 0);
+        cpu.alu_div(4, true);
+        assert_eq!(cpu.r(Reg::Eax), 0x4000_0000);
+        assert_eq!(cpu.r(Reg::Edx), 0);
+    }
+
+    #[test]
+    fn signed_division_rejects_both_widths_of_positive_overflow() {
+        for (high, low, divisor) in [
+            (0, 0x8000_0000, 1),
+            (u32::MAX, 0x8000_0000, u32::MAX),
+            (0x8000_0000, 0, u32::MAX),
+        ] {
+            let mut cpu = cpu();
+            cpu.sr(Reg::Edx, high);
+            cpu.sr(Reg::Eax, low);
+            cpu.alu_div(divisor, true);
+            assert!(cpu.flags.cf && cpu.flags.of);
+            assert_eq!(cpu.r(Reg::Eax), low);
+            assert_eq!(cpu.r(Reg::Edx), high);
+        }
     }
 
     #[test]
