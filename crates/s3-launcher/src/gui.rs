@@ -36,15 +36,17 @@ fn show_logo(ui: &mut egui::Ui, logo: &egui::TextureHandle, max: egui::Vec2) {
 }
 
 // The colours of the window: earth, brass and parchment.
-const EARTH: egui::Color32 = egui::Color32::from_rgb(0x24, 0x1a, 0x11);
-const PANEL: egui::Color32 = egui::Color32::from_rgb(0x33, 0x25, 0x18);
-const EDGE: egui::Color32 = egui::Color32::from_rgb(0x6b, 0x4c, 0x2a);
-const GOLD: egui::Color32 = egui::Color32::from_rgb(0xd9, 0xa4, 0x41);
-const GOLD_LIGHT: egui::Color32 = egui::Color32::from_rgb(0xf0, 0xc5, 0x63);
-const PARCHMENT: egui::Color32 = egui::Color32::from_rgb(0xf2, 0xe3, 0xc4);
-const DARK: egui::Color32 = egui::Color32::from_rgb(0x2a, 0x1c, 0x10);
-const DARKEST: egui::Color32 = egui::Color32::from_rgb(0x17, 0x10, 0x0a);
-const LEAF: egui::Color32 = egui::Color32::from_rgb(0x7a, 0x9a, 0x4b);
+const EARTH: egui::Color32 = egui::Color32::from_rgb(0x1d, 0x19, 0x17);
+const PANEL: egui::Color32 = egui::Color32::from_rgb(0x30, 0x26, 0x21);
+const EDGE: egui::Color32 = egui::Color32::from_rgb(0x86, 0x70, 0x5e);
+const GOLD: egui::Color32 = egui::Color32::from_rgb(0xe9, 0xab, 0x60);
+const GOLD_LIGHT: egui::Color32 = egui::Color32::from_rgb(0xff, 0xcf, 0x8c);
+const PARCHMENT: egui::Color32 = egui::Color32::from_rgb(0xfb, 0xef, 0xdc);
+const DARK: egui::Color32 = egui::Color32::from_rgb(0x24, 0x17, 0x0d);
+const DARKEST: egui::Color32 = egui::Color32::from_rgb(0x14, 0x11, 0x10);
+const MUTED: egui::Color32 = egui::Color32::from_rgb(0xc8, 0xb8, 0xa7);
+const HOVER: egui::Color32 = egui::Color32::from_rgb(0x4d, 0x39, 0x2b);
+const SELECTED: egui::Color32 = egui::Color32::from_rgb(0x69, 0x47, 0x2f);
 
 /// What the work in the background sends to the window.
 enum Message {
@@ -263,34 +265,34 @@ impl Picker {
 /// The look of the window: earth, brass and parchment.
 fn theme(ctx: &egui::Context) {
     let mut visuals = ctx.style().visuals.clone();
-    visuals.override_text_color = Some(PARCHMENT);
+    visuals.override_text_color = None;
     visuals.panel_fill = EARTH;
     visuals.window_fill = PANEL;
     visuals.window_stroke = egui::Stroke::new(1.0, EDGE);
     visuals.extreme_bg_color = DARKEST;
     visuals.faint_bg_color = PANEL;
     visuals.hyperlink_color = GOLD_LIGHT;
-    visuals.selection.bg_fill = GOLD;
+    visuals.selection.bg_fill = SELECTED;
     visuals.selection.stroke = egui::Stroke::new(1.0, GOLD_LIGHT);
     visuals.widgets.noninteractive.bg_fill = PANEL;
     visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, EDGE);
     visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, PARCHMENT);
-    visuals.widgets.inactive.bg_fill = GOLD;
-    visuals.widgets.inactive.weak_bg_fill = GOLD;
+    visuals.widgets.inactive.bg_fill = PANEL;
+    visuals.widgets.inactive.weak_bg_fill = PANEL;
     visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, EDGE);
-    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, DARK);
-    visuals.widgets.hovered.bg_fill = GOLD_LIGHT;
-    visuals.widgets.hovered.weak_bg_fill = GOLD_LIGHT;
+    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, PARCHMENT);
+    visuals.widgets.hovered.bg_fill = HOVER;
+    visuals.widgets.hovered.weak_bg_fill = HOVER;
     visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, GOLD_LIGHT);
-    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, DARK);
-    visuals.widgets.active.bg_fill = GOLD;
-    visuals.widgets.active.weak_bg_fill = GOLD;
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, PARCHMENT);
+    visuals.widgets.active.bg_fill = SELECTED;
+    visuals.widgets.active.weak_bg_fill = SELECTED;
     visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, GOLD_LIGHT);
-    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, DARK);
-    visuals.widgets.open.bg_fill = GOLD_LIGHT;
-    visuals.widgets.open.weak_bg_fill = GOLD_LIGHT;
-    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, EDGE);
-    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0, DARK);
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, PARCHMENT);
+    visuals.widgets.open.bg_fill = HOVER;
+    visuals.widgets.open.weak_bg_fill = HOVER;
+    visuals.widgets.open.bg_stroke = egui::Stroke::new(1.0, GOLD_LIGHT);
+    visuals.widgets.open.fg_stroke = egui::Stroke::new(1.0, PARCHMENT);
     ctx.set_visuals(visuals);
 
     let mut style = (*ctx.style()).clone();
@@ -306,6 +308,26 @@ fn theme(ctx: &egui::Context) {
         .text_styles
         .insert(egui::TextStyle::Button, egui::FontId::proportional(16.0));
     ctx.set_style(style);
+}
+
+/// Gold is reserved for the main action. Keyboard focus keeps a visible outline.
+fn play_button(ui: &mut egui::Ui, label: String) -> egui::Response {
+    ui.scope(|ui| {
+        let widgets = &mut ui.visuals_mut().widgets;
+        for (visual, fill) in [
+            (&mut widgets.inactive, GOLD),
+            (&mut widgets.hovered, GOLD_LIGHT),
+            (&mut widgets.active, GOLD_LIGHT),
+            (&mut widgets.open, GOLD_LIGHT),
+        ] {
+            visual.bg_fill = fill;
+            visual.weak_bg_fill = fill;
+            visual.fg_stroke = egui::Stroke::new(1.0, DARK);
+        }
+        // On this light button, use a dark focus border rather than gold on gold.
+        widgets.active.bg_stroke = egui::Stroke::new(2.0, DARK);
+        ui.add_sized([168.0, 42.0], egui::Button::new(egui::RichText::new(label).strong()))
+    }).inner
 }
 
 /// The crest of the project, drawn by the window itself.
@@ -914,7 +936,7 @@ impl Launcher {
                                 .size(28.0)
                                 .strong(),
                         );
-                        ui.label(egui::RichText::new(tagline).color(LEAF).size(13.0));
+                        ui.label(egui::RichText::new(tagline).color(MUTED).size(13.0));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         egui::ComboBox::from_label(language_label)
@@ -953,11 +975,12 @@ impl Launcher {
                     .corner_radius(8.0)
                     .inner_margin(egui::Margin::symmetric(14, 12))
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new(folder_label).color(GOLD));
+                        ui.strong(folder_label);
+                        ui.horizontal_wrapped(|ui| {
+                            let available = ui.available_width();
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.folder)
-                                    .desired_width(480.0)
+                                    .desired_width((available - 136.0).clamp(120.0, 530.0))
                                     .hint_text("C:\\...\\Settlers 3 Ultimate"),
                             );
                             if ui.button(browse_label).clicked() {
@@ -966,23 +989,18 @@ impl Launcher {
                         });
                     });
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    let busy = self.busy;
-                    let button = |ui: &mut egui::Ui, label: String| {
-                        ui.add_sized(
-                            [180.0, 42.0],
-                            egui::Button::new(egui::RichText::new(label).strong()),
-                        )
-                    };
-                    if button(ui, play_label).clicked() && !busy {
-                        self.play();
-                    }
-                    if ui.button(check_label).clicked() && !busy {
-                        self.check();
-                    }
-                    if ui.button(translate_label).clicked() && !busy {
-                        self.translate();
-                    }
+                ui.add_enabled_ui(!self.busy, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if play_button(ui, play_label).clicked() {
+                            self.play();
+                        }
+                        if ui.button(check_label).clicked() {
+                            self.check();
+                        }
+                        if ui.button(translate_label).clicked() {
+                            self.translate();
+                        }
+                    });
                 });
                 ui.add_space(12.0);
                 // When the machine has no Rust, it is offered here.
@@ -1019,7 +1037,7 @@ impl Launcher {
                     ui.add_space(10.0);
                 }
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("•").color(LEAF).size(18.0));
+                    ui.label(egui::RichText::new("•").color(if self.busy { GOLD } else { MUTED }).size(18.0));
                     // While the work runs, the time it takes is shown too.
                     let status = match self.building_since {
                         Some(start) => {
@@ -1033,14 +1051,14 @@ impl Launcher {
                 if let Some(phase) = self.setup_phase {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.add(
-                            egui::ProgressBar::new(f32::from(phase.completed()) / 4.0)
-                                .desired_width(ui.available_width())
-                                .desired_height(22.0)
-                                .fill(GOLD)
-                                .text(phase.caption(&self.language)),
-                        );
+                        ui.strong(phase.caption(&self.language));
                     });
+                    ui.add(
+                        egui::ProgressBar::new(f32::from(phase.completed()) / 4.0)
+                            .desired_width(ui.available_width())
+                            .desired_height(8.0)
+                            .fill(GOLD),
+                    );
                 }
                 ui.add_space(8.0);
                 egui::CollapsingHeader::new(log_label).show(ui, |ui| {
@@ -1059,8 +1077,8 @@ impl Launcher {
                                 });
                         });
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(data_label).color(LEAF).size(12.0));
-                    ui.label(egui::RichText::new(exe_label).color(LEAF).size(12.0));
+                    ui.label(egui::RichText::new(data_label).color(MUTED).size(12.0));
+                    ui.label(egui::RichText::new(exe_label).color(MUTED).size(12.0));
                 });
             });
 
