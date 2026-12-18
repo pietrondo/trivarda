@@ -893,13 +893,22 @@ fn fpu_reversed(name: &str) -> bool {
                     ]))
                 }
             }
-            "jecxz" => match &ops[0].kind {
-                OpKind::Imm(target) => Ok(Stmt::CondJump {
-                    condition: "cpu.r(Reg::Ecx) == 0".to_string(),
-                    target: *target as u32,
-                }),
-                _ => Err(format!("jecxz {}", insn.op_str)),
-            },
+            "jcxz" | "jecxz" => {
+                // The prefix of the address changes the register that is
+                // tested: cx for jcxz, ecx for jecxz.
+                let condition = if mnemonic == "jcxz" {
+                    "(cpu.r(Reg::Ecx) & 0xffff) == 0"
+                } else {
+                    "cpu.r(Reg::Ecx) == 0"
+                };
+                match &ops[0].kind {
+                    OpKind::Imm(target) => Ok(Stmt::CondJump {
+                        condition: condition.to_string(),
+                        target: *target as u32,
+                    }),
+                    _ => Err(format!("{mnemonic} {}", insn.op_str)),
+                }
+            }
             "nop" => Ok(Stmt::Code(Vec::new())),
             "clc" => Ok(Stmt::Code(vec!["cpu.flags.cf = false;".into()])),
             "stc" => Ok(Stmt::Code(vec!["cpu.flags.cf = true;".into()])),
@@ -1344,6 +1353,18 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
         entries.push((address, "dyn_direct_input_create".to_string()));
         symbols.push(("DirectInputCreateA".to_string(), address));
     }
+    next += 1;
+    {
+        // The game asks ole32 for it with GetProcAddress and not in the
+        // import table.
+        let address = TRAMPOLINE_BASE + next;
+        let _ = writeln!(
+            out,
+            "fn dyn_co_initialize_ex(cpu: &mut Cpu) -> Flow {{ Flow::Return(s3_runtime::win32::call_import(cpu, \"ole32.dll\", \"CoInitializeEx\")) }}"
+        );
+        entries.push((address, "dyn_co_initialize_ex".to_string()));
+        symbols.push(("CoInitializeEx".to_string(), address));
+    }
 
     // The trampolines, by address.
     let _ = writeln!(out, "/// The trampolines, by address.");
@@ -1549,5 +1570,42 @@ mod tests {
         let (left, right) = imul_operands("cpu.r(Reg::Ecx)", "cpu.r(Reg::Edx)", None);
         assert_eq!(left, "cpu.r(Reg::Ecx)");
         assert_eq!(right, "cpu.r(Reg::Edx)");
+    }
+
+    #[test]
+    fn co_initialize_ex_has_a_trampoline_and_a_symbol_of_its_own() {
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: Vec::new(),
+            imports: Vec::new(),
+        };
+        let analysis = Analysis {
+            functions: Vec::new(),
+            unsupported: Vec::new(),
+            instructions: 0,
+        };
+        let (parts, _) = generate(&pe, &analysis);
+        let guest = parts
+            .iter()
+            .find(|part| part.name == "guest")
+            .expect("the guest part is missing")
+            .source
+            .clone();
+        assert!(guest.contains("call_import(cpu, \"ole32.dll\", \"CoInitializeEx\")"));
+        let address = |name: &str| {
+            guest
+                .lines()
+                .find(|line| line.contains(&format!("register_symbol(\"{name}\"")))
+                .unwrap_or_else(|| panic!("{name} is not registered"))
+                .split(", 0x")
+                .nth(1)
+                .unwrap()
+                .trim_end_matches(");")
+                .to_string()
+        };
+        assert_ne!(address("CoInitializeEx"), address("DirectInputCreateA"));
     }
 }

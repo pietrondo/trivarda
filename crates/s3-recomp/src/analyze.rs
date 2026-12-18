@@ -32,6 +32,7 @@ pub struct Analysis {
 const JCC: &[&str] = &[
     "je", "jne", "jz", "jnz", "jl", "jle", "jg", "jge", "js", "jns", "ja", "jae", "jb", "jbe",
     "jna", "jnae", "jnb", "jnbe", "jng", "jnge", "jnl", "jnle", "jpo", "jpe", "jc", "jnc", "jo", "jp", "jnp",
+    "jcxz", "jecxz", "loop", "loope", "loopne",
 ];
 
 pub fn is_conditional_jump(mnemonic: &str) -> bool {
@@ -632,5 +633,45 @@ mod tests {
             .expect("the function of the entry point is missing");
         assert_eq!(function.blocks.len(), 1);
         assert_eq!(function.blocks[0].addr, 0x0040_1000);
+    }
+
+    #[test]
+    fn the_short_count_jump_is_a_branch() {
+        // jcxz tests cx, not ecx: the prefix 0x67 picks the short
+        // register. The block ends at the jump and both sides follow.
+        // jcxz +2 ; nop ; nop ; nop ; ret
+        let code = vec![0x67, 0xE3, 0x02, 0x90, 0x90, 0x90, 0xC3];
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 3);
+        assert_eq!(function.blocks[0].insns.len(), 1);
+        let (parts, report) = crate::codegen::generate(&pe, &analysis);
+        assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+        let source: String = parts.iter().map(|part| part.source.clone()).collect();
+        assert!(source.contains("if (cpu.r(Reg::Ecx) & 0xffff) == 0 {"));
+    }
+
+    #[test]
+    fn the_loop_goes_back_to_a_block_of_its_own() {
+        // loop +2 ; nop ; ret ; ret
+        let code = vec![0xE2, 0x02, 0x90, 0xC3, 0xC3];
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let function = analysis
+            .functions
+            .iter()
+            .find(|function| function.start == 0x0040_1000)
+            .expect("the function of the entry point is missing");
+        assert_eq!(function.blocks.len(), 3);
+        assert!(function.blocks.iter().any(|block| block.addr == 0x0040_1004));
+        let (parts, report) = crate::codegen::generate(&pe, &analysis);
+        assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+        let source: String = parts.iter().map(|part| part.source.clone()).collect();
+        assert!(source.contains("bb_00401004"));
     }
 }

@@ -116,6 +116,23 @@ impl Window {
         self.messages.front().copied()
     }
 
+    /// The QS_* categories of the queued messages this runtime produces.
+    /// Input stays queued until the game consumes it.
+    pub(crate) fn has_wait_input(&self, mask: u32) -> bool {
+        self.messages.iter().any(|message| {
+            let category = match message.message {
+                0x0100..=0x0109 => 0x0001, // QS_KEY.
+                0x0200 => 0x0002,          // QS_MOUSEMOVE.
+                0x0201..=0x020E => 0x0004, // QS_MOUSEBUTTON.
+                0x0113 => 0x0010,          // QS_TIMER.
+                0x000F => 0x0020,          // QS_PAINT.
+                0x0012 => return true,     // A quit wakes the loop so it can leave.
+                _ => 0x0008 | 0x0100,      // QS_POSTMESSAGE / QS_ALLPOSTMESSAGE.
+            };
+            mask & category != 0
+        })
+    }
+
     /// Takes the message at the head of the queue.
     pub fn take(&mut self) -> Option<Message> {
         self.messages.pop_front()
@@ -325,7 +342,7 @@ pub fn call_wndproc(cpu: &mut Cpu, wndproc: u32, hwnd: u32, message: u32, wparam
     cpu.push_u32(message);
     cpu.push_u32(hwnd);
     cpu.push_u32(BACK);
-    let back = crate::run_guest(cpu, wndproc);
+    let back = crate::call_guest(cpu, wndproc);
     if back != BACK {
         return 0;
     }

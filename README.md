@@ -28,10 +28,10 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 The first milestone is 0.1.0. What came after it is not released yet.
 
-The whole game is translated: 30042 functions, 107856 basic blocks and
-12190171 instructions, in the build measured on 14 December 2026. The
+The whole game is translated: 30036 functions, 161046 basic blocks and
+11434150 instructions, in the build measured on 17 December 2026. The
 numbers change with every change of the translator; the report of the
-last run is in `build/report.md`. 416 instructions are still not
+last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
 run.
 

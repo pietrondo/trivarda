@@ -92,7 +92,7 @@ pub fn ring(cpu: &mut Cpu) {
         cpu.push_u32(0);
         cpu.push_u32(id);
         cpu.push_u32(BACK);
-        crate::run_guest(cpu, callback);
+        crate::call_guest(cpu, callback);
     }
 }
 

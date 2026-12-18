@@ -364,8 +364,11 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let mut cpu =
-        s3_guest::Cpu::new(module.image_base, module.size_of_image as usize + 0x2000_0000);
+    // The game maps the files of its graphics in the memory of the guest:
+    // the whole archive is 233 MB. The sentinels of the runtime are at
+    // 0x7FFF_xxxx, so the memory of the game stops under them.
+    let top = 0x7F80_0000usize;
+    let mut cpu = s3_guest::Cpu::new(module.image_base, top - module.image_base as usize);
     // The game asks where its program is, to find the folder of its
     // data.
     let game = std::fs::canonicalize(&exe).unwrap_or_else(|_| std::path::PathBuf::from(&exe));

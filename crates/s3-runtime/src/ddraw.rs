@@ -6,6 +6,8 @@
 //! guest, their tables point to the functions of this file, and the
 //! picture the game draws is written to a file the launcher shows.
 
+use std::collections::BTreeMap;
+
 use crate::ddraw_table::{DIRECTDRAW_METHODS, SURFACE_METHODS};
 use crate::{Cpu, Reg};
 
@@ -28,7 +30,27 @@ pub struct Ddraw {
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
     pub text_color: u32,
+    // Known DIB handles; None denotes a bitmap outside our text-mask scope.
+    pub(crate) dibs: BTreeMap<u32, Option<MonoDib>>,
+    pub(crate) memory_dcs: BTreeMap<u32, MemoryDc>,
+    next_memory_dc: u32,
 }
+
+/// The monochrome text mask the game later composites itself.
+#[derive(Clone, Copy)]
+pub(crate) struct MonoDib {
+    pub width: u32,
+    pub height: u32,
+    pub pitch: u32,
+    pub top_down: bool,
+}
+
+pub(crate) struct MemoryDc {
+    pub bitmap: Option<u32>,
+    pub colour: u32,
+}
+
+pub(crate) const FONT_LINE_HEIGHT: u32 = 16;
 
 /// A surface of the game: a rectangle of pixels in the memory of the
 /// guest.
@@ -56,7 +78,17 @@ impl Ddraw {
             frame_path,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
+            dibs: BTreeMap::new(),
+            memory_dcs: BTreeMap::new(),
+            next_memory_dc: 0x8000_4000,
         }
+    }
+
+    pub(crate) fn memory_dc(&mut self) -> u32 {
+        let handle = self.next_memory_dc;
+        self.next_memory_dc = self.next_memory_dc.wrapping_add(1);
+        self.memory_dcs.insert(handle, MemoryDc { bitmap: None, colour: 0 });
+        handle
     }
 
     /// The surface of the screen, if it is there.
@@ -552,6 +584,71 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
     }
 }
 
+/// Draw to the selected 1-bit DIB, not to the unrelated DirectDraw surface.
+/// The game uses a black/white palette and reads its mask as MSB-first bytes.
+pub(crate) fn draw_mono_text(
+    cpu: &mut Cpu, dc: u32, rect: [i32; 4], text: &str, flags: u32,
+) -> Option<u32> {
+    let dc = cpu.ddraw.memory_dcs.get(&dc)?;
+    let bits = dc.bitmap?;
+    let bitmap = cpu.ddraw.dibs.get(&bits).copied().flatten()?;
+    let [left, top, right, bottom] = rect;
+    if text.is_empty() || right <= left || bottom <= top { return Some(0); }
+    let ink = dc.colour & 0x00ff_ffff != 0;
+    let width = right.saturating_sub(left) as u32;
+    let no_clip = flags & 0x0100 != 0;
+    let mut height = 0u32;
+    for line in text.split('\n') {
+        let line = line.trim_end_matches('\r');
+        let mut lines = Vec::new();
+        if flags & 0x20 != 0 {
+            let mut current = String::new();
+            for word in line.split_ascii_whitespace() {
+                let separator = if current.is_empty() { "" } else { " " };
+                let advance = crate::font::text_width(&current)
+                    + crate::font::text_width(separator) + crate::font::text_width(word);
+                if !current.is_empty() && advance > width {
+                    lines.push(std::mem::take(&mut current));
+                }
+                if !current.is_empty() { current.push(' '); }
+                current.push_str(word);
+            }
+            lines.push(current);
+        } else {
+            lines.push(line.to_owned());
+        }
+        for line in lines {
+            let mut x = left;
+            let y = top.saturating_add(height as i32);
+            for ch in line.chars() {
+                let (glyph, bearing, advance) = crate::font::proportional(ch);
+                let gx = x.saturating_sub(bearing as i32);
+                for (row, glyph_bits) in glyph.into_iter().enumerate() {
+                    let py = y.saturating_add(row as i32);
+                    if py < 0 || py as u32 >= bitmap.height
+                        || (!no_clip && (py < top || py >= bottom)) { continue; }
+                    let row = if bitmap.top_down { py as u32 } else { bitmap.height - 1 - py as u32 };
+                    for column in 0..8 {
+                        if glyph_bits & (0x80 >> column) == 0 { continue; }
+                        let px = gx.saturating_add(column);
+                        if px < 0 || px as u32 >= bitmap.width
+                            || (!no_clip && (px < left || px >= right)) { continue; }
+                        let px = px as u32;
+                        // CreateDIBSection checked pitch * height and allocated that span.
+                        let at = bits + row * bitmap.pitch + px / 8;
+                        let bit = 0x80 >> (px % 8);
+                        let old = cpu.mem.read_u8(at);
+                        cpu.mem.write_u8(at, if ink { old | bit } else { old & !bit });
+                    }
+                }
+                x = x.saturating_add(advance as i32);
+            }
+            height += FONT_LINE_HEIGHT;
+        }
+    }
+    Some(height)
+}
+
 /// The device of the surface: the game draws its text in it.
 fn get_dc(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 2);
@@ -762,7 +859,7 @@ fn call_back(cpu: &mut Cpu, function: u32, args: &[u32]) -> bool {
         cpu.push_u32(*arg);
     }
     cpu.push_u32(BACK);
-    let back = crate::run_guest(cpu, function);
+    let back = crate::call_guest(cpu, function);
     back == BACK
 }
 

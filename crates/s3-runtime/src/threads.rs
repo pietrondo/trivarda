@@ -36,8 +36,13 @@ pub enum Wait {
     SleepUntil(Instant),
     /// An event of the game.
     Event { handle: u32, deadline: Option<Instant> },
-    /// One of some handles, or all of them.
-    Multiple { handles: Vec<u32>, all: bool, deadline: Option<Instant> },
+    /// One or all of some handles, with optional window queue input.
+    Multiple {
+        handles: Vec<u32>,
+        all: bool,
+        deadline: Option<Instant>,
+        wake_mask: Option<u32>,
+    },
     /// The end of another thread.
     Thread { handle: u32 },
     /// The thread leaves for good.
@@ -68,13 +73,25 @@ struct GuestThread {
     stack_top: u32,
     stack_bottom: u32,
     wait: Option<Wait>,
+    /// What keeps the thread its turn: its critical sections and the
+    /// procedures the runtime called for it.
+    held: u32,
 }
 
-/// An event of the game: manual or automatic, signaled or not.
+/// What an object of the game the threads wait for is.
+enum Sync {
+    /// An event: manual or automatic, signaled or not.
+    Event { manual: bool, signaled: bool },
+    /// A semaphore: the places it still has, and the most it can have.
+    Semaphore { count: u32, max: u32 },
+    /// A mutex: the thread that has it and how many times it took it.
+    Mutex { owner: u32, depth: u32 },
+}
+
+/// An object of the game the threads wait for, with its handle.
 struct Event {
     handle: u32,
-    manual: bool,
-    signaled: bool,
+    sync: Sync,
 }
 
 /// The threads of the game and the events they wait for.
@@ -98,23 +115,78 @@ impl Threads {
 
     /// Makes an event of the game.
     pub fn new_event(&mut self, manual: bool, initial: bool) -> u32 {
-        let handle = EVENT_BASE + self.events.len() as u32;
-        self.events.push(Event {
-            handle,
+        self.add(Sync::Event {
             manual,
             signaled: initial,
-        });
+        })
+    }
+
+    /// Makes a semaphore of the game with the places it starts with.
+    pub fn new_semaphore(&mut self, initial: u32, max: u32) -> u32 {
+        self.add(Sync::Semaphore {
+            count: initial.min(max),
+            max,
+        })
+    }
+
+    /// Makes a mutex of the game: it is the thread's from the start, or
+    /// of nobody when the thread is zero.
+    pub fn new_mutex(&mut self, owner: u32) -> u32 {
+        self.add(Sync::Mutex {
+            owner,
+            depth: u32::from(owner != 0),
+        })
+    }
+
+    /// Puts an object the threads wait for in the list and gives it its
+    /// handle.
+    fn add(&mut self, sync: Sync) -> u32 {
+        let handle = EVENT_BASE + self.events.len() as u32;
+        self.events.push(Event { handle, sync });
         handle
     }
 
     /// Gives or takes away the signal of an event.
     pub fn set_event(&mut self, handle: u32, signaled: bool) {
         if let Some(event) = self.events.iter_mut().find(|event| event.handle == handle) {
-            event.signaled = signaled;
+            if let Sync::Event { signaled: current, .. } = &mut event.sync {
+                *current = signaled;
+            }
         }
     }
 
-    /// Says if a handle is an event of the game.
+    /// Gives the places of a semaphore back: the answer is how many it
+    /// had before, or nothing when the handle is not a semaphore.
+    pub fn release_semaphore(&mut self, handle: u32, count: u32) -> Option<u32> {
+        let event = self.events.iter_mut().find(|event| event.handle == handle)?;
+        match &mut event.sync {
+            Sync::Semaphore { count: places, max } => {
+                let previous = *places;
+                *places = places.saturating_add(count).min(*max);
+                Some(previous)
+            }
+            _ => None,
+        }
+    }
+
+    /// Lets a mutex go: the answer says if the thread had it.
+    pub fn release_mutex(&mut self, handle: u32, thread: u32) -> bool {
+        match self.events.iter_mut().find(|event| event.handle == handle) {
+            Some(event) => match &mut event.sync {
+                Sync::Mutex { owner, depth } if *owner == thread => {
+                    *depth -= 1;
+                    if *depth == 0 {
+                        *owner = 0;
+                    }
+                    true
+                }
+                _ => false,
+            },
+            None => false,
+        }
+    }
+
+    /// Says if a handle is an event, a semaphore or a mutex of the game.
     pub fn is_event(&self, handle: u32) -> bool {
         self.events.iter().any(|event| event.handle == handle)
     }
@@ -124,31 +196,55 @@ impl Threads {
         self.list.iter().any(|thread| thread.handle == handle)
     }
 
-    /// Takes the signal of an event: an automatic one loses it.
-    pub fn take_event(&mut self, handle: u32) -> bool {
+    /// Takes what a handle stands for, when it is ready: an automatic
+    /// event loses its signal, a semaphore loses a place, a mutex goes to
+    /// the thread that waits for it.
+    pub fn take(&mut self, handle: u32, thread: u32) -> bool {
         match self.events.iter_mut().find(|event| event.handle == handle) {
-            Some(event) if event.signaled => {
-                if !event.manual {
-                    event.signaled = false;
+            Some(event) => match &mut event.sync {
+                Sync::Event { manual, signaled } => {
+                    if !*signaled {
+                        return false;
+                    }
+                    if !*manual {
+                        *signaled = false;
+                    }
+                    true
                 }
-                true
-            }
-            _ => false,
+                Sync::Semaphore { count, .. } => {
+                    if *count == 0 {
+                        return false;
+                    }
+                    *count -= 1;
+                    true
+                }
+                Sync::Mutex { owner, depth } => {
+                    if *owner == thread {
+                        *depth += 1;
+                        return true;
+                    }
+                    if *owner != 0 {
+                        return false;
+                    }
+                    *owner = thread;
+                    *depth = 1;
+                    true
+                }
+            },
+            None => false,
         }
     }
 
     /// Says if what a handle stands for is ready for a wait.
-    pub fn ready(&self, handle: u32) -> bool {
-        if let Some(event) = self.events.iter().find(|event| event.handle == handle) {
-            event.signaled
-        } else {
-            self.thread_finished(handle)
+    pub fn ready(&self, handle: u32, thread: u32) -> bool {
+        match self.events.iter().find(|event| event.handle == handle) {
+            Some(event) => match &event.sync {
+                Sync::Event { signaled, .. } => *signaled,
+                Sync::Semaphore { count, .. } => *count > 0,
+                Sync::Mutex { owner, .. } => *owner == 0 || *owner == thread,
+            },
+            None => self.thread_finished(handle),
         }
-    }
-
-    /// Takes the signal of a handle that is ready.
-    pub fn take(&mut self, handle: u32) {
-        self.take_event(handle);
     }
 
     /// Says if a thread has finished.
@@ -210,6 +306,7 @@ pub fn run_with(cpu: &mut Cpu, entry: u32, run_guest: fn(&mut Cpu, u32) -> u32) 
         stack_top: cpu.stack_top,
         stack_bottom: cpu.stack_bottom,
         wait: None,
+        held: cpu.held,
     };
     cpu.threads.list.push(main);
     loop {
@@ -286,6 +383,8 @@ fn enter(cpu: &mut Cpu, index: usize) {
     cpu.stack_top = thread.stack_top;
     cpu.stack_bottom = thread.stack_bottom;
     cpu.thread_id = thread.id;
+    cpu.held = thread.held;
+    cpu.slice = 0;
     cpu.yielded = false;
     cpu.waiting = None;
     cpu.redirect = None;
@@ -307,6 +406,7 @@ fn leave(cpu: &mut Cpu, index: usize) {
     thread.flags = cpu.flags;
     thread.tls = std::mem::take(&mut cpu.tls);
     thread.fpu = std::mem::replace(&mut cpu.fpu, Fpu::new());
+    thread.held = cpu.held;
     if cpu.yielded {
         thread.ip = cpu.resume_ip;
         thread.wait = cpu.waiting.take();
@@ -321,6 +421,19 @@ fn leave(cpu: &mut Cpu, index: usize) {
 
 /// Lets the threads that were waiting and are ready go on.
 fn wake(cpu: &mut Cpu) {
+    wake_with(cpu, crate::window::pump);
+}
+
+fn wake_with(cpu: &mut Cpu, pump: impl FnOnce(&mut Cpu)) {
+    if cpu.threads.list.iter().any(|thread| {
+        thread.state == State::Waiting
+            && matches!(
+                &thread.wait,
+                Some(Wait::Message { .. } | Wait::Multiple { wake_mask: Some(_), .. })
+            )
+    }) {
+        pump(cpu);
+    }
     let now = Instant::now();
     for index in 0..cpu.threads.list.len() {
         if cpu.threads.list[index].state != State::Waiting {
@@ -330,7 +443,8 @@ fn wake(cpu: &mut Cpu) {
             cpu.threads.list[index].state = State::Runnable;
             continue;
         };
-        let Some(value) = ready(cpu, &wait, now) else {
+        let id = cpu.threads.list[index].id;
+        let Some(value) = ready(cpu, &wait, now, id) else {
             continue;
         };
         let thread = &mut cpu.threads.list[index];
@@ -345,7 +459,7 @@ fn wake(cpu: &mut Cpu) {
 }
 
 /// Says if what a thread waits for is there, and what the call answers.
-fn ready(cpu: &mut Cpu, wait: &Wait, now: Instant) -> Option<u32> {
+fn ready(cpu: &mut Cpu, wait: &Wait, now: Instant, thread: u32) -> Option<u32> {
     match wait {
         Wait::Message { pointer } => {
             let message = cpu.window.take()?;
@@ -355,34 +469,50 @@ fn ready(cpu: &mut Cpu, wait: &Wait, now: Instant) -> Option<u32> {
         }
         Wait::SleepUntil(at) => (now >= *at).then_some(0),
         Wait::Event { handle, deadline } => {
-            if cpu.threads.take_event(*handle) {
+            if cpu.threads.take(*handle, thread) {
                 Some(0)
             } else {
                 deadline.filter(|at| now >= *at).map(|_| 0x0000_0102)
             }
         }
-        Wait::Multiple {
-            handles,
-            all,
-            deadline,
-        } => {
-            if *all {
-                if handles.iter().all(|handle| cpu.threads.ready(*handle)) {
-                    for handle in handles {
-                        cpu.threads.take(*handle);
-                    }
-                    return Some(0);
-                }
-            } else if let Some(at) = handles.iter().position(|handle| cpu.threads.ready(*handle)) {
-                cpu.threads.take(handles[at]);
-                return Some(at as u32);
-            }
-            deadline.filter(|at| now >= *at).map(|_| 0x0000_0102)
+        Wait::Multiple { handles, all, deadline, wake_mask } => {
+            ready_multiple(cpu, handles, *all, *wake_mask, thread)
+                .or_else(|| deadline.filter(|at| now >= *at).map(|_| 0x0000_0102))
         }
         Wait::Thread { handle } => cpu.threads.thread_finished(*handle).then_some(0),
         // The thread leaves: it is not waiting any more.
         Wait::Exit => Some(0),
     }
+}
+
+/// The same wait ordering is used both on entry and after a blocked thread wakes.
+pub(crate) fn ready_multiple(
+    cpu: &mut Cpu,
+    handles: &[u32],
+    all: bool,
+    wake_mask: Option<u32>,
+    thread: u32,
+) -> Option<u32> {
+    let input = wake_mask.is_some_and(|mask| cpu.window.has_wait_input(mask));
+    if all {
+        if (wake_mask.is_none() || input)
+            && handles.iter().all(|handle| cpu.threads.ready(*handle, thread))
+        {
+            for handle in handles {
+                cpu.threads.take(*handle, thread);
+            }
+            return Some(0);
+        }
+    } else {
+        if let Some(at) = handles.iter().position(|handle| cpu.threads.ready(*handle, thread)) {
+            cpu.threads.take(handles[at], thread);
+            return Some(at as u32);
+        }
+        if input {
+            return Some(handles.len() as u32);
+        }
+    }
+    None
 }
 
 /// Makes a thread, with its own stack and its own block of the thread.
@@ -426,6 +556,7 @@ pub fn create(cpu: &mut Cpu, start: u32, param: u32, flags: u32, id_pointer: u32
         stack_top: top,
         stack_bottom: bottom,
         wait: None,
+        held: 0,
     });
     if id_pointer != 0 {
         cpu.mem.write_u32(id_pointer, id);
@@ -447,6 +578,73 @@ mod tests {
     const MAIN: u32 = 0x0040_1000;
     const MAIN_AFTER: u32 = 0x0040_1100;
     const WORKER: u32 = 0x0040_2000;
+
+    fn message_wait_guest(cpu: &mut Cpu, start: u32) -> u32 {
+        match start {
+            MAIN => {
+                let event = cpu.threads.new_event(false, false);
+                let handles = cpu.mem.alloc(4);
+                cpu.mem.write_u32(handles, event);
+                // A keyboard message cannot satisfy QS_MOUSEBUTTON.
+                cpu.window.push(crate::window::Message {
+                    hwnd: 0, message: 0x0100, wparam: 0x41, lparam: 0,
+                });
+                create(cpu, WORKER, 0, 0, 0);
+                for value in [0x0004, u32::MAX, 0, handles, 1, MAIN_AFTER] {
+                    cpu.push_u32(value);
+                }
+                crate::win32::call_import(cpu, "user32.dll", "MsgWaitForMultipleObjects");
+                assert!(cpu.yielded);
+                assert!(cpu.waiting.is_some());
+                YIELD
+            }
+            WORKER => {
+                cpu.window.push(crate::window::Message {
+                    hwnd: 0, message: 0x0204, wparam: 2, lparam: 0,
+                });
+                THREAD_BACK
+            }
+            MAIN_AFTER => {
+                assert_eq!(cpu.r(Reg::Eax), 1);
+                assert_eq!(cpu.window.waiting(), 2);
+                assert_eq!(cpu.window.take().unwrap().message, 0x0100);
+                assert_eq!(cpu.window.take().unwrap().message, 0x0204);
+                MAIN_AFTER
+            }
+            _ => panic!("unexpected guest continuation {start:#x}"),
+        }
+    }
+
+    #[test]
+    fn launcher_input_wakes_get_message_while_a_worker_can_run() {
+        let mut cpu = cpu();
+        let pointer = cpu.mem.alloc(32);
+        create(&mut cpu, 0x0040_1000, 0, 0, 0);
+        create(&mut cpu, 0x0040_2000, 0, 0, 0);
+        cpu.threads.list[0].state = State::Waiting;
+        cpu.threads.list[0].wait = Some(Wait::Message { pointer });
+        assert_eq!(cpu.threads.list[1].state, State::Runnable);
+
+        wake_with(&mut cpu, |cpu| {
+            cpu.window.push(crate::window::Message {
+                hwnd: 0x0001_0001,
+                message: 0x0100,
+                wparam: 0x70,
+                lparam: 1,
+            });
+        });
+
+        assert_eq!(cpu.threads.list[0].state, State::Runnable);
+        assert_eq!(cpu.threads.list[0].regs[Reg::Eax.index()], 1);
+        assert_eq!(cpu.mem.read_u32(pointer + 4), 0x0100);
+        assert_eq!(cpu.mem.read_u32(pointer + 8), 0x70);
+        assert_eq!(cpu.threads.list[1].state, State::Runnable);
+    }
+
+    #[test]
+    fn msg_wait_infinite_yields_and_resumes_for_matching_input() {
+        assert_eq!(run_with(&mut cpu(), MAIN, message_wait_guest), MAIN_AFTER);
+    }
 
     /// The order the threads of the first test did their work in.
     static TURN_LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
@@ -543,7 +741,7 @@ mod tests {
                 // any more: it was an automatic one.
                 let event = cpu.mem.read_u32(EVENT_SLOT);
                 assert_eq!(cpu.r(Reg::Eax), 0);
-                assert!(!cpu.threads.ready(event));
+                assert!(!cpu.threads.ready(event, cpu.thread_id));
                 0
             }
             _ => 0,

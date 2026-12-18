@@ -101,7 +101,7 @@ impl Memory {
         let heap_end = tib - 0x1000;
         // The heap takes the upper half of what is free, so it never sits
         // over the module the player of the game loaded there.
-        let heap_size = ((heap_end - base) / 2).min(0x2000_0000);
+        let heap_size = ((heap_end - base) / 2).min(0x4000_0000);
         let heap_base = heap_end - heap_size;
         // The stacks of the threads start just under the stack of the
         // main thread and go down, one after the other.
@@ -427,6 +427,8 @@ pub struct Cpu {
     pub ddraw: ddraw::Ddraw,
     /// The state of DirectSound.
     pub dsound: dsound::Dsound,
+    /// The state of DirectPlay: the player of the game and its messages.
+    pub dplay: dplay::Dplay,
     /// The windows of the game and the messages that come to them.
     pub window: window::Window,
     /// The stack of the coprocessor of the numbers.
@@ -458,6 +460,12 @@ pub struct Cpu {
     pub waiting: Option<threads::Wait>,
     /// Where the thread goes on when its wait is over.
     pub resume_ip: u32,
+    /// What keeps the thread its turn while it is above zero: the
+    /// critical sections it holds and the procedures the runtime called
+    /// for it. The runtime never takes the processor away from it then.
+    pub held: u32,
+    /// How many calls of the system the thread made in this turn.
+    pub slice: u32,
     /// The threads of the game and the events they wait for.
     pub threads: threads::Threads,
     /// The timers the game set with timeSetEvent.
@@ -480,6 +488,7 @@ impl Cpu {
             tls: Vec::new(),
             ddraw: ddraw::Ddraw::new(),
         dsound: dsound::Dsound::new(),
+        dplay: dplay::Dplay::new(),
             window: window::Window::new(),
             fpu: fpu::Fpu::new(),
             registry: registry::Registry::new(),
@@ -496,6 +505,8 @@ impl Cpu {
             yielded: false,
             waiting: None,
             resume_ip: 0,
+            held: 0,
+            slice: 0,
             threads: threads::Threads::new(),
             timers: timers::Timers::new(),
         };
@@ -1307,6 +1318,16 @@ pub(crate) static GUEST_RUN_LOCK: Mutex<()> = Mutex::new(());
 /// Says where the dispatcher of the translated program is.
 pub fn set_guest_run(dispatcher: GuestRun) {
     *GUEST_RUN.lock().unwrap() = Some(dispatcher);
+}
+
+/// Calls a procedure of the game for the runtime: the thread keeps its
+/// turn until the procedure comes back. The runtime waits for the answer
+/// with its own frames open, so no other thread may take the processor.
+pub fn call_guest(cpu: &mut Cpu, start: u32) -> u32 {
+    cpu.held += 1;
+    let back = run_guest(cpu, start);
+    cpu.held -= 1;
+    back
 }
 
 /// Runs the code of the game from an address, until it returns.

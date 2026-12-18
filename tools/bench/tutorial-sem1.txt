@@ -1,0 +1,21 @@
+# Click Tutorial in the 800x600 menu and watch the loading screen.
+# The timeout stops the run if the game keeps going without ending.
+timeout 22s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 100ms
+screenshot a
+wait 200ms
+screenshot b
+wait 300ms
+screenshot c
+wait 5s
+screenshot d
+wait 10s
+screenshot last

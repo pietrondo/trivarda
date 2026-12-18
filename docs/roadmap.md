@@ -54,6 +54,20 @@ that is being worked on comes first.
       object of the class of DirectPlay and the one of the lobby, and
       the lobby gives the game the settings of a connection of DirectX
       3. No address to play at, no other player.
+- [ ] The loop of the network of the game: the player the game creates
+      comes back to it as a system message and a click on Tutorial now
+      wakes the thread of the messages, ends the menu threads, starts
+      the threads of the game and the semaphore `0x910F` (its count is
+      zero) keeps the thread that reads the map waiting. The recompiler
+      learned `jcxz`, `jecxz` and `loop`, the memory of the guest grew
+      to `0x7F80_0000` (heap up to `0x4000_0000`) and the chain of the
+      handlers of the exceptions is the one of the thread that raises
+      (`cpu.tib()`). With the state of the view at 0 (not 3, an open
+      question) the tutorial loads, draws the picture of loading at
+      640x480 and stops: `t6` comes back from the CRT lock `0x0061E75B`
+      and the `ret` takes `1` from the stack (`unsupported instruction
+      at 0x00000001`). The state 3 does not start the tutorial on the
+      click yet.
 - [x] DirectInput: `LoadLibraryA` with `dinput.dll` and
       `GetProcAddress` with `DirectInputCreateA` are answered, the
       devices are built in the memory of the guest and nothing is ever
@@ -820,6 +834,43 @@ translated C library find the `catch`.
     (160, 496) or `Exit Game` (160, 556) changes nothing either: what
     the game does with the hit is not proven yet and nothing was
     changed for it.
+
+46. `CoInitializeEx` is in the tables of the runtime, with the two
+    arguments of the call and the answer 0 (`S_OK`). The game asks for
+    it at run time and not with the import table: `0x005B6392` and
+    `0x005B8F66` call `GetProcAddress(ole32, "CoInitializeEx")`, call the
+    address with `(0, 0)` when it is there and `ole32!CoInitialize(0)`
+    when it is not (`FUN_005b6160` and `FUN_005b8d40`); the answer is
+    not looked at, and the game only counts the call at `+0x40` of its
+    object (`iCoInitOpen`). In the trace of `tutorial-sem1` the runtime
+    answers zero at lines 22424, 22645 and 23075, and the game takes
+    `CoInitialize` at 22425, 22646 and 23076. The name is not given to
+    `GetProcAddress` yet: the trampoline of a name asked at run time is
+    made by the translator, as it was for `DirectSoundCreate`. Nothing
+    was run with the new entry: the runtime has 99 unit tests and one
+    integration test, and the new one is
+    `co_initialize_ex_takes_two_arguments_and_answers_ok`.
+
+47. The translated game gives `CoInitializeEx` to `GetProcAddress` and the
+    `jcxz` translation is proven by the bench. The recompiler registers
+    the name with a trampoline of its own in
+    `crates/s3-recomp/src/codegen.rs` (as it did for `DirectSoundCreate`);
+    in `tutorial-sem1` of 18 December (fresh data folder
+    `target/bench/data-bunny`, script `tools/bench/tutorial-sem1.txt`) the
+    game asks for it at `0x005B8F72` and `0x005B639E` and calls the answer
+    with `(0, 0)`: `ole32.dll!CoInitializeEx [0, 0]` at `0x005B8F7A`
+    (t1) and `0x005B63A8` (t2, t3). The translated block `bb_005C3E1C`
+    has the `jcxz` at `0x005C3E27` as a branch and no call to
+    `s3_runtime::unsupported`; the run no longer stops on `unsupported
+    instruction at 0x005C3E27` and ends `status: completed`, `last_address
+    0x004631C9`, 4 frames, 17.77 s, exit 0, no log. `b.png` to `stop.png`
+    are the menu again (same hash as `menu.png`), so the tutorial terrain
+    is still not drawn; the loading threads `t4`, `t5` and `t6` of the
+    earlier run are not listed at the end (t1 waits in its message loop,
+    t2 and t3 wait at `0x004631E1` on `[0x9104,0x9108,0x9109]` and
+    `[0x910A,0x9102,0x9105]`). No runtime block follows this run. Tests:
+    12 launcher, 15 recompiler, 116 runtime unit and one integration
+    (144).
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

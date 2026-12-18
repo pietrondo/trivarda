@@ -19,6 +19,19 @@ surface on the CPU, pixel by pixel. Nothing of it needs a graphics card.
 That is good news for a recomp: the picture is a rectangle of bytes we can
 take and show in any window, at any size.
 
+## Tutorial text
+
+The tutorial draws its captions into a top-down monochrome DIB selected into
+a compatible GDI device context. The game composites that mask onto the
+map itself. The runtime keeps the DIB alive across `DeleteDC`, draws the
+text into the selected bitmap, and returns the laid-out height from
+`DrawTextA`. `GdiFlush` succeeds because drawing is synchronous.
+
+The DirectDraw text path used by the menu is separate. A local Windows
+diagnostic run showed the English welcome caption and advanced once, to
+the F1 screen-mode instruction. Finishing the first in-game objective is
+not yet verified.
+
 ## What the community did
 
 Two projects patch the original program, and both show what is possible:

@@ -2,6 +2,226 @@
 
 ## Not released yet
 
+- `CoInitializeEx` is now a name the translated game gives to
+  `GetProcAddress`. `crates/s3-recomp/src/codegen.rs` makes a trampoline
+  (`dyn_co_initialize_ex`) that calls
+  `s3_runtime::win32::call_import(cpu, "ole32.dll", "CoInitializeEx")` and
+  registers the symbol; the new test
+  `co_initialize_ex_has_a_trampoline_and_a_symbol_of_its_own` checks the
+  trampoline and that the address differs from `DirectInputCreateA`. In
+  the bench `tutorial-sem1` of 18 December (`tools/bench/tutorial-sem1.txt`,
+  fresh data folder `target/bench/data-bunny`) the game asks for the name
+  at `0x005B8F72` and `0x005B639E` and calls the answer with `(0, 0)`:
+  `ole32.dll!CoInitializeEx [0, 0]` at `0x005B8F7A` (t1) and at
+  `0x005B63A8` (t2, t3), in place of the `CoInitialize` fallback of the
+  earlier trace. The same build translates the `jcxz` at `0x005C3E27` and
+  `0x005C3E2F` as branches and the translated block `bb_005C3E1C` has no
+  call to `s3_runtime::unsupported`: the run no longer stops with
+  `unsupported instruction at 0x005C3E27` and reaches `status: completed`,
+  `last_address 0x004631C9`, 4 frames, 17.77 s, exit 0. The screenshots
+  show the menu again after the click (`b.png` to `stop.png` have the menu
+  hash), so the tutorial terrain is still not drawn. Tests: 12 launcher,
+  15 recompiler, 116 runtime unit and one integration (144).
+- The native Windows tutorial now presents the map and its units. InterlockedExchange
+  pops two arguments, not three; a regression test checks that the saved caller word
+  remains on the stack. The original stop at 0x00000001 no longer occurs.
+- The system subset of FormatMessageA supplies the ANSI message buffer for the
+  observed message IDs 0 and 2, and returns errors for unsupported requests.
+  This gets past the null message read at 0x006136A3; the tutorial still stops
+  later in C++ exception handling at 0x00623C68.
+- DirectDraw BltFast now places each tile at its destination coordinates and
+  bounds the copy to both surfaces. A Windows bench replay showed eight frames:
+  the map replaced the stale intro artwork on the right, but the terrain still
+  had scanline artifacts. The tutorial is not yet playable. Runtime and
+  recompiler suites: 119 tests passed.
+
+- `CoInitializeEx` is in the tables of `crates/s3-runtime/src/win32.rs`:
+  the call takes two arguments and answers 0 (`S_OK`), the way
+  `CoInitialize` does with one. The game asks for it at run time and
+  not with the import table: `0x005B6392` and `0x005B8F66` call
+  `GetProcAddress(ole32, "CoInitializeEx")`, call the address with
+  `(0, 0)` when it is there and `ole32!CoInitialize(0)` when it is
+  not (`FUN_005b6160` and `FUN_005b8d40`); the answer is not looked
+  at, and the game only counts the call at `+0x40` of its object
+  (`iCoInitOpen`). In the trace of `tutorial-sem1` the runtime answers
+  zero at lines 22424, 22645 and 23075, and the game takes
+  `CoInitialize` at 22425, 22646 and 23076. The name is not given to
+  `GetProcAddress` yet: the trampoline of a name asked at run time is
+  made by the translator, as it was for `DirectSoundCreate`. The
+  runtime has 99 unit tests and one integration test; the new one is
+  `co_initialize_ex_takes_two_arguments_and_answers_ok`.
+- The mutex and the semaphore of the game have their own handles and
+  their own rules. The shim of `crates/s3-runtime/src/win32.rs` gave one
+  number (`0x9000`) to both `CreateMutexA` and `CreateSemaphoreA` and
+  `WaitForSingleObject` did not know it: the wait answered `0x102` (the
+  timeout) and `0x0060C060` took the timeout as an error
+  (`0x00610BA0(0x6E)`), so the game threw and called `ExitProcess`.
+  In `crates/s3-runtime/src/threads.rs` a wait now takes what it waits
+  for: an event loses its signal, a semaphore loses one place of its
+  count, a mutex passes to the thread that waits (recursively, with a
+  depth). `CreateSemaphoreA` keeps `lInitialCount` and
+  `lMaximumCount`; `ReleaseSemaphore` puts the places back, writes the
+  count it had in `lpPreviousCount` and wakes the thread that waits;
+  `CreateMutexA` makes the caller the owner when `bInitialOwner` is
+  set, and `ReleaseMutex` frees the mutex only for that owner. A wait
+  that finds nothing to take gives its turn and answers `0x102` when
+  the time is over. Both calls are in the tables of the imports. The
+  runtime has 98 unit tests and one integration test; the new ones are
+  `a_mutex_and_a_semaphore_have_a_handle_each`,
+  `a_wait_on_a_mutex_answers_at_once`,
+  `a_semaphore_with_no_place_makes_the_wait_stop`,
+  `a_release_gives_the_place_of_the_semaphore_and_wakes` and
+  `the_game_can_release_its_mutex`.
+  In the bench (`tutorial-sem1`) the click on Tutorial no longer ends
+  with `ExitProcess`: the game creates the semaphore with count zero
+  (`CreateSemaphoreA [0, 0, 1, 0]` at line 27905), `t6` asks for it
+  with `WaitForSingleObject(0x910F, 300000)` at line 28323 and stays
+  waiting until the end of the run, and no `ReleaseSemaphore` is called
+  in the whole trace. The thread of the picture (`t5`) goes on: the
+  game makes a new primary surface of 640x480 at line 28408 and
+  `c.png` is 640x480 and black (first 12 hex digits of the sha256
+  `26E09E018F28`), while `menu.png`, `b.png` and `stop.png` are
+  still the menu (`95EDE7C7BF4C`) and `a.png` is `70414675C4BF`. The
+  run stops after 5.58 s on a new block: `unsupported instruction at
+  0x005C3E27`, last address `0x005C3E1C`, `t5`. The bytes there are
+  `67 E3 02` and Capstone reads them as `jcxz 0x005C3E2C` (and
+  `67 E3 22` as `jcxz` at `0x005C3E54`); in that run
+  `crates/s3-recomp/src/codegen.rs` had the arm for `jecxz` only, so
+  the translated block `bb_005C3E1C` called
+  `s3_runtime::unsupported` (`part_11/src/lib.rs:68902` in the build
+  of the bench). The function is the copy of the game `0x005C3D60`,
+  called for the new surface. At 10:35 the recompiler of the working
+  tree learned `jcxz` next to `jecxz` (`crates/s3-recomp/src/codegen.rs`,
+  `crates/s3-recomp/src/analyze.rs`) and at 10:36 `part_11` was made
+  again without that call; no run after this change was made here, so
+  the bench above holds for what it showed.
+  The older block `0x005FAAB5` (the table of the texts
+  `[0x007A8010]` zero) is no longer reached.
+  The recompiler learned `loop` the same way: `crates/s3-recomp/src/analyze.rs`
+  lists `loop`, `loope` and `loopne` with the jumps, so the target of a
+  `loop` is a block of its own (the test
+  `the_loop_goes_back_to_a_block_of_its_own`; 14 tests in `s3-recomp`).
+  At `0x005C3E52` a `loop` goes back to `0x005C3E40` (`fild qword [esi]`),
+  and the block `bb_005C3E40` did not exist (`unsupported instruction at
+  0x005C3E40` in the run `tutorial-watch18`).
+  The heap of the guest has a larger cap and the guest more memory: in
+  `crates/s3-runtime/src/lib.rs` the cap of the heap is `0x4000_0000`, and
+  `crates/s3-launcher/src/setup.rs` (`MAIN_SRC`) gives the processor a
+  memory up to `0x7F80_0000`, below the sentinels the runtime keeps at
+  `0x7FFF_xxxx` (`YIELD` `0x7FFF_FF01`, `THREAD_BACK` `0x7FFF_FE00`, `BACK`
+  `0x7FFF_FF00`, the symbols of the surfaces at `0x7FFF_0010`). The old top
+  left the heap 258 MB and the game ran out of it while it mapped the 92
+  files of `GFX` (233 MB): `MapViewOfFile asks 11927271 bytes, room left
+  6547352` in `tutorial-watch19`.
+  In the bench `tutorial-watch20` the click on Tutorial goes on, with a
+  change in the working build only (`bb_004930EE` in
+  `part_04/src/lib.rs` stores 0 instead of 3 at `[esi+260]`, the state of
+  the view; the translation does not have it): `t5` maps the files of
+  `GFX`, makes the surface of 640x480, draws and presents the picture of
+  loading (640x480, the helmets; sha256 starting with `59D296C56014`), and
+  is found in `0x0054C940` at the end of the 22 s. `0x0054C940` is the
+  linear search of the palette of the software renderer
+  (`bb_0054C2xx` in `part_08`); the last blocks are `bb_0054C969` and
+  `bb_0054C970`.
+  In `tutorial-watch21` (without trace, 11.13 s) and `tutorial-watch22`
+  (trace, 13.15 s) the run ends earlier and in another way: `t5` raises
+  the C++ exception `0xE06D7363` at `0x0061F05B` and the runtime walks
+  the chain of the handlers of the main thread `t1` (`frame 0x3FDF5CCC`,
+  on the stack of `t1`), not the one of `t5`, because `seh.rs` read the
+  head of the chain from `cpu.mem.tib()` (the block of the thread given by
+  `Memory::new`) and not from `cpu.tib`, the block of the thread that
+  runs, where the game writes `fs:[0]`. The handlers `0x00652637`,
+  `0x0062F2D0` and `0x006527AA` do not take it as theirs, and the game
+  calls `MessageBoxA(0, 0x3FE1FBD1, 0x7A43DC, 0x1010)` at `0x0060F26C`
+  and `ExitProcess(0xFFFFFFFF)` at `0x0061F14C`. `seh::raise` and
+  `seh::unwind` now read and write the chain in `cpu.tib()`; the runtime
+  has 100 tests and the new one is
+  `the_chain_of_the_handlers_is_the_one_of_the_thread_that_raises`.
+  In the bench `tutorial-watch23`, with that fix, the exception of `t5`
+  finds its own chain (`frame 0x3F2F1EB4` handler `0x00652CAA`, `frame
+  0x3F2F1F08` handler `0x00652397`, `frame 0x3F2F1F34` handler
+  `0x00633060`, which calls `RtlUnwind` and answers 0): the game goes on,
+  `t5` waits for the event `0x910E`, `t6` reads the file 48 and allocates,
+  and the run stops at 22.30 s with `unsupported instruction at
+  0x00000001` (the same stop at 26.77 s without trace in
+  `tutorial-watch24`, same stack and same history). The history ends with
+  `0x0061E75B`, the end of the CRT lock `0x0061E6E3` after
+  `EnterCriticalSection(0x007E9328)`: the block enters with `esp`
+  `0x3F1F0448`, pops `edi`, `esi` and `ebx`, and the `ret` yields the
+  value `1` (then `esp` is `0x3F1F0458`). The words at `0x3F1F0458` are
+  `0x3FE20E30, 0x0, 0x3F1F0C18, 0x00643F98, 0xFFFFFFFF, 0x00555295`, not
+  a chain of returns. The cause is not known yet.
+- The threads of the game take their turn like the threads of Windows.
+  A thread that keeps calling the system and never waits gives the
+  processor to the others after `SLICE` (256) calls
+  (`crates/s3-runtime/src/win32.rs`); a thread that holds a critical
+  section, or one the runtime called a procedure of the game for, keeps
+  its turn (`Cpu::held`, `Cpu::slice`), and so does a thread whose
+  handler has just taken an exception: the dispatcher has already sent
+  it where the context says (`cpu.redirect`). The runtime has 93 tests;
+  the new ones are
+  `a_message_to_a_thread_carries_the_message_and_its_details`,
+  `a_thread_that_never_waits_gives_its_turn_after_a_slice` and
+  `a_thread_sent_elsewhere_does_not_give_its_turn`. Without the rule the
+  thread of the view (`t3`) kept the processor in the loop of
+  `0x004940CE` until the end of the run and the thread of the messages
+  (`t1`) and the one of the network (`t2`) never ran again after the
+  click.
+  In the bench the click on Tutorial now goes on: the message `0x801`
+  that the wrapper `0x0060F480` posts to the thread 1 wakes `t1`, the
+  two threads of the menu end (`t2` with `CoUninitialize`, `t3`
+  after `PostMessageA(0x00010000, 0x803, 0, 0)`) and the main thread
+  opens the window `0x00010000` and makes three threads more (`t4`,
+  `t5`, `t6`). There the run stops on the handle of a semaphore:
+  `CreateMutexA` (`0x0060CA6C`) and `CreateSemaphoreA`
+  (`0x0060C7E1`) both answer the same number `0x9000`, the runtime
+  does not know it and `WaitForSingleObject(0x9000, 300000)` answers
+  `0x102`; `0x0060C060` with its second argument set takes the
+  timeout as an error and throws (`0x00610BA0`, code `0x6E`), no
+  handler takes the exception and the C library shows `MessageBoxA`
+  and calls `ExitProcess(0xFFFFFFFF)`. The state stays 4, the game
+  sends no message (`Send` is never called) and the screen is still the
+  menu.
+- The loop of the network of the game hears its player. The shim of
+  DirectPlay keeps the messages of a session with one player
+  (`crates/s3-runtime/src/dplay.rs`): `CreatePlayer` (slot 6) writes the
+  number 1 and puts in the queue the system message
+  `DPSYS_CREATEPLAYERORGROUP` (32 bytes, `dwPlayerType` 1, `dpId` 1, the
+  name `Player`), `Send` (slot 26) copies the message the game sends at
+  the end of the queue, `GetMessageCount` (slot 17) writes the length of
+  the queue and `Receive` (slot 25) takes the first message: it writes
+  its bytes and its size where the wrapper `0x005C1380` passes them
+  (`args[4]` and `args[5]`), the one who sent it (`args[1]`, zero for
+  the messages that DirectPlay makes) and the player it goes to
+  (`args[2]`). There is nobody else in the session, so the messages the
+  game sends come back to it. The runtime has 90 tests; the three new
+  ones are `the_player_the_game_creates_comes_back_in_a_system_message`,
+  `a_message_the_game_sends_waits_in_the_order_it_was_sent` and
+  `a_message_bigger_than_the_place_of_the_game_waits`.
+  In the bench the loop of the network of the game (`0x0045F4C0`) takes
+  the system message of the player once, at the start and before any
+  click: `GetMessageCount` (slot 17), then `Receive` (slot 25) at line
+  22802 of the trace of `tutorial-slice1`, then the wrapper `0x005BD490`
+  takes the road of the system messages (the slot of the sender is
+  zero) and hands the message to the dispatcher `0x005BCDC0`. The
+  handler of Tutorial (`0x004753C0`) enters later, at line 25703, and
+  no other `Receive` follows: after the click the net loop keeps
+  asking `GetMessageCount` with the session off. The game still does not
+  send its Slotinfos: `0x00470E10` returns 0 and the tick of the game
+  view (`0x004940CE`) stays at the state 4. The picture of the bench is still the menu: in
+  the run `tutorial-mark12` of 17 December the first 12 hex digits of
+  the sha256 of `menu.png`, `b.png`, `c.png`, `d.png`, `last.png` and
+  `stop.png` are `95EDE7C7BF4C`, and `a.png`, 100ms after the click,
+  is `70414675C4BF` and shows the same menu.
+- The check of the data volume (`0x004131D0`, `0x004137E0`) does not
+  depend on the type of the drive: at `0x00413840` the game compares
+  the answer of `GetDriveTypeA` with 5 and the jump is `jne +0`, a jump
+  to the next instruction, so the 3 of the shim is never compared. The
+  loop of `0x004137E0` walks the letters from `.` to `Z`, builds a path
+  and asks for its attributes with `GetFileAttributesA`; the files are
+  in the folder of the game (`S3CD1.DAT` 1 byte, `S3GOLD1.DAT` 0 bytes).
+  In the bench the check is not reached, because the state of the game
+  view stays at 4.
 - A click on the menu of the game no longer stops the run. Every entry
   of the menu is a rectangle that the game tests with `PtInRect`
   (`0x00415800`) when the mouse comes; the shim read the two words of

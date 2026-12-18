@@ -41,6 +41,7 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     // The system of objects and the registry.
     ("ole32.dll", "CoCreateGuid", 1),
     ("ole32.dll", "CoInitialize", 1),
+    ("ole32.dll", "CoInitializeEx", 2),
     ("ole32.dll", "CoUninitialize", 0),
     ("ole32.dll", "CoCreateInstance", 5),
     ("advapi32.dll", "RegOpenKeyExA", 5),
@@ -163,9 +164,10 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("kernel32.dll", "ResetEvent", 1),
     ("kernel32.dll", "PulseEvent", 1),
     ("kernel32.dll", "ReleaseSemaphore", 3),
+    ("kernel32.dll", "ReleaseMutex", 1),
     ("kernel32.dll", "WaitForSingleObject", 2),
     ("kernel32.dll", "WaitForMultipleObjects", 4),
-    ("kernel32.dll", "InterlockedExchange", 3),
+    ("kernel32.dll", "InterlockedExchange", 2),
     ("kernel32.dll", "InterlockedIncrement", 1),
     ("kernel32.dll", "InterlockedDecrement", 1),
     ("kernel32.dll", "TlsAlloc", 0),
@@ -212,7 +214,7 @@ pub const SUPPORTED: &[(&str, &str, usize)] = &[
     ("user32.dll", "SendMessageTimeoutA", 7),
     ("user32.dll", "PostThreadMessageA", 4),
     ("user32.dll", "PostQuitMessage", 1),
-    ("user32.dll", "MsgWaitForMultipleObjects", 4),
+    ("user32.dll", "MsgWaitForMultipleObjects", 5),
     ("user32.dll", "SetWindowLongA", 3),
     ("user32.dll", "GetWindowLongA", 2),
     ("user32.dll", "GetClientRect", 2),
@@ -276,6 +278,7 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("kernel32.dll", "SetEvent", 1),
     ("kernel32.dll", "PulseEvent", 1),
     ("kernel32.dll", "ReleaseSemaphore", 1),
+    ("kernel32.dll", "ReleaseMutex", 1),
     ("kernel32.dll", "SetUnhandledExceptionFilter", 0),
     ("kernel32.dll", "UnhandledExceptionFilter", 0),
     ("kernel32.dll", "RtlUnwind", 0),
@@ -301,10 +304,10 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("kernel32.dll", "VirtualFree", 1),
     ("kernel32.dll", "GlobalFree", 1),
     ("kernel32.dll", "LocalFree", 1),
-    ("kernel32.dll", "FormatMessageA", 0),
     ("kernel32.dll", "GetLogicalDrives", 0x0000_0004),
     ("kernel32.dll", "SetHandleCount", 1),
     ("ole32.dll", "CoInitialize", 0),
+    ("ole32.dll", "CoInitializeEx", 0),
     ("ole32.dll", "CoUninitialize", 0),
     ("ole32.dll", "CoCreateInstance", 0),
     ("shell32.dll", "ShellExecuteExA", 1),
@@ -336,7 +339,8 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("gdi32.dll", "SelectClipRgn", 1),
     ("gdi32.dll", "DeleteDC", 1),
     ("gdi32.dll", "TextOutA", 1),
-    ("gdi32.dll", "GdiFlush", 0),
+    // GDI operations are immediate, with no pending batch to flush.
+    ("gdi32.dll", "GdiFlush", 1),
     ("_inmm.dll", "timeBeginPeriod", 0),
     ("_inmm.dll", "timeEndPeriod", 0),
     ("_inmm.dll", "timeKillEvent", 1),
@@ -352,6 +356,9 @@ pub fn arg_count(dll: &str, name: &str) -> Option<usize> {
         .find(|(known, known_name, _)| *known == dll && *known_name == name)
         .map(|(_, _, count)| *count)
 }
+
+/// How many calls of the system a thread makes in one turn of its own.
+const SLICE: u32 = 256;
 
 /// The class of DirectDraw, the one the game asks for.
 const DIRECTDRAW_CLASS: [u8; 16] = [
@@ -378,6 +385,7 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     crate::bench::tick(cpu);
     crate::bench::note_call(dll, name);
     crate::timers::ring(cpu);
+    cpu.slice += 1;
     let count = arg_count(dll, name)
         .unwrap_or_else(|| panic!("missing import {dll}!{name}"));
     let mut args = vec![0u32; count];
@@ -411,6 +419,18 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
         // window procedure, an exception handler) resumes after the call
         // of the game that entered it, not inside it, when a message pump
         // or an input script makes that happen.
+        cpu.slice = 0;
+        cpu.resume_ip = continuation;
+        cpu.redirect = Some(crate::threads::YIELD);
+    } else if cpu.slice >= SLICE && cpu.held == 0 && cpu.redirect.is_none() {
+        // The turn of the thread is over: it stops after this call and
+        // goes on at its next turn, the way Windows takes the processor
+        // from a thread that keeps calling the system and never waits.
+        // A thread inside a critical section keeps its turn: the critical
+        // sections are not held here, so another thread must not come in.
+        // A thread the runtime called a procedure for keeps its turn too.
+        cpu.slice = 0;
+        cpu.yielded = true;
         cpu.resume_ip = continuation;
         cpu.redirect = Some(crate::threads::YIELD);
     }
@@ -443,15 +463,21 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             ));
             0
         }
+        ("kernel32.dll", "FormatMessageA") => format_system_message(cpu, args),
         ("kernel32.dll", "GetLastError") => cpu.last_error,
         ("kernel32.dll", "SetLastError") => {
             cpu.last_error = args[0];
             0
         }
-        ("kernel32.dll", "InitializeCriticalSection")
-        | ("kernel32.dll", "EnterCriticalSection")
-        | ("kernel32.dll", "LeaveCriticalSection")
-        | ("kernel32.dll", "DeleteCriticalSection") => 0,
+        ("kernel32.dll", "InitializeCriticalSection") | ("kernel32.dll", "DeleteCriticalSection") => 0,
+        ("kernel32.dll", "EnterCriticalSection") => {
+            cpu.held += 1;
+            0
+        }
+        ("kernel32.dll", "LeaveCriticalSection") => {
+            cpu.held = cpu.held.saturating_sub(1);
+            0
+        }
         ("kernel32.dll", "GetSystemTime") | ("kernel32.dll", "GetLocalTime") => {
             write_system_time(cpu, args[0]);
             0
@@ -801,7 +827,29 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             value
         }
         ("kernel32.dll", "CreateEventA") => cpu.threads.new_event(args[1] != 0, args[2] != 0),
-        ("kernel32.dll", "CreateMutexA") | ("kernel32.dll", "CreateSemaphoreA") => 0x0000_9000,
+        // The mutex belongs to the thread that asks for it, or to nobody
+        // when the game does not ask for it.
+        ("kernel32.dll", "CreateMutexA") => {
+            let owner = if args[1] != 0 { cpu.thread_id } else { 0 };
+            cpu.threads.new_mutex(owner)
+        }
+        // The semaphore starts with the places the game gives it, and
+        // with the most it can have.
+        ("kernel32.dll", "CreateSemaphoreA") => cpu.threads.new_semaphore(args[1], args[2]),
+        ("kernel32.dll", "ReleaseSemaphore") => {
+            match cpu.threads.release_semaphore(args[0], args[1]) {
+                Some(previous) => {
+                    if args[2] != 0 {
+                        cpu.mem.write_u32(args[2], previous);
+                    }
+                    1
+                }
+                None => 0,
+            }
+        }
+        ("kernel32.dll", "ReleaseMutex") => {
+            u32::from(cpu.threads.release_mutex(args[0], cpu.thread_id))
+        }
         ("kernel32.dll", "SetEvent") => {
             cpu.threads.set_event(args[0], true);
             1
@@ -861,10 +909,15 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "RtlUnwind") => {
             // The stack of the game is unwound up to the frame it is
             // given: the handlers of the frames that are left do their
-            // clean up. The arguments are the frame where the unwinding
-            // stops, the address the game comes back to, the record of
-            // the exception and the context of the dispatcher.
-            crate::seh::unwind(cpu, args[0], args[2], args[3]);
+            // clean up. Argument 3 is the optional exception record;
+            // the fourth argument is a return value, not a pointer
+            // to dispatcher context.
+            let caller = if cpu.mem.is_readable(stack, 4) {
+                cpu.mem.read_u32(stack)
+            } else {
+                cpu.eip
+            };
+            crate::seh::unwind(cpu, args[0], args[2], caller);
             0
         }
         ("kernel32.dll", "GetTimeZoneInformation") => {
@@ -911,11 +964,16 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             1
         }
         ("user32.dll", "PostThreadMessageA") => {
+            // The first argument is the thread the message goes to, then
+            // the message and its two details, as in PostMessageA.
+            // shortcut: the message goes in the one queue of the game, the
+            // one the main thread takes: it is the only thread that reads
+            // messages so far, add a queue for every thread when one does.
             cpu.window.push(window::Message {
                 hwnd: 0,
-                message: args[2],
-                wparam: args[3],
-                lparam: 0,
+                message: args[1],
+                wparam: args[2],
+                lparam: args[3],
             });
             1
         }
@@ -941,8 +999,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("user32.dll", "GetWindowLongA") => cpu.window.get_long(args[0]),
         ("user32.dll", "SetWindowLongA") => cpu.window.set_long(args[0], args[2]),
         ("user32.dll", "MsgWaitForMultipleObjects") => {
-            // Nothing else is ready: the game goes on with its own time.
-            0x0000_0102
+            window::pump(cpu);
+            wait_for_multiple_or_message(cpu, args, Some(args[4]))
         }
         ("user32.dll", "GetClientRect") => {
             if args[1] != 0 {
@@ -1017,10 +1075,27 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             _ => 0,
         },
         // The drawing of the window.
-        ("gdi32.dll", "SelectObject") | ("gdi32.dll", "GetStockObject")
+        ("gdi32.dll", "CreateCompatibleDC") => cpu.ddraw.memory_dc(),
+        ("gdi32.dll", "SelectObject") => {
+            if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
+                if cpu.ddraw.dibs.contains_key(&args[1]) {
+                    return dc.bitmap.replace(args[1]).unwrap_or(0x0000_4000);
+                }
+            }
+            // Font selection does not replace the bitmap.
+            0x0000_4000
+        }
+        ("gdi32.dll", "DeleteDC") => {
+            cpu.ddraw.memory_dcs.remove(&args[0]);
+            1
+        }
+        ("gdi32.dll", "DeleteObject") => {
+            cpu.ddraw.dibs.remove(&args[0]);
+            1
+        }
+        ("gdi32.dll", "GetStockObject")
         | ("gdi32.dll", "CreatePen") | ("gdi32.dll", "CreateFontIndirectA")
-        | ("gdi32.dll", "CreateFontA") | ("gdi32.dll", "CreateRectRgn")
-        | ("gdi32.dll", "CreateCompatibleDC") => 0x0000_4000,
+        | ("gdi32.dll", "CreateFontA") | ("gdi32.dll", "CreateRectRgn") => 0x0000_4000,
         ("gdi32.dll", "GetDeviceCaps") => match args[1] {
             0 => cpu.ddraw.width,
             1 => cpu.ddraw.height,
@@ -1035,8 +1110,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             // The height of the font, the one the text is centred with in
             // the boxes of the game.
             if args[1] != 0 {
-                cpu.mem.write_u32(args[1], 16);
-                cpu.mem.write_u32(args[1] + 4, 16);
+                cpu.mem.write_u32(args[1], crate::ddraw::FONT_LINE_HEIGHT);
+                cpu.mem.write_u32(args[1] + 4, crate::ddraw::FONT_LINE_HEIGHT);
                 cpu.mem.write_u32(args[1] + 8, 8);
             }
             1
@@ -1063,6 +1138,9 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             1
         }
         ("gdi32.dll", "SetTextColor") => {
+            if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
+                return std::mem::replace(&mut dc.colour, args[1]);
+            }
             let previous = cpu.ddraw.text_color;
             cpu.ddraw.text_color = args[1];
             previous
@@ -1088,26 +1166,67 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 let text = text_of(bytes);
                 let left = cpu.mem.read_u32(args[3]) as i32;
                 let top = cpu.mem.read_u32(args[3] + 4) as i32;
+                if cpu.ddraw.memory_dcs.contains_key(&args[0]) {
+                    let right = cpu.mem.read_u32(args[3] + 8) as i32;
+                    let bottom = cpu.mem.read_u32(args[3] + 12) as i32;
+                    if let Some(height) = crate::ddraw::draw_mono_text(
+                        cpu, args[0], [left, top, right, bottom], &text, args[4],
+                    ) {
+                        return height;
+                    }
+                }
                 crate::ddraw::draw_text(cpu, left, top, menu_label(&text));
             }
             // Nothing on the screen is moved by it.
             0
         }
         ("gdi32.dll", "CreateDIBSection") => {
-            // The picture the game draws in: a piece of memory.
-            if args[1] != 0 {
-                cpu.mem.write_u32(args[1], 40);
-                cpu.mem.write_u32(args[1] + 4, cpu.ddraw.width);
-                cpu.mem.write_u32(args[1] + 8, cpu.ddraw.height);
-                cpu.mem.write_u32(args[1] + 12, 1);
-                cpu.mem.write_u32(args[1] + 14, cpu.ddraw.bpp);
-                cpu.mem.write_u32(args[1] + 16, 0);
+            let info = args[1];
+            let out = args[3]; // ppvBits; args[4] is the optional mapping handle.
+            if out == 0 || !cpu.mem.is_readable(out, 4) {
+                cpu.last_error = 87;
+                return 0;
             }
-            let bits = allocate(cpu, cpu.ddraw.width * cpu.ddraw.height * 2, "CreateDIBSection");
-            if args[4] != 0 {
-                cpu.mem.write_u32(args[4], bits);
+            if info == 0 || !cpu.mem.is_readable(info, 40) || args[4] != 0 {
+                cpu.mem.write_u32(out, 0);
+                cpu.last_error = 87;
+                return 0;
             }
-            bits
+            let width = cpu.mem.read_u32(info + 4) as i32;
+            let height = (cpu.mem.read_u32(info + 8) as i32).unsigned_abs();
+            let bpp = u32::from(cpu.mem.read_u16(info + 14));
+            let compression = cpu.mem.read_u32(info + 16);
+            let size = (width > 0
+                && height > 0
+                && cpu.mem.read_u32(info) >= 40
+                && cpu.mem.read_u16(info + 12) == 1
+                && matches!(bpp, 1 | 4 | 8 | 16 | 24 | 32)
+                && (compression == 0 || (compression == 3 && matches!(bpp, 16 | 32))))
+            .then(|| (width as u32).checked_mul(bpp))
+            .flatten()
+            .and_then(|row| row.checked_add(31))
+            .and_then(|row| ((row / 32) * 4).checked_mul(height));
+            let Some(size) = size else {
+                cpu.mem.write_u32(out, 0);
+                cpu.last_error = 87;
+                return 0;
+            };
+            if size > cpu.mem.room().saturating_sub(15) {
+                cpu.mem.write_u32(out, 0);
+                cpu.last_error = 8; // ERROR_NOT_ENOUGH_MEMORY
+                return 0;
+            }
+            let bits = allocate(cpu, size, "CreateDIBSection");
+            cpu.mem.write_u32(out, bits);
+            let mono = (bpp == 1 && compression == 0 && args[2] == 0 && height != 0)
+                .then(|| crate::ddraw::MonoDib {
+                    width: width as u32,
+                    height,
+                    pitch: size / height,
+                    top_down: (cpu.mem.read_u32(info + 8) as i32) < 0,
+                });
+            cpu.ddraw.dibs.insert(bits, mono);
+            bits // The runtime uses the allocation address as its synthetic handle.
         }
         ("_inmm.dll", "timeSetEvent") => cpu.timers.set(args[0], args[2], args[3], args[4]),
         ("_inmm.dll", "timeKillEvent") => cpu.timers.kill(args[0]),
@@ -1547,7 +1666,7 @@ fn get_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
 /// Waits for one handle of the game: an event or the end of a thread.
 fn wait_for_single(cpu: &mut Cpu, handle: u32, ms: u32) -> u32 {
     if cpu.threads.is_event(handle) {
-        if cpu.threads.take_event(handle) {
+        if cpu.threads.take(handle, cpu.thread_id) {
             return 0;
         }
         if ms == 0 {
@@ -1578,40 +1697,45 @@ fn wait_for_single(cpu: &mut Cpu, handle: u32, ms: u32) -> u32 {
 
 /// Waits for some handles of the game.
 fn wait_for_multiple(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    wait_for_multiple_or_message(cpu, args, None)
+}
+
+/// The USER32 variant treats matching input as an extra waitable object.
+/// It does not dequeue the message: the game retrieves it separately.
+fn wait_for_multiple_or_message(cpu: &mut Cpu, args: &[u32], wake_mask: Option<u32>) -> u32 {
     let count = args[0] as usize;
     let all = args[2] != 0;
     let ms = args[3];
-    if count == 0 || count > 64 {
-        return 0x0000_0102;
+    let invalid = if wake_mask.is_some() { u32::MAX } else { 0x0000_0102 };
+    let max = if wake_mask.is_some() { 63 } else { 64 };
+    if count > max || (count == 0 && wake_mask.is_none()) {
+        return invalid;
     }
     let mut handles = Vec::with_capacity(count);
     for index in 0..count {
         let handle = cpu.mem.read_u32(args[1] + 4 * index as u32);
         if !cpu.threads.is_event(handle) && !cpu.threads.is_thread(handle) {
-            return 0x0000_0102;
+            if wake_mask.is_some() {
+                cpu.last_error = 6; // ERROR_INVALID_HANDLE.
+            }
+            return invalid;
         }
         handles.push(handle);
     }
-    if all {
-        if handles.iter().all(|handle| cpu.threads.ready(*handle)) {
-            for handle in &handles {
-                cpu.threads.take(*handle);
-            }
-            return 0;
-        }
-    } else if let Some(at) = handles.iter().position(|handle| cpu.threads.ready(*handle)) {
-        cpu.threads.take(handles[at]);
-        return at as u32;
+    let thread = cpu.thread_id;
+    if let Some(value) = crate::threads::ready_multiple(cpu, &handles, all, wake_mask, thread) {
+        return value;
     }
     if ms == 0 {
         return 0x0000_0102;
     }
-    let deadline = (ms != 0xffff_ffff).then(|| Instant::now() + Duration::from_millis(ms as u64));
+    let deadline = (ms != u32::MAX).then(|| Instant::now() + Duration::from_millis(ms as u64));
     cpu.yielded = true;
     cpu.waiting = Some(crate::threads::Wait::Multiple {
         handles,
         all,
         deadline,
+        wake_mask,
     });
     0
 }
@@ -2130,6 +2254,58 @@ fn get_file_size(cpu: &mut Cpu, args: &[u32]) -> u32 {
     result.unwrap_or(0) as u32
 }
 
+/// The system-message cases used by the guest's Windows error reporter.
+fn format_system_message(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    const FROM_SYSTEM: u32 = 0x1000;
+    const ALLOCATE_BUFFER: u32 = 0x0100;
+    const IGNORE_INSERTS: u32 = 0x0200;
+    let [flags, _, id, language, buffer, size, _, ..] = args else {
+        cpu.last_error = 87;
+        return 0;
+    };
+    if flags & FROM_SYSTEM == 0
+        || flags & !(FROM_SYSTEM | ALLOCATE_BUFFER | IGNORE_INSERTS) != 0
+    {
+        cpu.last_error = 87; // ERROR_INVALID_PARAMETER
+        return 0;
+    }
+    if !matches!(*language, 0 | 0x0400 | 0x0800 | 0x0409) {
+        cpu.last_error = 1815; // ERROR_RESOURCE_LANG_NOT_FOUND
+        return 0;
+    }
+    let text = match id {
+        0 => "The operation completed successfully.\r\n",
+        2 => "The system cannot find the file specified.\r\n",
+        3 => "The system cannot find the path specified.\r\n",
+        5 => "Access is denied.\r\n",
+        _ => {
+            cpu.last_error = 317; // ERROR_MR_MID_NOT_FOUND
+            return 0;
+        }
+    };
+    let length = text.len() as u32;
+    let destination = if flags & ALLOCATE_BUFFER != 0 {
+        if bad_pointer(cpu, *buffer, 4) != 0 || *size > 128 * 1024 {
+            cpu.last_error = 87;
+            return 0;
+        }
+        let address = cpu.mem.alloc((length + 1).max(*size));
+        cpu.mem.write_u32(*buffer, address);
+        address
+    } else {
+        if *size <= length {
+            cpu.last_error = 122; // ERROR_INSUFFICIENT_BUFFER
+            return 0;
+        }
+        if bad_pointer(cpu, *buffer, length + 1) != 0 {
+            cpu.last_error = 87;
+            return 0;
+        }
+        *buffer
+    };
+    write_string(cpu, destination, length + 1, text)
+}
+
 /// Writes a string into the buffer of the game and returns its length.
 fn write_string(cpu: &mut Cpu, buffer: u32, size: u32, text: &str) -> u32 {
     if buffer == 0 {
@@ -2506,6 +2682,30 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn msg_wait_pops_all_five_arguments_and_prefers_a_ready_event() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, cpu.mem.stack_top());
+        cpu.push_u32(0x4321_ABCD);
+        let guard = cpu.r(Reg::Esp);
+        let handle = cpu.threads.new_event(false, true);
+        let handles = cpu.mem.alloc(4);
+        cpu.mem.write_u32(handles, handle);
+        cpu.window.push(window::Message { hwnd: 0, message: 0x0204, wparam: 2, lparam: 0 });
+        for value in [0x0004, u32::MAX, 0, handles, 1, 0x0040_1000] {
+            cpu.push_u32(value);
+        }
+
+        assert_eq!(call_import(&mut cpu, "user32.dll", "MsgWaitForMultipleObjects"), 0x0040_1000);
+        assert_eq!(cpu.r(Reg::Esp), guard);
+        assert_eq!(cpu.mem.read_u32(guard), 0x4321_ABCD);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+        assert!(!cpu.threads.ready(handle, cpu.thread_id));
+        assert_eq!(cpu.window.waiting(), 1);
+        assert_eq!(dispatch(&mut cpu, "user32.dll", "MsgWaitForMultipleObjects", &[1, handles, 0, u32::MAX, 0x0004], 0), 1);
+        assert_eq!(cpu.window.waiting(), 1);
+    }
 
     #[test]
     fn file_pointer_returns_the_position_and_sign_extends_backwards_seeks() {
@@ -2923,6 +3123,56 @@ mod tests {
     }
 
     #[test]
+    fn interlocked_exchange_leaves_the_callers_saved_word_on_the_stack() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let target = 0x0050_1000;
+        cpu.mem.write_u32(target, 27);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        cpu.push_u32(0xA1B2_C3D4);
+        let saved = cpu.r(Reg::Esp);
+        cpu.push_u32(5);
+        cpu.push_u32(target);
+        cpu.push_u32(0x0040_1000);
+        let continuation = call_import(&mut cpu, "KERNEL32.dll", "InterlockedExchange");
+        assert_eq!(continuation, 0x0040_1000);
+        assert_eq!(cpu.r(Reg::Eax), 27);
+        assert_eq!(cpu.mem.read_u32(target), 5);
+        assert_eq!(cpu.r(Reg::Esp), saved);
+        assert_eq!(cpu.pop_u32(), 0xA1B2_C3D4);
+    }
+
+    #[test]
+    fn format_message_allocates_a_guest_buffer_for_system_message_zero() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let output = 0x0050_1000;
+        let message = "The operation completed successfully.\r\n";
+        let count = dispatch(
+            &mut cpu, "kernel32.dll", "FormatMessageA",
+            &[0x1100, 0, 0, 0x0400, output, 0, 0], 0,
+        );
+        assert_eq!(count, message.len() as u32);
+        let pointer = cpu.mem.read_u32(output);
+        assert_ne!(pointer, 0);
+        assert_eq!(cpu.mem.read_cstr(pointer, 256), message);
+        assert_eq!(cpu.mem.read_u8(pointer + count), 0);
+    }
+
+    #[test]
+    fn format_message_preserves_the_output_on_unknown_message_and_small_buffer() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let output = 0x0050_1000;
+        cpu.mem.write_u32(output, 0x1234_5678);
+        let n = dispatch(&mut cpu, "kernel32.dll", "FormatMessageA",
+            &[0x1100, 0, 0xDEAD_BEEF, 0, output, 0, 0], 0);
+        assert_eq!((n, cpu.last_error), (0, 317));
+        assert_eq!(cpu.mem.read_u32(output), 0x1234_5678);
+        let n = dispatch(&mut cpu, "kernel32.dll", "FormatMessageA",
+            &[0x1000, 0, 0, 0, output, 4, 0], 0);
+        assert_eq!((n, cpu.last_error), (0, 122));
+        assert_eq!(cpu.mem.read_u32(output), 0x1234_5678);
+    }
+
+    #[test]
     fn a_string_goes_into_the_buffer_of_the_game() {
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let length = write_string(&mut cpu, 0x0050_1000, 64, "C:\\Windows");
@@ -3020,6 +3270,148 @@ mod tests {
     }
 
     #[test]
+    fn dib_section_writes_the_bitmap_pointer_to_the_fourth_argument() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let info = cpu.mem.alloc(48);
+        let out = cpu.mem.alloc(4);
+        cpu.mem.write_u32(info, 40);
+        cpu.mem.write_u32(info + 4, 33);
+        cpu.mem.write_u32(info + 8, (-3_i32) as u32);
+        cpu.mem.write_u16(info + 12, 1);
+        cpu.mem.write_u16(info + 14, 1);
+        let original = cpu.mem.read_bytes(info, 48);
+        let bitmap = dispatch(&mut cpu, "gdi32.dll", "CreateDIBSection", &[0, info, 0, out, 0, 0], 0);
+        let bits = cpu.mem.read_u32(out);
+        assert_ne!(bits, 0, "ppvBits must receive writable memory");
+        assert_ne!(bitmap, 0);
+        assert_eq!(cpu.mem.read_bytes(info, 48), original, "BITMAPINFO is read-only");
+        // A 33-pixel monochrome row occupies 8 bytes after DWORD padding.
+        assert_eq!(cpu.mem.size_of(bits), Some(24));
+        cpu.mem.write_u8(bits + 23, 0x5a);
+        assert_eq!(cpu.mem.read_u8(bits + 23), 0x5a);
+    }
+
+    #[test]
+    fn tutorial_drawtext_writes_selected_top_down_monochrome_dib_and_reports_height() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let info = cpu.mem.alloc(48);
+        let out = cpu.mem.alloc(4);
+        let rect = cpu.mem.alloc(16);
+        let text = cpu.mem.alloc_string("A A");
+        cpu.mem.write_u32(info,40);
+        cpu.mem.write_u32(info+4,33);
+        cpu.mem.write_u32(info+8,(-40_i32) as u32);
+        cpu.mem.write_u16(info+12,1);
+        cpu.mem.write_u16(info+14,1);
+        cpu.mem.write_u32(info+44,0x00ff_ffff);
+        for (i,v) in [0,0,8,40].into_iter().enumerate() {
+            cpu.mem.write_u32(rect+i as u32*4,v);
+        }
+        let bitmap=dispatch(&mut cpu,"gdi32.dll","CreateDIBSection",&[0,info,0,out,0,0],0);
+        let bits=cpu.mem.read_u32(out);
+        let dc=dispatch(&mut cpu,"gdi32.dll","CreateCompatibleDC",&[0],0);
+        assert_ne!(bitmap,0);
+        assert_ne!(dc,0);
+        assert_ne!(dispatch(&mut cpu,"gdi32.dll","SelectObject",&[dc,bitmap],0),0);
+        dispatch(&mut cpu,"gdi32.dll","SetTextColor",&[dc,0x00ff_ffff],0);
+        let height=dispatch(&mut cpu,"user32.dll","DrawTextA",&[dc,text,3,rect,0x20],0);
+        assert_eq!(height, crate::ddraw::FONT_LINE_HEIGHT * 2, "height includes both wrapped lines");
+        let mask=cpu.mem.read_bytes(bits,320);
+        assert!(mask[..128].chunks_exact(8).any(|line| line[0] != 0));
+        assert!(mask[128..256].chunks_exact(8).any(|line| line[0] != 0));
+        assert!(mask.chunks_exact(8).all(|line| line[1..].iter().all(|b|*b==0)), "RECT clipping and row padding");
+        assert!(mask.chunks_exact(8).all(|line| line[5..].iter().all(|b|*b==0)),
+            "DWORD row padding is untouched");
+        assert_eq!(dispatch(&mut cpu,"gdi32.dll","DeleteDC",&[dc],0),1);
+        assert_eq!(cpu.mem.read_bytes(bits,320),mask,"deleting DC must not delete selected bitmap");
+    }
+
+    #[test]
+    fn memory_dc_does_not_redirect_directdraw_textout() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let frame = cpu.mem.alloc(512);
+        cpu.ddraw.surfaces.push(crate::ddraw::Surface {
+            address: frame, width: 16, height: 16, bpp: 16, pitch: 32, primary: true,
+        });
+        cpu.ddraw.dc_surface = Some(0);
+        let memory_dc = dispatch(&mut cpu, "gdi32.dll", "CreateCompatibleDC", &[0], 0);
+        assert_ne!(memory_dc, 0x10001);
+        dispatch(&mut cpu, "gdi32.dll", "SetTextColor", &[memory_dc, 0], 0);
+        let text = cpu.mem.alloc_string("A");
+        assert_eq!(dispatch(&mut cpu, "gdi32.dll", "TextOutA", &[0x10001, 0, 0, text, 1], 0), 1);
+        assert!(cpu.mem.read_bytes(frame, 512).into_iter().any(|b| b != 0));
+    }
+
+    #[test]
+    fn unresolved_or_unsupported_memory_dc_preserves_directdraw_text_fallback() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let frame = cpu.mem.alloc(512);
+        cpu.ddraw.surfaces.push(crate::ddraw::Surface {
+            address: frame, width: 16, height: 16, bpp: 16, pitch: 32, primary: true,
+        });
+        cpu.ddraw.dc_surface = Some(0);
+        let dc = dispatch(&mut cpu, "gdi32.dll", "CreateCompatibleDC", &[0], 0);
+        let text = cpu.mem.alloc_string("A");
+        let rect = cpu.mem.alloc(16);
+        cpu.mem.write_u32(rect + 8, 16);
+        cpu.mem.write_u32(rect + 12, 16);
+        let draw = |cpu: &mut Cpu| {
+            dispatch(cpu, "user32.dll", "DrawTextA", &[dc, text, 1, rect, 32], 0)
+        };
+        let new_dib = |cpu: &mut Cpu, bpp: u16| {
+            let info = cpu.mem.alloc(48);
+            let out = cpu.mem.alloc(4);
+            cpu.mem.write_u32(info, 40);
+            cpu.mem.write_u32(info + 4, 16);
+            cpu.mem.write_u32(info + 8, (-16_i32) as u32);
+            cpu.mem.write_u16(info + 12, 1);
+            cpu.mem.write_u16(info + 14, bpp);
+            dispatch(cpu, "gdi32.dll", "CreateDIBSection", &[0, info, 0, out, 0, 0], 0)
+        };
+        let reset = |cpu: &mut Cpu| {
+            for i in 0..512 { cpu.mem.write_u8(frame + i, 0); }
+        };
+        assert_eq!(draw(&mut cpu), 0);
+        assert!(cpu.mem.read_bytes(frame, 512).into_iter().any(|b| b != 0),
+            "memory DC with no bitmap retains old fallback");
+        reset(&mut cpu);
+
+        let mono = new_dib(&mut cpu, 1);
+        let unsupported = new_dib(&mut cpu, 16);
+        dispatch(&mut cpu, "gdi32.dll", "SelectObject", &[dc, mono], 0);
+        assert_ne!(draw(&mut cpu), 0);
+        let previous_mask = cpu.mem.read_bytes(mono, 64);
+        dispatch(&mut cpu, "gdi32.dll", "SelectObject", &[dc, unsupported], 0);
+        assert_eq!(draw(&mut cpu), 0);
+        assert!(cpu.mem.read_bytes(frame, 512).into_iter().any(|b| b != 0),
+            "another DIB must not leave the old mask selected");
+        assert_eq!(cpu.mem.read_bytes(mono, 64), previous_mask);
+        reset(&mut cpu);
+
+        dispatch(&mut cpu, "gdi32.dll", "SelectObject", &[dc, mono], 0);
+        let font = dispatch(&mut cpu, "gdi32.dll", "CreateFontIndirectA", &[0], 0);
+        dispatch(&mut cpu, "gdi32.dll", "SelectObject", &[dc, font], 0);
+        assert_ne!(draw(&mut cpu), 0, "font selection leaves selected bitmap intact");
+        assert_eq!(dispatch(&mut cpu, "gdi32.dll", "DeleteObject", &[mono], 0), 1);
+        assert_eq!(draw(&mut cpu), 0);
+        assert!(cpu.mem.read_bytes(frame, 512).into_iter().any(|b| b != 0),
+            "deleted bitmap must not route writes to old storage");
+    }
+
+    #[test]
+    fn gdi_flush_reports_success_for_synchronous_drawing() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.last_error = 123;
+        let stack = cpu.mem.stack_top() - 0x80;
+        cpu.sr(Reg::Esp, stack);
+        cpu.push_u32(0x0040_1000);
+        assert_eq!(call_import(&mut cpu, "gdi32.dll", "GdiFlush"), 0x0040_1000);
+        assert_eq!(cpu.r(Reg::Eax), 1, "synchronous GDI flush must succeed");
+        assert_eq!(cpu.r(Reg::Esp), stack);
+        assert_eq!(cpu.last_error, 123);
+    }
+
+    #[test]
     fn every_import_of_the_game_has_an_answer() {
         for (dll, name, _) in SUPPORTED {
             let count = arg_count(dll, name);
@@ -3053,5 +3445,192 @@ mod tests {
         assert_eq!(cpu.mem.read_u32(record + 4), 1 | crate::seh::UNWINDING);
         // The code of the game is left as it was.
         assert_eq!(cpu.mem.read_u32(back + 4), code);
+    }
+
+    #[test]
+    fn a_message_to_a_thread_carries_the_message_and_its_details() {
+        // PostThreadMessageA(idThread, Msg, wParam, lParam): the message
+        // and its two details are the three arguments after the thread.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let posted = dispatch(
+            &mut cpu,
+            "user32.dll",
+            "PostThreadMessageA",
+            &[1, 0x801, 1, 0],
+            0,
+        );
+        let message = cpu.window.take().unwrap();
+        assert_eq!(posted, 1);
+        assert_eq!(
+            (message.hwnd, message.message, message.wparam, message.lparam),
+            (0, 0x801, 1, 0)
+        );
+    }
+
+    #[test]
+    fn a_mutex_and_a_semaphore_have_a_handle_each() {
+        // The mutex and the semaphore of the game are things of their
+        // own: each one has its handle, and an event of the threads.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let mutex = dispatch(&mut cpu, "kernel32.dll", "CreateMutexA", &[0, 1, 0], 0);
+        let semaphore = dispatch(&mut cpu, "kernel32.dll", "CreateSemaphoreA", &[0, 0, 1, 0], 0);
+        assert_ne!(mutex, semaphore);
+        assert!(cpu.threads.is_event(mutex) && cpu.threads.is_event(semaphore));
+    }
+
+    #[test]
+    fn a_wait_on_a_mutex_answers_at_once() {
+        // The mutex is free and the wait gets it: the game goes on with
+        // the number 0 and without giving its turn.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let mutex = dispatch(&mut cpu, "kernel32.dll", "CreateMutexA", &[0, 1, 0], 0);
+        let waited = dispatch(&mut cpu, "kernel32.dll", "WaitForSingleObject", &[mutex, 300_000], 0);
+        assert_eq!(waited, 0);
+        assert!(!cpu.yielded);
+    }
+
+    #[test]
+    fn a_semaphore_with_no_place_makes_the_wait_stop() {
+        // The game makes the semaphore with no place (lInitialCount zero):
+        // the wait does not answer, the thread gives its turn, and the
+        // wait of no time at all is a timeout.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let semaphore = dispatch(&mut cpu, "kernel32.dll", "CreateSemaphoreA", &[0, 0, 1, 0], 0);
+        let waited = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "WaitForSingleObject",
+            &[semaphore, 300_000],
+            0,
+        );
+        assert_eq!(waited, 0);
+        assert!(cpu.yielded);
+        assert!(matches!(
+            cpu.waiting,
+            Some(crate::threads::Wait::Event { handle, .. }) if handle == semaphore
+        ));
+        cpu.yielded = false;
+        cpu.waiting = None;
+        let again = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "WaitForSingleObject",
+            &[semaphore, 0],
+            0,
+        );
+        assert_eq!(again, 0x0000_0102);
+    }
+
+    #[test]
+    fn a_release_gives_the_place_of_the_semaphore_and_wakes() {
+        // ReleaseSemaphore gives the place back, says how many there were
+        // and the thread that waits for it wakes up with the place in its
+        // hand: the semaphore is empty again.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let semaphore = dispatch(&mut cpu, "kernel32.dll", "CreateSemaphoreA", &[0, 0, 1, 0], 0);
+        assert!(!cpu.threads.ready(semaphore, cpu.thread_id));
+        let previous = 0x0041_0000;
+        let released = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "ReleaseSemaphore",
+            &[semaphore, 1, previous],
+            0,
+        );
+        assert_eq!(released, 1);
+        assert_eq!(cpu.mem.read_u32(previous), 0);
+        assert!(cpu.threads.ready(semaphore, cpu.thread_id));
+        let waited = dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "WaitForSingleObject",
+            &[semaphore, 300_000],
+            0,
+        );
+        assert_eq!(waited, 0);
+        assert!(!cpu.yielded);
+        assert!(!cpu.threads.ready(semaphore, cpu.thread_id));
+    }
+
+    #[test]
+    fn the_game_can_release_its_mutex() {
+        // ReleaseMutex takes one argument and answers 1, the way
+        // ReleaseSemaphore does.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let mutex = dispatch(&mut cpu, "kernel32.dll", "CreateMutexA", &[0, 1, 0], 0);
+        assert_eq!(arg_count("kernel32.dll", "ReleaseMutex"), Some(1));
+        assert_eq!(dispatch(&mut cpu, "kernel32.dll", "ReleaseMutex", &[mutex], 0), 1);
+    }
+
+    #[test]
+    fn a_thread_sent_elsewhere_does_not_give_its_turn() {
+        // The dispatcher of the exceptions sends the game to the handler
+        // that took the exception: the thread goes on there, and the
+        // slice must not take its turn and lose that place.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        cpu.slice = SLICE;
+        cpu.redirect = Some(0x0040_2000);
+        cpu.mem.write_u32(0x0050_0000, 0x0040_1000);
+        call_import(&mut cpu, "KERNEL32.dll", "GetCurrentThreadId");
+        assert!(!cpu.yielded);
+        assert_eq!(cpu.redirect, Some(0x0040_2000));
+    }
+
+    #[test]
+    fn a_thread_that_never_waits_gives_its_turn_after_a_slice() {
+        // A thread that calls the system over and over gives its turn to
+        // the others, the way Windows takes the processor from it; a
+        // thread inside a critical section keeps its turn, because the
+        // critical sections are not held here.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let call = |cpu: &mut Cpu, name: &str, arg: u32| {
+            let esp = cpu.r(Reg::Esp);
+            cpu.mem.write_u32(esp, 0x0040_1000);
+            cpu.mem.write_u32(esp + 4, arg);
+            call_import(cpu, "KERNEL32.dll", name)
+        };
+        call(&mut cpu, "EnterCriticalSection", 0x0041_0000);
+        for _ in 0..(2 * SLICE) {
+            call(&mut cpu, "GetCurrentThreadId", 0);
+            assert!(!cpu.yielded);
+        }
+        call(&mut cpu, "LeaveCriticalSection", 0x0041_0000);
+        let mut turns = 0;
+        for _ in 0..SLICE {
+            call(&mut cpu, "GetCurrentThreadId", 0);
+            if cpu.yielded {
+                turns += 1;
+                cpu.yielded = false;
+                cpu.redirect = None;
+            }
+        }
+        assert_eq!(turns, 1);
+    }
+
+    #[test]
+    fn co_initialize_ex_takes_two_arguments_and_answers_ok() {
+        // The game asks ole32 for CoInitializeEx with GetProcAddress and
+        // calls it with pvReserved and dwCoInit zero; when the name is
+        // not there it calls CoInitialize with one argument. Both answer
+        // S_OK, and the game does not look at the answer: it only counts
+        // the calls in its object.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        assert_eq!(arg_count("ole32.dll", "CoInitializeEx"), Some(2));
+        assert_eq!(arg_count("ole32.dll", "CoInitialize"), Some(1));
+        // The address the call comes back to and the two arguments come
+        // off the stack, the way Windows takes them.
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        cpu.mem.write_u32(0x0050_0000, 0x0040_1000);
+        cpu.mem.write_u32(0x0050_0004, 0);
+        cpu.mem.write_u32(0x0050_0008, 0);
+        assert_eq!(call_import(&mut cpu, "ole32.dll", "CoInitializeEx"), 0x0040_1000);
+        assert_eq!(cpu.r(Reg::Esp), 0x0050_000c);
+        assert_eq!(cpu.r(Reg::Eax), 0);
+        assert_eq!(
+            dispatch(&mut cpu, "ole32.dll", "CoInitialize", &[0], 0x0050_0000),
+            0
+        );
     }
 }
