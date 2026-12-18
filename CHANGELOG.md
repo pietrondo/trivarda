@@ -2,6 +2,25 @@
 
 ## Not released yet
 
+- The tutorial click still returns to the menu; the clean bench `tutorial-sem1`
+  of 19 December (`target/bench/data-bunny`, rebuilt from scratch) ends
+  `status: completed`, `last_address 0x004631C9`, 4 frames, 17.20 s, exit 0,
+  all screenshots 800x600 with the menu hash `95EDE7C7BF4C`. Temporary probes
+  in the generated copy (not committed) show the handler `0x004753C0` runs
+  and posts event `0x17` (`0x00416140` -> `0x00417FA0`), the pump and
+  dispatcher run (`0x00417E70`, `0x00415850`, `0x00417F60`, `0x00417130`),
+  but `0x00494990` — the view method whose case `0x17` does the data volume
+  check and moves the view state to 4 — is never called; the view state
+  `[ebp+0x104]` stays 3 (set in `0x00492F50`). With that state temporarily
+  set to 0, `0x00494990` runs with `0x17`, the volume check runs once without
+  looping (`GetDriveTypeA` at `0x00413840`, `GetFileAttributesA` of
+  `S3GOLD1.DAT`), the view state becomes 4, `PostThreadMessageA(1, 2049, 1, 0)`
+  is posted, `PostMessageA(0x803)` follows and the 640x480 loading screen
+  appears (6 frames, timeout 22 s). The gate `0x004940CE` stays at state 4 in
+  both runs (36 hits clean, 23 hits probe, never 6), so it is not the
+  tutorial-start blocker; the net loop `0x0045F4C0` calls `0x00470E10` once.
+  No runtime or recompiler change was committed. Tests: 12 launcher, 15
+  recompiler, 116 runtime unit and one integration (144).
 - `CoInitializeEx` is now a name the translated game gives to
   `GetProcAddress`. `crates/s3-recomp/src/codegen.rs` makes a trampoline
   (`dyn_co_initialize_ex`) that calls

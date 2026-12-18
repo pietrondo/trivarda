@@ -872,6 +872,32 @@ translated C library find the `catch`.
     12 launcher, 15 recompiler, 116 runtime unit and one integration
     (144).
 
+48. The tutorial click still does not start the tutorial: the game returns
+    to the menu. In the clean bench `tutorial-sem1` of 19 December (fresh
+    data folder `target/bench/data-bunny`) the run ends `status: completed`,
+    `last_address 0x004631C9`, 4 frames, 17.20 s, exit 0, all screenshots
+    800x600 with the menu hash `95EDE7C7BF4C`. Temporary markers (not
+    committed) show the handler `0x004753C0` running and posting event `0x17`
+    (`0x00416140` -> `0x00417FA0`), the pump and dispatcher running
+    (`0x00417E70`, `0x00415850`, `0x00417F60`, `0x00417130`), but
+    `0x00494990` — the view method whose case `0x17` does the data volume
+    check and moves the view state to 4 — is not called; the view state
+    `[ebp+0x104]` stays 3 (set in `0x00492F50`; the flag comes from
+    `FUN_005BB800` = `[obj+0x4d]` = 1 set by `FUN_005BB630`). Setting that
+    state to 0 (temporary probe, as the old shared build had) makes
+    `0x00494990` run with `0x17`, the volume check runs once without looping
+    (`GetDriveTypeA` at `0x00413840`, `GetFileAttributesA` of
+    `S3GOLD1.DAT`), the view state becomes 4, `PostThreadMessageA(1, 2049, 1,
+    0)` is posted, `PostMessageA(0x803)` follows, threads t4/t5 start and the
+    640x480 loading screen appears (6 frames, timeout 22 s, last address
+    `0x005165E8`). The gate `0x004940CE` is state 4 in both runs (36 hits
+    clean, 23 hits probe, never 6) and is therefore not the blocker of the
+    tutorial start; the net loop `0x0045F4C0` runs 63 times and calls
+    `0x00470E10` once. The condition that skips `0x00494990` when the view
+    state is 3 is not isolated yet; no runtime or recompiler change was
+    made. Tests: 12 launcher, 15 recompiler, 116 runtime unit and one
+    integration (144).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
