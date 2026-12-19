@@ -2,6 +2,56 @@
 
 ## Not released yet
 
+- The bench script `tools/bench/tutorial-sem1.txt` (timeout 580 s) now goes
+  from the woodcutter's hut to message 22: it waits 130 s for the hut to be
+  built (message 13 appears between 103 s and 120 s after the click),
+  clicks the arrows of messages 13, 14 and 18 and selects the buildings the
+  tutorial asks for: Sawmill at (100, 235) on the yellow dot (515, 200)
+  (message 15), Stonecutter's Hut at (40, 271) on the green dot (258, 412)
+  (message 16), three Guard Towers at (227, 224), (283, 264) and (195, 295)
+  (message 17), Small Residence at (40, 235) on the green dot (320, 214)
+  (message 19) and Forester's Hut at (99, 270) on the green dot (451, 321)
+  (message 20); then it waits 280 s for the guard towers to be built and
+  garrisoned by the swordsmen and shows message 22. From message 11 on the
+  camera is placed with clicks on the minimap: a click at P puts the centre
+  of the view rectangle of the minimap (20 x 25 px for the 640x480 screen)
+  at P + (2, 6.5) and always on the same place of the map (probes n31 and
+  n32: clicks (95, 100), (60, 60) and (95, 100) again give the same view,
+  shift (0, 0), correlation 0.975), while the right button drags scroll by
+  a distance that changes from run to run (n22/n23 shift (35, 38); n29/n30
+  dotted field at y 355..412 and y 239..284; n35 missed the stonecutter
+  click). Minimap points used: (100, 100) the woodcutter field, (120, 100)
+  the eastern rocks, (109, 118) south of the HQ, (95, 100) the forest.
+  Arrow centres: message 13 (149, 427), message 14 (149, 462), message 18
+  (149, 427); messages 19 and 22 have no arrow. The clean bench
+  `tutorial-sem1` of 19 December in `target/bench/data-bunny` (build of
+  commit 5d82642, `target/bench/data/build` untouched) ends `status:
+  completed`, `reason: script complete`, `last_address: 0x0051F0E0`, 6516
+  frames, 489.82 s, 780439 syscalls, exit 0. Screenshots (hash = SHA-256
+  first 12 hex): `last.png` `847381538F13` (message 1), `f1.png`
+  `70821F417621` (message 2), `msg3.png` `88E5EFCC6E87`, `msg4.png`
+  `306D614F602A`, `msg5.png` `1AEF85829B1A`, `msg6.png` `129A41933B41`,
+  `rmb1.png` `DA7001490398`, `rmb2.png` `7FD31413227C` (message 7, arrow
+  (149, 445)), `msg8.png` `DC8D99E6BF6D`, `msg9.png` `4104447973C0`,
+  `msg10.png` `E399F03EB4AC`, `msg11.png` `CCD1491D201C`, `woodview.png`
+  `42209F0A9662`, `placed.png` `D20FDF6B12E2`, `msg12.png` `846722203B27`,
+  `msg13.png` `12CA53B2601D` (arrow (149, 427)), `msg14.png`
+  `0DC5F831D4B7` (arrow (149, 462)), `msg15.png` `B476EEEE6CF4`,
+  `sawmill.png` `880BE9B4B281`, `sawplaced.png` `AE8234B81DC1`, `msg16.png`
+  `F6923596EC48`, `eastview.png` `E042F31F3AD3`, `stoneplaced.png`
+  `C5209C4D0112`, `msg17.png` `406D001ACF13`, `guardtowers.png`
+  `CBCFDEE8780C`, `msg18.png` `198D640D2DAD`, `msg19.png`
+  `D758E3A559A2`, `southview.png` `6DB886D2FC3A`, `resplaced.png`
+  `E1C17B2AA294`, `msg20.png` `FE5461026497`, `forestview.png`
+  `2EF7321AEFFA`, `foresterplaced.png` `0C29E00D0F5A`, `msg21.png`
+  `D5265D7316DC` and `msg22.png` `B585C0BD55C6` (same as `stop.png`).
+  The probe `tutorial-probe-w5` (449.89 s, 5975 frames, exit 0) shows
+  message 21 at `w180` (elapsed about 390 s) and message 22 at `w240`
+  (about 450 s): the garrison arrives between 180 s and 240 s after
+  message 21, so the script waits 280 s. The tutorial goes on with message
+  22 ("Build another woodcutter's hut northwest of the forester's hut..."),
+  not scripted yet. No runtime or recompiler code changed; tests: 12
+  launcher, 16 recompiler, 120 runtime unit and one integration (149).
 - The runtime no longer pays a mutex and a binary search for every block
   of the game. The bench was at about 5 frames per second on one core
   (probe `tutorial-probe-fps`: 34.58 s of CPU in 37.93 s of wall time, 80

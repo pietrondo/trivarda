@@ -1,17 +1,20 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages: the arrow, F1 where the
-# message asks for it, the RMB navigation and the buildings the tutorial
-# asks for. The arrow moves with the height of the message box: its
-# centre is (149, 427), (149, 445), (149, 409), (149, 427) and
-# (149, 445) for the messages 1 to 5; message 6 has no arrow and asks for
-# the RMB navigation; message 7 has its arrow at (149, 445).
-# Messages 8 to 11 are buttons of the left panel: the Buildings house
-# tab at (26, 163), the Resource Buildings category at (22, 199) and the
-# woodcutter's hut at (38, 234) in the list. Message 11 asks for a green
-# dot north of the forest: drag west and north to the forest, wait for
-# the camera to stop, then click the green dot at (456, 260).
+# tutorial map, then read the tutorial messages up to message 22: the
+# arrows, F1 where the message asks for it, the RMB navigation and the
+# buildings the tutorial asks for.
+# The arrow moves with the height of the message box: its centre is
+# (149, 427), (149, 445), (149, 409), (149, 427) and (149, 445) for the
+# messages 1 to 5; message 6 has no arrow and asks for the RMB navigation;
+# message 7 has its arrow at (149, 445).
+# Messages 8 to 11 are buttons of the left panel: the Buildings house tab
+# at (26, 163), the Resource Buildings category at (22, 199) and the
+# woodcutter's hut at (38, 234) in the list.
+# From message 11 on the camera is placed with clicks on the minimap:
+# the minimap is a fixed picture of the map and a click on it puts the
+# view on the same place of the map every time, while the drags of the
+# right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 120s
+timeout 580s
 wait 2f
 wait 350ms
 screenshot menu
@@ -111,20 +114,207 @@ wait 150ms
 mouse_up 38 234
 wait 800ms
 screenshot msg11
-# Message 11: the green dots. Scroll west to the forest, then north; the
-# camera glides after the drag, so wait before clicking the green dot.
-drag 320 240 180 240 right 8
-wait 700ms
-screenshot west
-drag 320 320 320 200 right 8
-wait 3s
-screenshot north
-move 456 260
-wait 500ms
-mouse_down 456 260
+# Message 11: the green dots. Click the minimap at (100, 100): the
+# view goes to the field north of the forest at the same place every
+# time; then click the green dot at (443, 266).
+move 100 100
+wait 200ms
+mouse_down 100 100
 wait 150ms
-mouse_up 456 260
+mouse_up 100 100
+wait 900ms
+screenshot woodview
+move 443 266
+wait 300ms
+mouse_down 443 266
+wait 150ms
+mouse_up 443 266
 wait 900ms
 screenshot placed
 wait 2s
 screenshot msg12
+# Message 12: the hut is built in about two minutes; then message 13
+# asks to watch the woodcutter, arrow at (149, 427); the arrow of
+# message 14 is at (149, 462).
+wait 130s
+screenshot msg13
+move 149 427
+wait 200ms
+mouse_down 149 427
+wait 200ms
+mouse_up 149 427
+wait 900ms
+screenshot msg14
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg15
+# Message 15: the Sawmill is the top right icon of the Resource Buildings
+# list at (100, 235); place it on the yellow dot at (515, 200),
+# northeast of the woodcutter's hut.
+move 100 235
+wait 300ms
+mouse_down 100 235
+wait 150ms
+mouse_up 100 235
+wait 800ms
+screenshot sawmill
+move 515 200
+wait 300ms
+mouse_down 515 200
+wait 150ms
+mouse_up 515 200
+wait 900ms
+screenshot sawplaced
+wait 2s
+screenshot msg16
+# Message 16: the Stonecutter's Hut is the second icon on the left of the
+# list at (40, 271); the minimap at (120, 100) goes to the eastern rocks;
+# place the hut on the green dot at (258, 412).
+move 40 271
+wait 300ms
+mouse_down 40 271
+wait 150ms
+mouse_up 40 271
+wait 800ms
+move 120 100
+wait 200ms
+mouse_down 120 100
+wait 150ms
+mouse_up 120 100
+wait 900ms
+screenshot eastview
+move 258 412
+wait 300ms
+mouse_down 258 412
+wait 150ms
+mouse_up 258 412
+wait 900ms
+screenshot stoneplaced
+wait 2s
+screenshot msg17
+# Message 17: Military Buildings is the third category icon at (82, 199)
+# and the Guard Tower the top left icon of its list at (40, 235): three
+# towers at (227, 224), (283, 264) and (195, 295).
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+screenshot guardtowers
+move 227 224
+wait 300ms
+mouse_down 227 224
+wait 150ms
+mouse_up 227 224
+wait 900ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 700ms
+move 283 264
+wait 300ms
+mouse_down 283 264
+wait 150ms
+mouse_up 283 264
+wait 900ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 700ms
+move 195 295
+wait 300ms
+mouse_down 195 295
+wait 150ms
+mouse_up 195 295
+wait 900ms
+screenshot msg18
+# Message 18: the arrow at (149, 427) to message 19.
+move 149 427
+wait 200ms
+mouse_down 149 427
+wait 200ms
+mouse_up 149 427
+wait 900ms
+screenshot msg19
+# Message 19: Misc. Buildings is the fourth category icon at (108, 199),
+# the Small Residence the top left icon of its list at (40, 235); the
+# minimap at (109, 118) goes south of the HQ; green dot at (320, 214).
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 109 118
+wait 200ms
+mouse_down 109 118
+wait 150ms
+mouse_up 109 118
+wait 900ms
+screenshot southview
+move 320 214
+wait 300ms
+mouse_down 320 214
+wait 150ms
+mouse_up 320 214
+wait 900ms
+screenshot resplaced
+wait 2s
+screenshot msg20
+# Message 20: Resource Buildings at (22, 199), the Forester's Hut at
+# (99, 270); the minimap at (95, 100) goes to the forest; green dot at
+# (451, 321).
+move 22 199
+wait 300ms
+mouse_down 22 199
+wait 150ms
+mouse_up 22 199
+wait 800ms
+move 99 270
+wait 300ms
+mouse_down 99 270
+wait 150ms
+mouse_up 99 270
+wait 800ms
+move 95 100
+wait 200ms
+mouse_down 95 100
+wait 150ms
+mouse_up 95 100
+wait 900ms
+screenshot forestview
+move 451 321
+wait 300ms
+mouse_down 451 321
+wait 150ms
+mouse_up 451 321
+wait 900ms
+screenshot foresterplaced
+wait 2s
+screenshot msg21
+# Message 21: the guard towers are built and garrisoned by the swordsmen
+# in about four minutes: message 22 arrives between 180 s and 240 s after
+# this message (probe tutorial-probe-w5), so wait 280 s.
+wait 280s
+screenshot msg22
