@@ -7,6 +7,7 @@
 //! of the whole trace. The game has no window of its own: the surface of
 //! DirectDraw lives in guest memory, so the bench is headless by design.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -24,8 +25,12 @@ pub const EXIT_STOPPED: i32 = 2;
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static FRAMES: AtomicU64 = AtomicU64::new(0);
-static BLOCKS: AtomicU64 = AtomicU64::new(0);
 static BENCH: Mutex<Option<Bench>> = Mutex::new(None);
+
+thread_local! {
+    /// The blocks the thread that runs the game has executed.
+    static BLOCKS: Cell<u64> = const { Cell::new(0) };
+}
 
 const TOP_SYSCALLS: usize = 8;
 const BLOCK_CHECK_EVERY: u64 = 1024;
@@ -175,7 +180,13 @@ pub fn on_block() {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
     }
-    let count = BLOCKS.fetch_add(1, Ordering::Relaxed);
+    // The count is of the thread that runs the game: the timeout is
+    // checked every BLOCK_CHECK_EVERY blocks of its own.
+    let count = BLOCKS.with(|blocks| {
+        let value = blocks.get().wrapping_add(1);
+        blocks.set(value);
+        value
+    });
     if count % BLOCK_CHECK_EVERY != 0 {
         return;
     }

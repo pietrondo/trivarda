@@ -1432,50 +1432,73 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(core, "use s3_runtime::{{Cpu, Flow}};");
     let _ = writeln!(core, "use std::sync::OnceLock;");
     let _ = writeln!(core);
-    let _ = writeln!(core, "/// The blocks of the game, by address.");
-    let _ = writeln!(
-        core,
-        "static BLOCKS: OnceLock<Vec<(u32, fn(&mut Cpu) -> Flow)>> = OnceLock::new();"
-    );
-    let _ = writeln!(core);
-    let _ = writeln!(core, "/// Gives the core the blocks of the game.");
-    let _ = writeln!(
-        core,
-        "pub fn register(blocks: &[(u32, fn(&mut Cpu) -> Flow)]) {{"
-    );
-    let _ = writeln!(core, "    let _ = BLOCKS.set(blocks.to_vec());");
+    let _ = writeln!(core, "/// Where the blocks of the game are, by address.");
+    let _ = writeln!(core, "///");
+    let _ = writeln!(core, "/// Every address from the first block to the last one has a place:");
+    let _ = writeln!(core, "/// the place holds the index of the block plus one, or zero.");
+    let _ = writeln!(core, "struct Lookup {{");
+    let _ = writeln!(core, "    blocks: Vec<(u32, fn(&mut Cpu) -> Flow)>,");
+    let _ = writeln!(core, "    base: u32,");
+    let _ = writeln!(core, "    table: Vec<u32>,");
+    let _ = writeln!(core, "    high_base: u32,");
+    let _ = writeln!(core, "    high_table: Vec<u32>,");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
     let _ = writeln!(core, "/// The blocks of the game, by address.");
-    let _ = writeln!(
-        core,
-        "fn blocks() -> &'static [(u32, fn(&mut Cpu) -> Flow)] {{"
-    );
-    let _ = writeln!(core, "    match BLOCKS.get() {{");
-    let _ = writeln!(core, "        Some(list) => list.as_slice(),");
-    let _ = writeln!(core, "        None => &[],");
+    let _ = writeln!(core, "static BLOCKS: OnceLock<Lookup> = OnceLock::new();");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// Where the trampolines start: the game is far below them.");
+    let _ = writeln!(core, "const HIGH_BASE: u32 = 0x{:08X};", TRAMPOLINE_BASE);
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// A place for every byte from base to end: the index plus one.");
+    let _ = writeln!(core, "fn table_of(blocks: &[(u32, fn(&mut Cpu) -> Flow)], base: u32, end: u32) -> Vec<u32> {{");
+    let _ = writeln!(core, "    let mut table = vec![0u32; (end - base) as usize + 1];");
+    let _ = writeln!(core, "    for (index, (addr, _)) in blocks.iter().enumerate() {{");
+    let _ = writeln!(core, "        if *addr >= base && *addr <= end {{");
+    let _ = writeln!(core, "            table[(*addr - base) as usize] = index as u32 + 1;");
+    let _ = writeln!(core, "        }}");
     let _ = writeln!(core, "    }}");
+    let _ = writeln!(core, "    table");
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// Gives the core the blocks of the game.");
+    let _ = writeln!(core, "pub fn register(blocks: &[(u32, fn(&mut Cpu) -> Flow)]) {{");
+    let _ = writeln!(core, "    let mut blocks = blocks.to_vec();");
+    let _ = writeln!(core, "    blocks.sort_by_key(|(addr, _)| *addr);");
+    let _ = writeln!(core, "    let low: Vec<u32> = blocks.iter().map(|(addr, _)| *addr).filter(|addr| *addr < HIGH_BASE).collect();");
+    let _ = writeln!(core, "    let high: Vec<u32> = blocks.iter().map(|(addr, _)| *addr).filter(|addr| *addr >= HIGH_BASE).collect();");
+    let _ = writeln!(core, "    let (base, table) = match (low.first(), low.last()) {{");
+    let _ = writeln!(core, "        (Some(first), Some(last)) => (*first, table_of(&blocks, *first, *last)),");
+    let _ = writeln!(core, "        _ => (0, Vec::new()),");
+    let _ = writeln!(core, "    }};");
+    let _ = writeln!(core, "    let (high_base, high_table) = match (high.first(), high.last()) {{");
+    let _ = writeln!(core, "        (Some(first), Some(last)) => (*first, table_of(&blocks, *first, *last)),");
+    let _ = writeln!(core, "        _ => (0, Vec::new()),");
+    let _ = writeln!(core, "    }};");
+    let _ = writeln!(core, "    let _ = BLOCKS.set(Lookup {{ blocks, base, table, high_base, high_table }});");
+    let _ = writeln!(core, "}}");
+    let _ = writeln!(core);
+    let _ = writeln!(core, "/// The index of the block that starts at ip, if there is one.");
+    let _ = writeln!(core, "fn index_in(lookup: &Lookup, ip: u32) -> Option<usize> {{");
+    let _ = writeln!(core, "    let (table, base) = if ip >= HIGH_BASE {{");
+    let _ = writeln!(core, "        (&lookup.high_table, lookup.high_base)");
+    let _ = writeln!(core, "    }} else {{");
+    let _ = writeln!(core, "        (&lookup.table, lookup.base)");
+    let _ = writeln!(core, "    }};");
+    let _ = writeln!(core, "    let entry = *table.get(ip.checked_sub(base)? as usize)?;");
+    let _ = writeln!(core, "    if entry == 0 {{ None }} else {{ Some((entry - 1) as usize) }}");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
     let _ = writeln!(core, "/// Says if an address is the start of a block of the game.");
     let _ = writeln!(core, "pub fn is_code(ip: u32) -> bool {{");
-    let _ = writeln!(
-        core,
-        "    blocks().binary_search_by_key(&ip, |(addr, _)| *addr).is_ok()"
-    );
+    let _ = writeln!(core, "    BLOCKS.get().map_or(false, |lookup| index_in(lookup, ip).is_some())");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
     let _ = writeln!(core, "/// The block of an address.");
-    let _ = writeln!(
-        core,
-        "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{"
-    );
-    let _ = writeln!(
-        core,
-        "    match blocks().binary_search_by_key(&ip, |(addr, _)| *addr) {{"
-    );
-    let _ = writeln!(core, "        Ok(index) => blocks()[index].1,");
-    let _ = writeln!(core, "        Err(_) => s3_runtime::unsupported_at(cpu, ip),");
+    let _ = writeln!(core, "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{");
+    let _ = writeln!(core, "    match BLOCKS.get().and_then(|lookup| index_in(lookup, ip).map(|index| lookup.blocks[index].1)) {{");
+    let _ = writeln!(core, "        Some(block) => block,");
+    let _ = writeln!(core, "        None => s3_runtime::unsupported_at(cpu, ip),");
     let _ = writeln!(core, "    }}");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
@@ -1607,5 +1630,36 @@ mod tests {
                 .to_string()
         };
         assert_ne!(address("CoInitializeEx"), address("DirectInputCreateA"));
+    }
+
+    #[test]
+    fn the_core_looks_the_blocks_up_by_address() {
+        // The loop of the blocks looks an address up in a table and not
+        // with a search: the search over the blocks costs more than the
+        // block it finds.
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: Vec::new(),
+            imports: Vec::new(),
+        };
+        let analysis = Analysis {
+            functions: Vec::new(),
+            unsupported: Vec::new(),
+            instructions: 0,
+        };
+        let (parts, _) = generate(&pe, &analysis);
+        let core = parts
+            .iter()
+            .find(|part| part.name == "core")
+            .expect("the core part is missing")
+            .source
+            .clone();
+        assert!(core.contains("struct Lookup"));
+        assert!(core.contains("table_of(&blocks"));
+        assert!(core.contains("ip.checked_sub(base)"));
+        assert!(!core.contains("binary_search"));
     }
 }

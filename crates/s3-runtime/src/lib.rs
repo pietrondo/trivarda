@@ -4,6 +4,7 @@
 //! code needs from the platform lives here: the registers, the flags, the
 //! flat guest memory and the Win32 calls the game makes.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -1411,23 +1412,60 @@ pub fn set_ip(ip: u32) {
 pub fn set_eip(ip: u32) {
     CURRENT_EIP.store(ip, Ordering::Relaxed);
     bench::on_block();
-    let mut last = HISTORY.lock().unwrap();
-    last.push((ip, CURRENT_ESP.load(Ordering::Relaxed)));
-    if last.len() > 32 {
-        last.remove(0);
+    HISTORY.with(|history| {
+        let mut history = history.borrow_mut();
+        history.push(ip, CURRENT_ESP.load(Ordering::Relaxed));
+    });
+}
+
+/// How many instructions the history keeps: the last ones the guest ran.
+const HISTORY_LEN: usize = 32;
+
+/// The last instructions the guest ran: a ring of HISTORY_LEN places.
+///
+/// The history is written and read by the thread that runs the guest, so
+/// each thread has its own and no lock is needed.
+struct History {
+    entries: [(u32, u32); HISTORY_LEN],
+    next: usize,
+    len: usize,
+}
+
+impl History {
+    const fn new() -> History {
+        History {
+            entries: [(0, 0); HISTORY_LEN],
+            next: 0,
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, ip: u32, stack: u32) {
+        self.entries[self.next] = (ip, stack);
+        self.next = (self.next + 1) % HISTORY_LEN;
+        if self.len < HISTORY_LEN {
+            self.len += 1;
+        }
     }
 }
 
-/// The last instructions the guest ran, to say how it got there.
-static HISTORY: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
+thread_local! {
+    static HISTORY: RefCell<History> = const { RefCell::new(History::new()) };
+}
 
 /// The last instructions the guest ran, as a line of text.
 pub fn history() -> String {
-    let last = HISTORY.lock().unwrap();
-    last.iter()
-        .map(|(ip, stack)| format!("0x{ip:08X}/0x{stack:08X}"))
-        .collect::<Vec<_>>()
-        .join(" ")
+    HISTORY.with(|history| {
+        let history = history.borrow();
+        let first = (history.next + HISTORY_LEN - history.len) % HISTORY_LEN;
+        (0..history.len)
+            .map(|step| {
+                let (ip, stack) = history.entries[(first + step) % HISTORY_LEN];
+                format!("0x{ip:08X}/0x{stack:08X}")
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    })
 }
 
 /// Stops the game where the recompiler did not get it right yet.
@@ -1783,6 +1821,25 @@ mod tests {
         cpu.push_u32(0x0040_0006);
         assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0006);
         assert_eq!(cpu.mem.read_u32(count), 0);
+    }
+
+    #[test]
+    fn the_history_keeps_the_last_blocks_in_order() {
+        // The history is the ring of the last instructions the guest ran:
+        // the oldest first, the newest last; past HISTORY_LEN the oldest
+        // ones go out.
+        set_eip(0x0040_1001);
+        set_eip(0x0040_1002);
+        let text = history();
+        assert!(text.find("0x00401001/").unwrap() < text.find("0x00401002/").unwrap());
+        for step in 3..=40u32 {
+            set_eip(0x0040_1000 + step);
+        }
+        let text = history();
+        assert!(!text.contains("0x00401001/"));
+        assert!(!text.contains("0x00401008/"));
+        assert_eq!(text.matches('/').count(), HISTORY_LEN);
+        assert!(text.find("0x00401009/").unwrap() < text.find("0x00401028/").unwrap());
     }
 
     #[test]

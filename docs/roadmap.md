@@ -1210,6 +1210,56 @@ translated C library find the `catch`.
     the hut under construction (`r180`, `r200`). Tests: 12 launcher, 15
     recompiler, 119 runtime unit and one integration (147).
 
+57. The runtime no longer pays a mutex and a binary search for every block
+    of the game. The bench ran at about 5 frames per second on one core
+    (probe `tutorial-probe-fps`: 34.58 s of CPU in 37.93 s of wall time, 80
+    frames in 37.55 s). A sampled count in the copy (probe
+    `tutorial-probe-fps2`, 1 block in 1024, not committed) showed
+    182,485,811 blocks in 35.85 s, 95 % of the wall time inside
+    `s3_core::run_from` (`top_ms` 33.7 s), the hot blocks at
+    `0x0054C969/0x0054C970` (colour lookup), `0x005165DE/0x005165E8`
+    (5000-entry table fill) and `0x005192xx`. Every block called
+    `s3_runtime::set_eip` (a global `Mutex<Vec<(u32,u32)>>` `HISTORY`
+    locked and pushed with `remove(0)`, plus a global atomic `BLOCKS`
+    fetch) and `block_at` (a `binary_search_by_key` over the 161,046
+    blocks of the report). Microbenchmarks on the host: `set_eip` 63.5 ns
+    per block against 6.3 ns with a thread-local ring; `block_at` 66 / 119
+    / 194 ns per lookup (hot loop / 90 % next / uniform random) against
+    5.2 / 16 / 27 ns with a direct table. Fixes: `crates/s3-runtime/src/lib.rs`
+    makes `HISTORY` a thread-local `RefCell` ring of 32 entries
+    (`HISTORY_LEN`), `history()` reads it oldest first, test
+    `the_history_keeps_the_last_blocks_in_order`; `bench.rs` counts blocks
+    in a thread-local `Cell` and checks the timeout every 1024 blocks of
+    its thread; `crates/s3-recomp/src/codegen.rs` generates a `Lookup`
+    with a table by address (u32 index+1 per byte, 2,437,101 places, about
+    9.7 MB) and a separate table for the trampolines at
+    `HIGH_BASE = 0x70000000`, used by `block_at` and `is_code`; an
+    address without a block still goes to `unsupported_at`; test
+    `the_core_looks_the_blocks_up_by_address`. The clean bench
+    `tutorial-sem1` of 19 December in `target/bench/data-bunny` (rebuilt
+    with `-Rebuild`, `target/bench/data/build` untouched) ends `status:
+    completed`, `reason: script complete`, `last_address: 0x0062293A`, 510
+    frames, 46.26 s, 99590 syscalls, exit 0 (before the fix in the same
+    copy: 233 frames, 64.20 s, 69223 syscalls). Screenshots (hash = SHA-256
+    first 12 hex): `last.png` `1BDED455AAFE` (message 1), `f1.png`
+    `5A5768631659` (message 2, arrow (149, 445)), `msg3.png`
+    `9B864997AE40` (arrow (149, 409)), `msg4.png` `8F7355F03CB0` (arrow
+    (149, 427)), `msg5.png` `D9FFACEDA5E6` (arrow (149, 445)), `msg6.png`
+    `4D6E89EDEC3F`, `rmb1.png` `6A76D8AA587A`, `rmb2.png`
+    `6D8614A89096` (message 7, arrow (149, 445)), `msg8.png`
+    `FD8E9395F30C`, `msg9.png` `44B3C78E0D9B`, `msg10.png`
+    `51458C623E5C`, `msg11.png` `1E30CB69F3BD`, `west.png`
+    `392A320B4BB1`, `north.png` `398EB8A8AC0C`, `placed.png`
+    `1EC2A8377796` and `msg12.png` `E044C50B0DE1` (same as `stop.png`). The
+    same fps probe after the fix (`tutorial-probe-fps3`) gives 412 frames
+    in 33.18 s (30.70 s CPU in 33.53 s wall). The probe
+    `tutorial-probe-msg13` (223.75 s, 2619 frames, 381630 syscalls, exit 0)
+    shows message 12 with the hut under construction in `r60` and message
+    13 in `r120` and `r180` with the hut finished (arrow circle x 137..161,
+    y 415..439, centre (149, 427)); before the fix `tutorial-probe-next19`
+    was still at message 12 200 s after the click. Tests: 12 launcher, 16
+    recompiler, 120 runtime unit and one integration (149).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
