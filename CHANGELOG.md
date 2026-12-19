@@ -2,6 +2,40 @@
 
 ## Not released yet
 
+- The bench script `tools/bench/tutorial-sem1.txt` goes through the
+  tutorial messages: it sends `key F1` after the second message and
+  clicks the arrow to advance through the messages 3 to 6, recalculating the arrow centre
+  from each screenshot. The white arrow circle is at x 137..161 and its
+  centre moves with the height of the message box: (149, 427) in
+  `last.png`, (149, 445) in `f1.png` (message 2), (149, 409) in
+  `msg3.png`, (149, 427) in `msg4.png`, (149, 445) in `msg5.png`;
+  `msg6.png` has no arrow. The clean bench `tutorial-sem1` of 19
+  December in `target/bench/data-bunny` (`target/bench/data/build`
+  untouched) ends `status: completed`, `reason: script complete`,
+  `last_address: 0x004A8BD0`, 134 frames, 39.85 s, 52747 syscalls,
+  exit 0. The screenshots show the messages advancing: `msg3.png`
+  ("And please, don't press any buttons until asked.", hash
+  `C3C91BB7C487`), `msg4.png` ("Clicking on the computer symbol in
+  the bottom left corner allows you to leave or restart the tutorial at
+  any time.", `80EC9F58048B`), `msg5.png` ("What you see here is a
+  typical startup situation...", `BA774529DBC2`) and `msg6.png`
+  ("Now, hold down the right mouse button (RMB)...", `5BF0CAC76741`,
+  same as `stop.png`), where the arrow is gone and the tutorial asks
+  for the RMB navigation. `f1.png` (hash `8D9B0C518307`) is still
+  message 2 at 640x480: F1 is delivered (RECOMP_TRACE:
+  `wndproc 0x0100 hwnd 0x00010000 wparam 0x00000070 lparam 0x00000001 t1`
+  and the same on 0x00010001), the window procedure routes it through
+  the switch entry for 0x0100 at 0x0045C894 to `[vtable+0x2C] =
+  0x0045B370`, which queues event class 1 with key code 0x70 through
+  `0x004309C0`; the dispatcher `0x004158D0` sends class 0x01 to
+  widget slot +0x44 = `0x0049A430` -> `0x00494210`, which only acts on
+  key code 0x12 or view state 10 and otherwise calls `0x00415C80`
+  (returns 0); no GetAsyncKeyState/GetKeyState/GetKeyboardState/
+  MapVirtualKey/SendInput import is called, and the DirectInput device
+  has the mouse data format at `0x0062EF60` (data size 16, 7 objects).
+  The requested resolution is already 640x480 and the tutorial advances
+  on the arrow click, not on F1; no runtime code changed. Tests: 12
+  launcher, 15 recompiler, 118 runtime unit and one integration (146).
 - The official bench script `tools/bench/tutorial-sem1.txt` now waits
   60 s and clicks the arrow of the first tutorial message. The clean
   bench `tutorial-sem1` of 19 December in `target/bench/data-bunny`

@@ -1,5 +1,8 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then click the arrow of the first tutorial message.
+# tutorial map, then read the tutorial messages: the arrow, and F1 where
+# the message asks for it. The arrow moves with the height of the message
+# box: its centre is (149, 427), (149, 445), (149, 409), (149, 427) and
+# (149, 445) for the messages 1 to 5; message 6 has no arrow.
 # The timeout stops the run if the game keeps going without ending.
 timeout 60s
 wait 2f
@@ -31,3 +34,34 @@ wait 500ms
 screenshot next2
 wait 2s
 screenshot next3
+key F1
+wait 700ms
+screenshot f1
+move 149 445
+wait 200ms
+mouse_down 149 445
+wait 200ms
+mouse_up 149 445
+wait 900ms
+screenshot msg3
+move 149 409
+wait 200ms
+mouse_down 149 409
+wait 200ms
+mouse_up 149 409
+wait 900ms
+screenshot msg4
+move 149 427
+wait 200ms
+mouse_down 149 427
+wait 200ms
+mouse_up 149 427
+wait 900ms
+screenshot msg5
+move 149 445
+wait 200ms
+mouse_down 149 445
+wait 200ms
+mouse_up 149 445
+wait 900ms
+screenshot msg6
