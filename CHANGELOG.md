@@ -2,6 +2,32 @@
 
 ## Not released yet
 
+- The condition that skips `0x00494990` with view state 3 is isolated, and it
+  is a legitimate state of the original game: `0x00494260` switches on the
+  state at `[view+0x104]` through the table at `0x004944F4`; entry 3 calls
+  `0x00494394` -> view vtable `+0x54 = 0x004955B0`, which accepts only the
+  command values 1, 10 and 13 and returns 0 for `0x17` (`xor al, al` at
+  `0x004955EC`); entry 0 calls `0x004942D6` -> vtable `+0x38 = 0x00494990`
+  (case `0x17`). State 3 is set in `FUN_00492F50` when its byte argument is
+  not zero; that byte is `FUN_005BB800` = `[netObj+0x4d]` = 1, written by
+  `FUN_005BB630` at `0x005BB720`; the net object exists only when
+  `app+0xb2 = FUN_004120E0()` = `([0x7A7AF0+0x34] != 0) = 4`, which
+  `FUN_00411540` stores from `0x00601270` after `0x005C07F0` called
+  `CoCreateInstance` on CLSID DirectPlay and IID DirectPlay4A with HRESULT 0.
+  The runtime answers DirectPlay with its own object by design, so the state 3
+  comes from the game's own "DirectPlay present" path, not from a wrong value
+  of the runtime or the recompiler. The clean bench `tutorial-sem1` of
+  19 December (`target/bench/data-bunny`, rebuilt from scratch, shared
+  `target/bench/data/build` untouched) ends `status: completed`,
+  `last_address 0x004631C9`, 4 frames, 17.18 s, 28456 syscalls, exit 0; all
+  screenshots 800x600 with the menu hash `95EDE7C7BF4C`. Probes in the copy
+  (not committed) show the net loop `0x0045F4C0` runs 63 times and
+  `0x00470E10` once: it calls `0x005BD490` -> `0x005C1380` (COM Receive slot
+  25) with size `0x400`, gets HRESULT 0, yet `0x005BD490` returns 0 and
+  `0x00470E10` returns 0; DirectPlay Send (`0x005C13F0`) is never called and
+  the state object at `[ebp+0xF0]+8` never becomes 6. No runtime or
+  recompiler change was made. Tests: 12 launcher, 15 recompiler, 116 runtime
+  unit and one integration (144).
 - The tutorial click still returns to the menu; the clean bench `tutorial-sem1`
   of 19 December (`target/bench/data-bunny`, rebuilt from scratch) ends
   `status: completed`, `last_address 0x004631C9`, 4 frames, 17.20 s, exit 0,

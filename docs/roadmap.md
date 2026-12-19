@@ -62,8 +62,8 @@ that is being worked on comes first.
       learned `jcxz`, `jecxz` and `loop`, the memory of the guest grew
       to `0x7F80_0000` (heap up to `0x4000_0000`) and the chain of the
       handlers of the exceptions is the one of the thread that raises
-      (`cpu.tib()`). With the state of the view at 0 (not 3, an open
-      question) the tutorial loads, draws the picture of loading at
+      (`cpu.tib()`). With the state of the view at 0 (not 3: see item 49)
+      the tutorial loads, draws the picture of loading at
       640x480 and stops: `t6` comes back from the CRT lock `0x0061E75B`
       and the `ret` takes `1` from the stack (`unsupported instruction
       at 0x00000001`). The state 3 does not start the tutorial on the
@@ -897,6 +897,54 @@ translated C library find the `catch`.
     state is 3 is not isolated yet; no runtime or recompiler change was
     made. Tests: 12 launcher, 15 recompiler, 116 runtime unit and one
     integration (144).
+
+49. The condition that skips `0x00494990` when the view state is 3 is
+    isolated, and the state 3 is the original game's own answer to
+    DirectPlay being present. The widget of the view (vtable `0x006583D8`)
+    sends the event class `0x40` of `0x004158D0` through `[vt+0x58] =
+    0x0049A450` to `0x00494260`; after testing `[view+0x134]&1` (vtable
+    `+0x4C = 0x00495CE0`) and `[view+0x13C]` (vtable `+0x68 = 0x00495D00`)
+    and finding both zero, `0x00494260` switches on the state at
+    `[view+0x104]` through the table at `0x004944F4`: entry 3 is
+    `0x00494394` -> vtable `+0x54 = 0x004955B0`, and `0x004955B0` accepts
+    only the fourth word of the event equal to 1 (`0x00495BB3`), 10
+    (`0x004955E2 sub eax, 9`) or 13 (`0x004955E7 sub eax, 3`), returning 0
+    through `0x004955EC` (`xor al, al`) for the command `0x17` posted by
+    `0x004753C0` (`6A 00 6A 17` at `0x004755DF`); entry 0 is
+    `0x004942D6` -> vtable `+0x38 = 0x00494990`, whose case `0x17` runs the
+    volume check. The probes of `tutorial-sem1-probe13-clean` show
+    `PROBE 4942C8 eax=3 target=00494394` and `PROBE 4955B0 ... a16=00000017`.
+    `FUN_00492F50` (Ghidra pseudocode in `target/bench/out/resp-0017.txt`)
+    stores `param_5 = [app+0xbc]` in `view[0x104]` and forces 3 when the
+    byte `param_4` (stored at `view[0x110]`) is not zero; `param_4` is the
+    argument of `FUN_00405450`, which `FUN_00404B60` fills from
+    `FUN_005BB800` (byte `[netObj+0x4d]`, stored at `[ebp-36]` at
+    `0x004052B9` and read at `0x00405314`); `FUN_005BB630` writes 1 to
+    `[netObj+0x4d]` at `0x005BB720`; the net object is created only when
+    `app+0xb2 = FUN_004120E0()` = `([0x7A7AF0+0x34] != 0)`, and
+    `FUN_00411540` stores there `0x00601270 = [object+0xC] = 4` after
+    `0x005C07F0` called `CoCreateInstance` with CLSID
+    `d1eb6d20-8923-11d0-9d97-00a0c90a43cb` and IID
+    `0ab1c531-4547-11d1-a7a1-0000f803abfc` answered HRESULT 0 (probes
+    `5C07F0`, `5C080E hresult=00000000`, `5C081E reached`). The runtime
+    answers DirectPlay and its lobby with its own objects by design
+    (`crates/s3-runtime/src/dplay.rs`), so state 3 is a legitimate original
+    game state and not a wrong value of the runtime or the recompiler. The
+    clean bench `tutorial-sem1` of 19 December (`target/bench/data-bunny`,
+    rebuilt from scratch, with probes later removed) ends `status:
+    completed`, `last_address 0x004631C9`, 4 frames, 17.18 s, 28456
+    syscalls, exit 0, screenshots 800x600 with the menu hash
+    `95EDE7C7BF4C`. A second probe pass on the network loop shows
+    `0x005C1440` (GetMessageCount) 63 times and `0x00470E10` once on t2:
+    `0x00470E10` calls `0x005BD490` -> `0x005C1380` (COM Receive slot 25)
+    with size `0x400`, which answers HRESULT 0 and consumes the message,
+    yet `0x005BD490` returns 0 (`PROBE 470E59 al=00`), `0x00470E10` takes
+    the default `0x0047138B` and returns 0, DirectPlay Send (`0x005C13F0`)
+    is never called and the state object `[ebp+0xF0]+8` never becomes 6.
+    No runtime or recompiler change was made: whether the original game
+    with DirectPlay depends on that message path is not proven by the bench.
+    Tests: 12 launcher, 15 recompiler, 116 runtime unit and one integration
+    (144).
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
