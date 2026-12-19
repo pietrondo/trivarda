@@ -2,6 +2,45 @@
 
 ## Not released yet
 
+- No runtime or recompiler code changed; the left-button drag was checked
+  and the selection of the message 26 of the tutorial was tried. The
+  runtime reports the movements with the left button held:
+  `crates/s3-runtime/src/window.rs` `move_mouse` sends WM_MOUSEMOVE 0x0200
+  with `wparam = mouse_flags()` (MK_LBUTTON 1 while the button is down) and
+  the test `mouse_messages_report_the_buttons_still_held` in
+  `crates/s3-runtime/src/bench.rs` checks it (0x0200 wparam 0x15 with left,
+  right and shift). In the game (rea/Ghidra) the window procedure at
+  0x0045C860 (vtable 0x657238 slot +0x78) sends 0x0200 at 0x0045CAD4 to
+  [vtable+0x48] = FUN_0045BE80 (event class 0x16 through FUN_004309C0),
+  0x0201 at 0x0045CB44 to [vtable+0x38] = FUN_0045B630 (event class 0x10,
+  0x11 for the 0x0203 double click) and 0x0202 at 0x0045CBA5 to
+  [vtable+0x3c] = FUN_0045B850 (event class 0x12); DirectInput FUN_0045CE10
+  handles dwOfs 0 and 4 only (dwOfs 8 and 0x0c..0x0f return). Probes (not
+  committed, in `target/bench/out`): w14 (654.62 s, 8776 frames, exit 0)
+  shows the white selection rectangle drawn during a manual left drag
+  (413, 194) -> (446, 228), the click at (430, 210) on grass (the geologists
+  move), a small box selecting nothing, ALT + click doing nothing and the
+  box (270, 230) -> (450, 330) selecting the Small Residence; w15 (695.85 s,
+  8521 frames, exit 0) clicks the small button at (16, 344) on the left
+  column of the top left specialist group (panel to the 8-icon list with
+  "Find Resources"), clicks the minimap at (105, 84), right clicks the
+  mountain at (480, 240) and after 45 s five geologists stand on the rocks
+  with green square dots in white brackets over their heads (`walk3.png`,
+  `findres2.png`); the click at (45, 420) on "Find Resources" does not
+  change the message; w16 (651.73 s, 8320 frames, exit 0) shows 3 geologists
+  with the green dot marker in the residence view before any click
+  (`r0.png`), the click at (16, 344) keeping them, a click on the sand at
+  (470, 320) deselecting them and a slow manual wrap (270, 160) ->
+  (465, 300) leaving one marker at (274, 218). The tutorial stays at
+  message 26 and message 27 is not reached. No clean bench was needed: the
+  script and the code are the same as commit 432fe4d, whose clean bench in
+  `target/bench/data-bunny` ends `status: completed`, `reason: script
+  complete`, `last_address: 0x0062293A`, 8485 frames, 641.91 s, 1008814
+  syscalls, exit 0 (`msg26.png` `19E07F0BCEA7`, same as `stop.png`).
+  `cargo check --workspace --offline` ok; `cargo test --workspace
+  --offline`: 13 launcher, 17 recompiler, 123 runtime unit and one
+  integration (154) with the uncommitted changes of another session in the
+  tree; on the commit 149.
 - The bench script `tools/bench/tutorial-sem1.txt` (timeout 720 s) now goes
   from message 25 to message 26: it clicks the Settlers tab at (105, 169),
   the Occupations button at (51, 198) and the double arrow next to the top
