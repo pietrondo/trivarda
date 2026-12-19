@@ -19,6 +19,12 @@ Rust on the player's machine and runs without Wine and without an emulator.
 <img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-FBC433?labelColor=341804">
 </p>
 
+## Recompilation snapshot
+
+![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
+
+Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu; the single-player scenario list has not yet been verified.
+
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
 > Ultimate Collection* from GOG. The packages hold the launcher and the
