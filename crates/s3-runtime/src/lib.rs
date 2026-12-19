@@ -1731,6 +1731,61 @@ mod tests {
     }
 
     #[test]
+    fn the_mouse_of_directinput_reports_its_movements() {
+        // The game reads the mouse through the buffered device: the X and Y
+        // movements since the last read, as DIDEVICEOBJECTDATA of 16 bytes.
+        let mut cpu = cpu();
+        register_symbol("di:3", 0x7FFF_0005);
+        register_symbol("didev:10", 0x7FFF_0006);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        let out = 0x0041_0000;
+        for value in [0u32, out, 0x300, 0x0041_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        dinput::direct_input_create(&mut cpu);
+        let object = cpu.mem.read_u32(out);
+        let dev = 0x0041_0100;
+        for value in [0u32, dev, 0x0041_0210, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0002);
+        dinput::di_method(&mut cpu, 3);
+        let device = cpu.mem.read_u32(dev);
+        // The mouse starts at (320, 240): this move is +10 on both axes.
+        cpu.window.move_mouse(330, 250);
+        let events = 0x0041_0140;
+        let count = 0x0041_0120;
+        // The peek of the game: no buffer, -1 as count, DIGDD_PEEK.
+        cpu.mem.write_u32(count, 0xffff_ffff);
+        for value in [1u32, count, 0, 16, device] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0004);
+        assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0004);
+        assert_eq!(cpu.mem.read_u32(count), 2);
+        // The read takes the two events away: X at dwOfs 0, Y at dwOfs 4.
+        cpu.mem.write_u32(count, 2);
+        for value in [0u32, count, events, 16, device] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0005);
+        assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0005);
+        assert_eq!(cpu.mem.read_u32(count), 2);
+        assert_eq!(cpu.mem.read_u32(events), 0);
+        assert_eq!(cpu.mem.read_u32(events + 4), 10);
+        assert_eq!(cpu.mem.read_u32(events + 16), 4);
+        assert_eq!(cpu.mem.read_u32(events + 20), 10);
+        cpu.mem.write_u32(count, 2);
+        for value in [0u32, count, events, 16, device] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0006);
+        assert_eq!(dinput::device_method(&mut cpu, 10), 0x0040_0006);
+        assert_eq!(cpu.mem.read_u32(count), 0);
+    }
+
+    #[test]
     fn the_window_keeps_what_the_game_puts_in_it() {
         // The game puts a value with its window and finds it again: this
         // is how its window procedure knows which object it belongs to.

@@ -31,6 +31,8 @@ pub struct Window {
     pub mouse_x: i32,
     pub mouse_y: i32,
     mouse_buttons: u32,
+    /// The mouse moves waiting for DirectInput: (dwOfs, dwData).
+    mouse_events: VecDeque<(u32, u32)>,
     /// The keys that are down.
     pub keys: Vec<u32>,
     /// How much of the file of the input has been read.
@@ -54,6 +56,7 @@ impl Window {
             mouse_x: 320,
             mouse_y: 240,
             mouse_buttons: 0,
+            mouse_events: VecDeque::new(),
             keys: Vec::new(),
             input_read: 0,
         }
@@ -156,8 +159,17 @@ impl Window {
 
     /// Moves the mouse to a place of the game.
     pub fn move_mouse(&mut self, x: i32, y: i32) {
+        let dx = x - self.mouse_x;
+        let dy = y - self.mouse_y;
         self.mouse_x = x;
         self.mouse_y = y;
+        // DirectInput reads the mouse as buffered movements of its two axes.
+        if dx != 0 {
+            self.mouse_events.push_back((0, dx as u32));
+        }
+        if dy != 0 {
+            self.mouse_events.push_back((4, dy as u32));
+        }
         let lparam = self.position();
         let wparam = self.mouse_flags();
         for hwnd in self.window_handles() {
@@ -168,6 +180,23 @@ impl Window {
                 lparam,
             });
         }
+    }
+
+    /// How many mouse moves wait for DirectInput.
+    pub fn mouse_events_waiting(&self) -> usize {
+        self.mouse_events.len()
+    }
+
+    /// Takes up to `max` mouse moves for DirectInput, or only looks at them.
+    pub fn take_mouse_events(&mut self, max: usize, peek: bool) -> Vec<(u32, u32)> {
+        let take = self.mouse_events.len().min(max);
+        let events: Vec<(u32, u32)> = self.mouse_events.iter().take(take).copied().collect();
+        if !peek {
+            for _ in 0..take {
+                self.mouse_events.pop_front();
+            }
+        }
+        events
     }
 
     /// Says a button of the mouse went down or up where the mouse is.

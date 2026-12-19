@@ -86,11 +86,42 @@ fn get_device_state(cpu: &mut Cpu) -> u32 {
     finish(cpu, S_OK, continuation)
 }
 
-/// The events of the device: there are none, so the game reads none.
+/// The events of the device: the mouse movements buffered since the last read.
+///
+/// GetDeviceData(this, cbObjectData, rgdod, pdwInOut, dwFlags). A call with
+/// no buffer and `-1` as count asks how many events wait; `DIGDD_PEEK` (1)
+/// leaves them in the buffer. Each event is a DIDEVICEOBJECTDATA of 16 bytes:
+/// dwOfs (0 for X, 4 for Y), dwData (the movement), dwTime, dwSequence.
 fn get_device_data(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 5);
-    if args[3] != 0 {
-        cpu.mem.write_u32(args[3], 0);
+    let size = args[1];
+    let buffer = args[2];
+    let count_pointer = args[3];
+    let flags = args[4];
+    if count_pointer != 0 {
+        let capacity = cpu.mem.read_u32(count_pointer);
+        if buffer == 0 {
+            let waiting = cpu.window.mouse_events_waiting() as u32;
+            let count = if capacity == u32::MAX {
+                waiting
+            } else {
+                waiting.min(capacity)
+            };
+            cpu.mem.write_u32(count_pointer, count);
+        } else if size >= 16 {
+            let peek = flags & 1 != 0;
+            let events = cpu.window.take_mouse_events(capacity as usize, peek);
+            for (index, (offset, data)) in events.iter().enumerate() {
+                let at = buffer + index as u32 * 16;
+                cpu.mem.write_u32(at, *offset);
+                cpu.mem.write_u32(at + 4, *data);
+                cpu.mem.write_u32(at + 8, 0);
+                cpu.mem.write_u32(at + 12, 0);
+            }
+            cpu.mem.write_u32(count_pointer, events.len() as u32);
+        } else {
+            cpu.mem.write_u32(count_pointer, 0);
+        }
     }
     finish(cpu, S_OK, continuation)
 }

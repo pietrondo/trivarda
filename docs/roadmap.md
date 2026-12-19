@@ -1161,6 +1161,55 @@ translated C library find the `catch`.
     the arrow click; no runtime code changed. Tests: 12 launcher, 15
     recompiler, 118 runtime unit and one integration (146).
 
+56. The mouse of DirectInput now reports its movements to the game: the
+    runtime answers `get_device_data` with the buffered axis events instead
+    of 0 events. The Tutorial asked for the RMB navigation (message 6) and
+    the view did not move even though the window messages of the right
+    button were delivered (`target/bench/out/tutorial-probe-rmb-wndproc/probes.err`:
+    `0x0204`, `0x0200` with wparam 2, `0x0205`). The game reads the mouse
+    with the buffered data of DirectInput (main loop `FUN_00404889`,
+    `FUN_005ba260` peek `GetDeviceData(0x10, NULL, &count=-1, DIGDD_PEEK=1)`,
+    `FUN_005ba290` read `GetDeviceData(0x10, buffer, &count=2, 0)`, events
+    of 16 bytes to `FUN_0045ce10` on dwOfs 0 = X and 4 = Y ->
+    `FUN_0045cea0` dx/dy -> event class 0x17 in `FUN_0045ce90`; data
+    format `0x0062EF60`, objects `0x0062EEF0`, DIMOUSESTATE layout).
+    `crates/s3-runtime/src/window.rs` now keeps `mouse_events`, filled by
+    `move_mouse` with `(0, dx)` and `(4, dy)`; `crates/s3-runtime/src/dinput.rs`
+    returns the count for a NULL buffer (all events for count -1) and
+    copies the events at stride 16 (`dwOfs`, `dwData`), honouring
+    DIGDD_PEEK. Test `the_mouse_of_directinput_reports_its_movements` in
+    `crates/s3-runtime/src/lib.rs` (peek 2 events, read X +10 and Y +10,
+    next read 0). The script `tools/bench/tutorial-sem1.txt` (timeout
+    120 s) now navigates with the right button (`drag 320 240 450 240
+    right 8` and back), clicks the arrow of message 7 at (149, 445), the
+    Buildings house tab at (26, 163), the Resource Buildings category at
+    (22, 199) and the woodcutter's hut at (38, 234), drags west and north
+    to the forest (waiting 3 s for the camera glide, probe
+    `tutorial-probe-next16`: the view drifts 76 px north after the drag)
+    and clicks the green dot at (456, 260) north of the forest. The clean
+    bench `tutorial-sem1` of 19 December in `target/bench/data-bunny`
+    (`target/bench/data/build` untouched) ends `status: completed`,
+    `reason: script complete`, `last_address: 0x0062293A`, 233 frames,
+    64.20 s, 69223 syscalls, exit 0. Screenshots (hash = SHA-256 first 12
+    hex): `last.png` `1502C578D154` (message 1), `f1.png`
+    `6060E40F7582` (message 2, arrow (149, 445)), `msg3.png`
+    `74A788EB6030` (arrow (149, 409)), `msg4.png` `CA65326B1AA8`
+    (arrow (149, 427)), `msg5.png` `2CED3B74901E` (arrow (149, 445)),
+    `msg6.png` `4010C7E0F621` (no arrow), `rmb1.png` `9875C662D1C8`
+    (view away from the HQ), `rmb2.png` `8A2338DE7A98` (back at the HQ,
+    message 7 with arrow at (149, 445)), `msg8.png` `A8587F611B36`
+    (message 8), `msg9.png` `63AF99198294` (message 9, categories),
+    `msg10.png` `205413C89636` (message 10, building list), `msg11.png`
+    `12C5A2F72831` (message 11, dots), `west.png` `957F2CCFCF56`
+    (forest), `north.png` `26AF3D29BFD0` (green dots north of the
+    forest), `placed.png` `A6F8F9CD76BF` (hut placed) and `msg12.png`
+    `EF1D8A4DC8E2` (same as `stop.png`: message 12 "Watch how the
+    diggers come first..."). Message 13 is not reached: the probe
+    `target/bench/out/tutorial-probe-next19` waits up to 200 s after the
+    click (261.80 s, 1391 frames, exit 0) and still shows message 12 with
+    the hut under construction (`r180`, `r200`). Tests: 12 launcher, 15
+    recompiler, 119 runtime unit and one integration (147).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

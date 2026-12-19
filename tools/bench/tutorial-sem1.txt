@@ -1,10 +1,17 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages: the arrow, and F1 where
-# the message asks for it. The arrow moves with the height of the message
-# box: its centre is (149, 427), (149, 445), (149, 409), (149, 427) and
-# (149, 445) for the messages 1 to 5; message 6 has no arrow.
+# tutorial map, then read the tutorial messages: the arrow, F1 where the
+# message asks for it, the RMB navigation and the buildings the tutorial
+# asks for. The arrow moves with the height of the message box: its
+# centre is (149, 427), (149, 445), (149, 409), (149, 427) and
+# (149, 445) for the messages 1 to 5; message 6 has no arrow and asks for
+# the RMB navigation; message 7 has its arrow at (149, 445).
+# Messages 8 to 11 are buttons of the left panel: the Buildings house
+# tab at (26, 163), the Resource Buildings category at (22, 199) and the
+# woodcutter's hut at (38, 234) in the list. Message 11 asks for a green
+# dot north of the forest: drag west and north to the forest, wait for
+# the camera to stop, then click the green dot at (456, 260).
 # The timeout stops the run if the game keeps going without ending.
-timeout 60s
+timeout 120s
 wait 2f
 wait 350ms
 screenshot menu
@@ -65,3 +72,59 @@ wait 200ms
 mouse_up 149 445
 wait 900ms
 screenshot msg6
+# Hold the right mouse button and move: the view leaves the HQ, then the
+# drag back returns to the HQ and the tutorial advances to message 7.
+drag 320 240 450 240 right 8
+wait 500ms
+screenshot rmb1
+drag 450 240 320 240 right 8
+wait 800ms
+screenshot rmb2
+move 149 445
+wait 200ms
+mouse_down 149 445
+wait 200ms
+mouse_up 149 445
+wait 900ms
+screenshot msg8
+# Message 8: the Buildings menu on the upper left, the house symbol.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+screenshot msg9
+# Message 9: the four categories, Resource Buildings is the first one.
+move 22 199
+wait 300ms
+mouse_down 22 199
+wait 150ms
+mouse_up 22 199
+wait 800ms
+screenshot msg10
+# Message 10: the woodcutter's hut is the top left building in the list.
+move 38 234
+wait 300ms
+mouse_down 38 234
+wait 150ms
+mouse_up 38 234
+wait 800ms
+screenshot msg11
+# Message 11: the green dots. Scroll west to the forest, then north; the
+# camera glides after the drag, so wait before clicking the green dot.
+drag 320 240 180 240 right 8
+wait 700ms
+screenshot west
+drag 320 320 320 200 right 8
+wait 3s
+screenshot north
+move 456 260
+wait 500ms
+mouse_down 456 260
+wait 150ms
+mouse_up 456 260
+wait 900ms
+screenshot placed
+wait 2s
+screenshot msg12
