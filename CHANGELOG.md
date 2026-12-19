@@ -3,6 +3,60 @@
 ## Not released yet
 
 - The bench script `tools/bench/tutorial-sem1.txt` (timeout 720 s) now goes
+  from message 25 to message 26: it clicks the Settlers tab at (105, 169),
+  the Occupations button at (51, 198) and the double arrow next to the top
+  left specialists at (53, 342). Probe w10 (641.44 s, 7955 frames, exit 0)
+  shows the Occupations panel with the rows "20 % Carriers", "25 % Diggers",
+  "25 % Builders" (arrow widgets x 15..23, y 240..305) and "Specialists"
+  with four groups in a 2x2 grid (a figure and two buttons: the double
+  chevron above, the single chevron below; the top left double arrow at
+  about (53, 342)); probe w11 (643.60 s, 8529 frames, exit 0) shows message
+  26 after those clicks: "Near your residence you'll see a few specialists
+  with a backpack. These are your geologists. Please select them now. Hold
+  down the left mouse button (LMB) and wrap them. If you see green dots
+  over their heads, you've succeeded in selecting them." (no arrow; the
+  Occupations panel stays open). Selecting the geologists did not advance
+  the tutorial: probe w12 (646.12 s, 8556 frames, exit 0) with the minimap
+  click (109, 117) (residence view; geologists with a light backpack around
+  (293..313, 237..263), (305..330, 285..315), (247..263, 193..220) and
+  (200..213, 170..183)) and the LMB drag (230, 150) -> (440, 340) turns the
+  panel into a list of 8 icons (3 + 4 + 1) with the "Find Resources" button
+  but leaves the message at 26 with no green dots over the heads (a scan
+  for live green pixels finds only trees); probe w13 (647.49 s, 8482
+  frames, exit 0) with the larger box (150, 155) -> (460, 345) selects the
+  Small Residence (panel "Small Residence"), and a double click at
+  (315, 300) on a geologist leaves the panel empty, the message still 26.
+  The clean bench `tutorial-sem1` of 19 December in `target/bench/data-bunny`
+  (build of commit 2f7af16, `target/bench/data/build` untouched) ends
+  `status: completed`, `reason: script complete`, `last_address: 0x0062293A`,
+  8485 frames, 641.91 s, 1008814 syscalls, exit 0. Screenshots (hash =
+  SHA-256 first 12 hex): `last.png` `20C98A5F32CD` (message 1), `f1.png`
+  `5FFA2E1C9904` (message 2), `msg3.png` `241CF6284FAC`, `msg4.png`
+  `7CBB1C68EE77`, `msg5.png` `9A093D8C4331`, `msg6.png` `F0B3146AAEC9`,
+  `rmb1.png` `96D81B4FB6CB`, `rmb2.png` `A46208711A09` (message 7, arrow
+  (149, 445)), `msg8.png` `BE7BCE0E47E2`, `msg9.png` `221451E94BA9`,
+  `msg10.png` `336877771C5C`, `msg11.png` `A019B1DBA928`, `woodview.png`
+  `56601687E4F5`, `placed.png` `F448E368405D`, `msg12.png` `2B09165AB5EC`,
+  `msg13.png` `6BE31524C011` (arrow (149, 427)), `msg14.png` `442910278532`
+  (arrow (149, 462)), `msg15.png` `E15101DD3023`, `sawmill.png`
+  `557566594606`, `sawplaced.png` `3BD534B0509D`, `msg16.png`
+  `583A077A79DA`, `eastview.png` `59612E2A421E`, `stoneplaced.png`
+  `329B4F07762C`, `msg17.png` `8157E42B92E1`, `guardtowers.png`
+  `437DB524A307`, `msg18.png` `5F7265273F88` (arrow (149, 427)),
+  `msg19.png` `687BCE1C8932`, `southview.png` `FC6CECCFB5B5`, `resplaced.png`
+  `CAC7EC9941CC`, `msg20.png` `E8B60150F0D3`, `forestview.png`
+  `B2AAC1FFE7D6`, `foresterplaced.png` `5CC4C8609458`, `msg21.png`
+  `2AF09E7C0D0C`, `msg22.png` `904A647B6DA4`, `wood2dots.png`
+  `14090477616C`, `wood2placed.png` `11704511D833`, `msg23.png`
+  `35DE06A0F7AC` (arrow (149, 462)), `msg24.png` `E29DFC789655` (arrow
+  (149, 427)), `msg25.png` `CD853F2A5082`, `msg25b.png` `70A7EAAEE6A8` and
+  `msg26.png` `19E07F0BCEA7` (same as `stop.png`). Message 26 asks to select
+  the geologists; the selection is not solved yet, and the run already
+  takes 641.91 s (timeout 720 s) with every probe of this part about 645 s.
+  No runtime or recompiler code changed; tests: 12 launcher, 17 recompiler
+  (16 on the commit), 120 runtime unit and one integration (150 in the
+  working tree, 149 on the commit).
+- The bench script `tools/bench/tutorial-sem1.txt` (timeout 720 s) now goes
   from message 22 to message 25: it selects the Woodcutter's Hut at
   (38, 234) in the Resource Buildings list and places the second hut on
   the yellow dot at (579, 375) of the forest view (probe w6 shows the 10

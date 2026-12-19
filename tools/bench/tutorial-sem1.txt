@@ -1,5 +1,5 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages up to message 25: the
+# tutorial map, then read the tutorial messages up to message 26: the
 # arrows, F1 where the message asks for it, the RMB navigation and the
 # buildings the tutorial asks for.
 # The arrow moves with the height of the message box: its centre is
@@ -358,3 +358,25 @@ wait 900ms
 screenshot msg25
 wait 1s
 screenshot msg25b
+# Message 25: the geologists. The Settlers tab at (105, 169), the
+# Occupations button at (51, 198) and the double arrow next to the top
+# left specialists at (53, 342): message 26 appears.
+move 105 169
+wait 300ms
+mouse_down 105 169
+wait 150ms
+mouse_up 105 169
+wait 800ms
+move 51 198
+wait 300ms
+mouse_down 51 198
+wait 150ms
+mouse_up 51 198
+wait 800ms
+move 53 342
+wait 300ms
+mouse_down 53 342
+wait 150ms
+mouse_up 53 342
+wait 900ms
+screenshot msg26
