@@ -2,6 +2,44 @@
 
 ## Not released yet
 
+- No code or script changed; the condition that moves the tutorial from
+  message 26 to message 27 was looked for with rea/Ghidra and in the
+  tutorial map and it was not found. Map/TUTORIAL/T1.MAP (420572 bytes)
+  has version 0x0A at offset 4 and its parts [type 4 LE][length 4 LE]
+  start at offset 8, data length = length - 8, data decrypted with the XOR
+  stream of key = type & 0xFF; the walk from 8: type 0x0353 len 1944,
+  MapInfo 1 len 32, PlayerInfo 2 len 98, TeamInfo 3 len 45, 0x02A6 len
+  3073, Preview 4 len 18444, Area 6 len 393228, 0x02CD len 1441, Settlers
+  7 len 336, Buildings 8 len 36, Resources 9 len 260, 0x0534 len 1616, EOF
+  0 len 8. T1.MAP has no QuestText (11) and no QuestTip (12) part:
+  Map/SINGLE/Beginner I.MAP has 0x0a, 0x0b and 0x0c and its part 11
+  decrypts to the mission text ("Two of your opponents occupying the
+  highlands in the north of the island must be defeated...") and part 12
+  to the tip ("Make sure you secure your borders..."). The four other
+  types of T1.MAP (0x0353, 0x02A6, 0x02CD, 0x0534) do not decrypt to text
+  with any key 0..255 and appear also in S3/MIS_M/E/E2.MAP (E1 and E3
+  share 0x0202, 0x020B, 0x0276, 0x024F). GFX/siedler3_07.7c003e01f.dat
+  (818006 bytes, magic 0x00041304) holds the tutorial messages as
+  consecutive strings: message 1 is index 2096, message n = 2095 + n (25
+  = 2120 offset 211663, 26 = 2121 offset 211847, 27 = 2122 offset 212094);
+  the binary has no table of these indices (no dwords or words
+  0x848..0x84B in sequence, no dword 211663, 211847 or 212094). String
+  "Tutorial\t1.map" at 0x69E6E8 has only the xref 0x473F82 in FUN_00473f80
+  (it calls FUN_00401a10, a char* string constructor); "siedler3_??." at
+  0x7A2DAC is referenced from 0x5F9994 in FUN_005f6fd0 (callers
+  FUN_0042e430, FUN_00497ef0); no RTTI class is named for the tutorial
+  (CMsgConsole, CCampaignDialog and CBriefingDialog exist). The probes of
+  the previous pass excluded the selection with the green dots (w15, w16),
+  the RMB order to the mountain and the click on "Find Resources" (w15)
+  and the wrap box (w12, w16): message 26 stays. No clean bench was
+  needed: code and script are those of commit 432fe4d (same in 7176043),
+  whose clean bench in `target/bench/data-bunny` ends `status: completed`,
+  `reason: script complete`, `last_address: 0x0062293A`, 8485 frames,
+  641.91 s, 1008814 syscalls, exit 0 (`msg26.png` `19E07F0BCEA7`).
+  `cargo check --workspace --offline` ok; `cargo test --workspace
+  --offline`: 13 launcher, 17 recompiler, 123 runtime unit and one
+  integration (154) with the uncommitted changes of another session in the
+  tree; on the commit 149.
 - No runtime or recompiler code changed; the left-button drag was checked
   and the selection of the message 26 of the tutorial was tried. The
   runtime reports the movements with the left button held:
