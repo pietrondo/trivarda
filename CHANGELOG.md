@@ -2,6 +2,58 @@
 
 ## Not released yet
 
+- The bench script `tools/bench/tutorial-sem1.txt` (timeout 720 s) now goes
+  from message 22 to message 25: it selects the Woodcutter's Hut at
+  (38, 234) in the Resource Buildings list and places the second hut on
+  the yellow dot at (579, 375) of the forest view (probe w6 shows the 10
+  yellow/orange dots only in the bottom right corner x 539..627,
+  y 368..384; a click next to the forester's tile did nothing), which
+  gives message 23 ("Two woodcutters' huts, a forester's hut, a sawmill
+  and a stonecutter's hut make up a fully functional building resource
+  center...") with its arrow at (149, 462); the arrow gives message 24
+  ("You should be able to see the mountains to the North... Now go back
+  South and center the screen over the small residence.") with its arrow
+  at (149, 427), and that arrow gives message 25 ("I want you to recruit
+  5 geologist to search for minerals. Locate the 'Settlers' menu and
+  click on the 'Occupations' button. Click on the double arrow next to
+  the top left specialists."), which has no arrow. A click on the minimap
+  at (105, 84) shows the northern mountains and (109, 117) centres the
+  small residence, but message 24 goes on with its arrow alone. The wait
+  after message 21 was raised from 280 s to 420 s: an official run with
+  280 s was still at message 21 in `msg22.png` at +280 s (msg23..msg25
+  stayed at message 21), while probes w5..w9 had message 22 by then. The
+  clean bench `tutorial-sem1` of 19 December in `target/bench/data-bunny`
+  (build of commit 5d82642, `target/bench/data/build` untouched) ends
+  `status: completed`, `reason: script complete`,
+  `last_address: 0x700000FA`, 8376 frames, 637.77 s, 1003879 syscalls,
+  exit 0. Screenshots (hash = SHA-256 first 12 hex): `last.png`
+  `FFC845FC9FE8` (message 1), `f1.png` `157F2B7E2092` (message 2),
+  `msg3.png` `C6D76322879F`, `msg4.png` `9CA79713066B`, `msg5.png`
+  `01E5C3C8E86C`, `msg6.png` `30F0EDD97780`, `rmb1.png`
+  `A6D1AC3D1E26`, `rmb2.png` `1D71A7848FC4` (message 7, arrow
+  (149, 445)), `msg8.png` `9F157DF36BF5`, `msg9.png` `F69B88FD84DD`,
+  `msg10.png` `09F072DD7B2F`, `msg11.png` `8A08FE92D301`, `woodview.png`
+  `78E99AC81A96`, `placed.png` `E35C3CE8FCBB`, `msg12.png`
+  `314341677C3B`, `msg13.png` `B10A0FDE0E7B` (arrow (149, 427)),
+  `msg14.png` `7A8A4844CDE4` (arrow (149, 462)), `msg15.png`
+  `156A03B72C24`, `sawmill.png` `1F29F49BCC2E`, `sawplaced.png`
+  `84177BF9A0E1`, `msg16.png` `766CFCA9B80D`, `eastview.png`
+  `6C7A891D8C8A`, `stoneplaced.png` `B872BF0EC762`, `msg17.png`
+  `54968E64653D`, `guardtowers.png` `18DB2A17AFAE`, `msg18.png`
+  `4C930747D557` (arrow (149, 427)), `msg19.png` `7FE8E747DC9D`,
+  `southview.png` `AEE9D2F58B5F`, `resplaced.png` `A8AAD342AABB`,
+  `msg20.png` `728458422BA9`, `forestview.png` `BB535604AC71`,
+  `foresterplaced.png` `32137283FF61`, `msg21.png` `F28FF57C70E8`,
+  `msg22.png` `5554670098A7`, `wood2dots.png` `ACFA641C0157`,
+  `wood2placed.png` `B6C7FDD990C0`, `msg23.png` `2834E495BC30` (arrow
+  (149, 462)), `msg24.png` `0FAA927A5795` (arrow (149, 427)),
+  `msg25.png` `867908889B8F` and `msg25b.png` `F97840A1C5B4` (same as
+  `stop.png`). Message 25 asks to recruit 5 geologists through the
+  Settlers menu (Occupations button, the double arrow next to the top
+  left specialists) and is not scripted: the run already takes 637.77 s
+  and every probe of this part 500 s or more. No runtime or recompiler
+  code changed; tests: 12 launcher, 16 recompiler, 120 runtime unit and
+  one integration (149).
 - The bench script `tools/bench/tutorial-sem1.txt` (timeout 580 s) now goes
   from the woodcutter's hut to message 22: it waits 130 s for the hut to be
   built (message 13 appears between 103 s and 120 s after the click),

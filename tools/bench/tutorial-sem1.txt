@@ -1,5 +1,5 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages up to message 22: the
+# tutorial map, then read the tutorial messages up to message 25: the
 # arrows, F1 where the message asks for it, the RMB navigation and the
 # buildings the tutorial asks for.
 # The arrow moves with the height of the message box: its centre is
@@ -14,7 +14,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 580s
+timeout 720s
 wait 2f
 wait 350ms
 screenshot menu
@@ -315,6 +315,46 @@ wait 2s
 screenshot msg21
 # Message 21: the guard towers are built and garrisoned by the swordsmen
 # in about four minutes: message 22 arrives between 180 s and 240 s after
-# this message (probe tutorial-probe-w5), so wait 280 s.
-wait 280s
+# this message in the probes (tutorial-probe-w5), but the official run of
+# 19 December was still at message 21 after 280 s (msg22.png), so wait
+# 420 s.
+wait 420s
 screenshot msg22
+# Message 22: the second woodcutter's hut. The Woodcutter's Hut is the
+# top left icon of the Resource Buildings list at (38, 234); in the
+# forest view the dots are yellow in the bottom right corner; place the
+# hut on the yellow dot at (579, 375).
+move 38 234
+wait 300ms
+mouse_down 38 234
+wait 150ms
+mouse_up 38 234
+wait 800ms
+screenshot wood2dots
+move 579 375
+wait 300ms
+mouse_down 579 375
+wait 150ms
+mouse_up 579 375
+wait 900ms
+screenshot wood2placed
+wait 2s
+screenshot msg23
+# Message 23: the arrow at (149, 462) to message 24; message 24 has its
+# arrow at (149, 427) and goes to message 25.
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg24
+move 149 427
+wait 200ms
+mouse_down 149 427
+wait 200ms
+mouse_up 149 427
+wait 900ms
+screenshot msg25
+wait 1s
+screenshot msg25b
