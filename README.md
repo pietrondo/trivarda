@@ -25,6 +25,14 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu; the single-player scenario list has not yet been verified.
 
+**What remains before release**
+
+1. Open a single-player scenario and play through a first objective.
+2. Verify tutorial and campaign progression, saving/loading, controls and graphics against the original.
+3. Validate installation and launch from a clean setup on Windows and Linux.
+
+There is no reliable release ETA until scenarios and campaigns can be tested end to end.
+
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
 > Ultimate Collection* from GOG. The packages hold the launcher and the
