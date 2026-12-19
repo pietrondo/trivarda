@@ -51,11 +51,8 @@ const LONGEST: u32 = 0x10000;
 /// The size of the description of what DirectPlay can do.
 const CAPS: u32 = 40;
 
-/// The size of the settings of a connection, of the session in them and
-/// of the name of the player: the layout of DirectX 3.
-const CONNECTION: u32 = 28;
-const SESSION: u32 = 68;
-const NAME: u32 = 16;
+/// A standalone launch has no DirectPlay lobby session.
+const DPERR_NOTLOBBIED: u32 = 0x8877_042E;
 
 /// The messages of the network that wait to be read, in the order they
 /// were sent: there is nobody else in the session, so a message the
@@ -128,32 +125,11 @@ pub fn dpl_method(cpu: &mut Cpu, slot: u32) -> u32 {
     }
 }
 
-/// The settings of the connection the lobby gives to the game: a session
-/// to play in and the name of the player, with nothing to connect to.
-/// The game changes them and asks for them back.
+/// Reports that the game was not started by a DirectPlay lobby.
+/// Neither the caller's buffer nor its length is modified.
 fn get_connection_settings(cpu: &mut Cpu) -> u32 {
-    let (args, continuation) = pop_frame(cpu, 4);
-    let settings = args[2];
-    let size = args[3];
-    if settings != 0 && size != 0 && cpu.mem.read_u32(size) >= CONNECTION {
-        let session = cpu.mem.alloc(SESSION);
-        cpu.mem.write_u32(session, SESSION);
-        let name = cpu.mem.alloc(NAME);
-        let text = cpu.mem.alloc_string("Player");
-        cpu.mem.write_u32(name, NAME);
-        cpu.mem.write_u32(name + 4, 0);
-        cpu.mem.write_u32(name + 8, text);
-        cpu.mem.write_u32(name + 12, text);
-        cpu.mem.write_u32(settings, CONNECTION);
-        cpu.mem.write_u32(settings + 4, 0);
-        cpu.mem.write_u32(settings + 8, session);
-        cpu.mem.write_u32(settings + 12, name);
-        cpu.mem.write_u32(settings + 16, 0);
-        cpu.mem.write_u32(settings + 20, 0);
-        cpu.mem.write_u32(settings + 24, 0);
-        cpu.mem.write_u32(size, CONNECTION);
-    }
-    finish(cpu, S_OK, continuation)
+    let (_, continuation) = pop_frame(cpu, 4);
+    finish(cpu, DPERR_NOTLOBBIED, continuation)
 }
 
 /// Connects the game to DirectPlay: the lobby gives it the object to

@@ -1644,30 +1644,27 @@ mod tests {
     }
 
     #[test]
-    fn the_lobby_of_directplay_gives_the_settings_of_a_game_alone() {
-        // The game asks the lobby the settings of the connection: it gets
-        // a session and a name of a player, and the settings fit.
+    fn directplay_reports_that_a_standalone_game_has_no_lobby_settings() {
         let mut cpu = cpu();
-        let object = dplay::new_lobby_object(&mut cpu);
-        cpu.sr(Reg::Esp, 0x0050_0000);
+        let lobby = dplay::new_lobby_object(&mut cpu);
+        let stack = 0x0050_0000;
         let settings = 0x0041_0000;
         let size = 0x0041_1000;
-        cpu.mem.write_u32(size, 1024);
-        // GetConnectionSettings(this, 0, settings, &size)
-        for value in [size, settings, 0, object] {
-            cpu.push_u32(value);
+        for (buffer, room) in [(settings, 1024), (0, 0)] {
+            cpu.sr(Reg::Esp, stack);
+            cpu.mem.write_u32(settings, 0xDEAD_BEEF);
+            cpu.mem.write_u32(size, room);
+            // GetConnectionSettings(this, current application, buffer, &size).
+            for value in [size, buffer, 0, lobby] {
+                cpu.push_u32(value);
+            }
+            cpu.push_u32(0x0040_0001);
+            assert_eq!(dplay::dpl_method(&mut cpu, 8), 0x0040_0001);
+            assert_eq!(cpu.r(Reg::Eax), 0x8877_042E);
+            assert_eq!(cpu.r(Reg::Esp), stack);
+            assert_eq!(cpu.mem.read_u32(settings), 0xDEAD_BEEF);
+            assert_eq!(cpu.mem.read_u32(size), room);
         }
-        cpu.push_u32(0x0040_0001);
-        assert_eq!(dplay::dpl_method(&mut cpu, 8), 0x0040_0001);
-        assert_eq!(cpu.r(Reg::Eax), 0);
-        assert_eq!(cpu.mem.read_u32(settings), 28);
-        assert_eq!(cpu.mem.read_u32(size), 28);
-        let session = cpu.mem.read_u32(settings + 8);
-        assert_eq!(cpu.mem.read_u32(session), 68);
-        let name = cpu.mem.read_u32(settings + 12);
-        assert_eq!(cpu.mem.read_u32(name), 16);
-        let text = cpu.mem.read_u32(name + 8);
-        assert_eq!(cpu.mem.read_cstr(text, 32), "Player");
     }
 
     #[test]

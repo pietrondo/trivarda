@@ -928,8 +928,9 @@ translated C library find the `catch`.
     `0ab1c531-4547-11d1-a7a1-0000f803abfc` answered HRESULT 0 (probes
     `5C07F0`, `5C080E hresult=00000000`, `5C081E reached`). The runtime
     answers DirectPlay and its lobby with its own objects by design
-    (`crates/s3-runtime/src/dplay.rs`), so state 3 is a legitimate original
-    game state and not a wrong value of the runtime or the recompiler. The
+    (`crates/s3-runtime/src/dplay.rs`); item 50 shows that the lobby answer
+    kept `[netObj+0x4d]` at 1, so state 3 was not a legitimate state of a
+    standalone launch. The
     clean bench `tutorial-sem1` of 19 December (`target/bench/data-bunny`,
     rebuilt from scratch, with probes later removed) ends `status:
     completed`, `last_address 0x004631C9`, 4 frames, 17.18 s, 28456
@@ -943,6 +944,39 @@ translated C library find the `catch`.
     is never called and the state object `[ebp+0xF0]+8` never becomes 6.
     No runtime or recompiler change was made: whether the original game
     with DirectPlay depends on that message path is not proven by the bench.
+    Tests: 12 launcher, 15 recompiler, 116 runtime unit and one integration
+    (144).
+
+50. A standalone launch was incorrectly reported as a lobby launch.
+    The local runtime returned S_OK from GetConnectionSettings and
+    fabricated a session. The original code calls that lobby method at
+    0x005C0AA8 and explicitly handles DPERR_NOTLOBBIED at 0x005BB730,
+    clearing the lobby flag at 0x005BB746. The runtime now returns that
+    HRESULT for a standalone session without altering the output buffer
+    or size. This matches the standalone branch of the
+    [Wine DirectPlay implementation](https://github.com/wine-mirror/wine/blob/master/dlls/dplayx/dplayx_global.c).
+    DirectPlay creation and the original game's checks remain in place.
+    The regression test covers both a real buffer and a size query.
+    The bench of 19 December (`target/bench/data-bunny`, rebuilt from
+    scratch, shared `target/bench/data/build` untouched) no longer starts in
+    state 3: with `RECOMP_TRACE` the exception 0xE06D7363 raised at
+    0x0061F05B by 0x005BB890 for HRESULT 0x8877042E is taken by the handler
+    0x006464C0 of the `FUN_005BB630` frame, the compare at 0x005BB730 matches
+    and `C6 40 4D 00` at 0x005BB746 clears `[netObj+0x4d]`; the view is built
+    with byte argument 0 (state 13, `FUN_00492F50`) and `0x004932E0` turns 13
+    into 0 (`0x00493579`) when `[app+0x60] & 1 == 0`, the state whose handler
+    `0x00494990` accepts the tutorial command 0x17. The bench now stops at
+    the next block: `status: stopped-by-runtime`, `reason: guest access out
+    of range at 0x0000001F`, `last_address: 0x70000093` (the wsprintfA
+    trampoline), 1 frame, 0.50 s, exit 2. Before it, the view tick
+    0x00493880 state 13 branch calls the volume check 0x00497020
+    (0x004131D0), which calls `GetDriveTypeA` at 0x00413840 and
+    `GetFileAttributesA` of `.\S3CD1.DAT` and `.\S3GOLD1.DAT`, fails,
+    0x00493D46 sets state 10 and calls the MCI player 0x004988D0, which
+    builds `open AVIVideo!%s alias %s` at 0x004989C5 (format 0x0069F804) and
+    `window %s handle %u` at 0x004989F1 (format 0x0069F7F0) with the %s
+    argument 0x1F: the wsprintfA stub reads 0x1F as a string pointer and the
+    runtime stops. That volume check and MCI path are the next blocker.
     Tests: 12 launcher, 15 recompiler, 116 runtime unit and one integration
     (144).
 

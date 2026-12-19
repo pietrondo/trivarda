@@ -2,9 +2,52 @@
 
 ## Not released yet
 
-- The condition that skips `0x00494990` with view state 3 is isolated, and it
-  is a legitimate state of the original game: `0x00494260` switches on the
-  state at `[view+0x104]` through the table at `0x004944F4`; entry 3 calls
+- The 0 return after a successful DirectPlay Receive is isolated: in
+  `0x005BD490` the COM Receive (`0x005C1380`, slot 25) succeeds (HRESULT 0 at
+  `0x005C13AD`) and writes the sender id 0 (`DPID_SYSMSG`) into the reused
+  argument slot, so the test at `0x005BD4CD` (`8B 44 24 2C` `test eax, eax`)
+  sends the message down the system branch `0x005BD4D5` ->
+  `0x005BCDC0(H, data, size)` (H = `[CDirectPlay+4]`), which handles the
+  DPSYS_CREATEPLAYERORGROUP type 3 that the runtime's CreatePlayer posted:
+  the player `{1, 0}` is already in the `H+0x10` list (count 1, lookup
+  `[vt+0xc] = 0x005BDD60` returns 1), so `OnPlayerCreated` (`[vt+0x0c]`) is
+  skipped, and `0x005BD4E1` (`32 C0` = `xor al, al`) returns 0. Probes:
+  `PROBE 5BD4C2 al=01 from_slot=00000000`, `PROBE 5BD4D5`, `PROBE 5BCEDA`,
+  `PROBE 5BCF02 count24=00000001`, `PROBE 5BCF2D eax=00000001`,
+  `PROBE 5BD03D`, `PROBE 5BD4E1`, `PROBE 470E59 al=00`, `PROBE 471479 ret=0`.
+  The original with DirectPlay present but standalone never needs that path:
+  `0x005C0AA8` calls the lobby GetConnectionSettings; a real DirectPlay
+  answers DPERR_NOTLOBBIED (`0x8877042E`) there, the runtime's `0x005BB890`
+  throws (`__CxxThrowException`, exception `0xE06D7363` raised at
+  `0x0061F05B`), the handler `0x006464C0` of the `FUN_005BB630` frame takes
+  it, and the game compares the HRESULT at `0x005BB730` (`cmp eax,
+  0x8877042E`) and clears `[netObj+0x4d]` at `0x005BB746` (`C6 40 4D 00`).
+  The local runtime answered S_OK and fabricated the session, keeping
+  `[netObj+0x4d] = 1`; it now returns DPERR_NOTLOBBIED
+  (`crates/s3-runtime/src/dplay.rs`) with the regression test updated, so the
+  view is built with byte argument 0 (`FUN_00492F50`: state 13 instead of 3)
+  and the state init `0x004932E0` maps 13 to 0 (`0x00493579`) when
+  `[app+0x60] & 1 == 0`, the state whose handler `0x00494990` accepts the
+  tutorial command `0x17`. The clean bench `tutorial-sem1` of 19 December
+  (`target/bench/data-bunny`, rebuilt from scratch, shared
+  `target/bench/data/build` untouched) no longer starts in state 3; it stops
+  at the next block: `status: stopped-by-runtime`, `reason: guest access out
+  of range at 0x0000001F`, `last_address: 0x70000093` (the wsprintfA
+  trampoline), 1 frame, 0.50 s, exit 2. With RECOMP_TRACE the path is the
+  view tick `0x00493880` state 13 branch: the volume check `0x00497020`
+  (`0x004131D0`) calls `GetDriveTypeA` (`0x00413840`) and `GetFileAttributesA`
+  of `.\S3CD1.DAT` and `.\S3GOLD1.DAT`, fails, `0x00493D46` sets state 10
+  and calls the MCI player `0x004988D0`, which builds
+  `open AVIVideo!%s alias %s` (`0x004989C5`, format `0x0069F804`) and then
+  `window %s handle %u` (`0x004989F1`, format `0x0069F7F0`) with the `%s`
+  argument 0x1F; the wsprintfA stub reads 0x1F as a string pointer and the
+  runtime stops. That volume check and MCI path are the next blocker.
+  Tests: 12 launcher, 15 recompiler, 116 runtime unit and one integration
+  (144).
+- The condition that skips `0x00494990` with view state 3 is isolated (the
+  claim that state 3 was legitimate is corrected by the newest entry):
+  `0x00494260` switches on the state at `[view+0x104]` through the table at
+  `0x004944F4`; entry 3 calls
   `0x00494394` -> view vtable `+0x54 = 0x004955B0`, which accepts only the
   command values 1, 10 and 13 and returns 0 for `0x17` (`xor al, al` at
   `0x004955EC`); entry 0 calls `0x004942D6` -> vtable `+0x38 = 0x00494990`
@@ -14,9 +57,10 @@
   `app+0xb2 = FUN_004120E0()` = `([0x7A7AF0+0x34] != 0) = 4`, which
   `FUN_00411540` stores from `0x00601270` after `0x005C07F0` called
   `CoCreateInstance` on CLSID DirectPlay and IID DirectPlay4A with HRESULT 0.
-  The runtime answers DirectPlay with its own object by design, so the state 3
-  comes from the game's own "DirectPlay present" path, not from a wrong value
-  of the runtime or the recompiler. The clean bench `tutorial-sem1` of
+  The runtime answers DirectPlay with its own object by design; the newest
+  entry shows that the lobby answer, not the presence of DirectPlay, is what
+  kept `[netObj+0x4d]` at 1 and the view in state 3. The clean bench
+  `tutorial-sem1` of
   19 December (`target/bench/data-bunny`, rebuilt from scratch, shared
   `target/bench/data/build` untouched) ends `status: completed`,
   `last_address 0x004631C9`, 4 frames, 17.18 s, 28456 syscalls, exit 0; all
