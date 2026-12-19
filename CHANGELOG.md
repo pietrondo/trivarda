@@ -2,6 +2,40 @@
 
 ## Not released yet
 
+- After the Tutorial click the game loads and shows the Tutorial map;
+  the 22 s timeout of the bench cuts while the map is still being built,
+  not on a runtime block. The clean bench `tutorial-sem1` of 19 December
+  ends `status: completed`, `reason: timeout after 22s`,
+  `last_address: 0x005192CD`, 7 frames, 22.02 s, exit 0, and its last
+  frame is the 640x480 loading screen (hash `59D296C56014`). The loading
+  screen phases come from `0x0042CB60` (`PostMessageA(hwnd 0x00010000,
+  0x802, wparam, 0)` at `0x0042CD4E`) and `0x0042E430` (`0x803` at
+  `0x0042EF51`), and the loader threads keep running: the file helpers
+  `0x00619610` (`CreateFileA`), `0x0061A080` (`GetFileSize`) and
+  `0x0061A520` (`CreateFileMappingA`) open the files (142
+  `CreateFileA`, 142 `GetFileSize`, 141 `CreateFileMappingA` in the
+  run), the event helpers `0x0042CF80` (`SetEvent` at `0x0042CFAD`)
+  and `0x0060C060` (`WaitForSingleObject` at `0x0060C090`) cycle
+  the events `0x910A`..`0x9112`, and t1 waits in `GetMessageA`
+  (`0x0060D77B`, `0x0060D740`). The last address of the 22 s runs
+  falls in map work: `0x005192CD` in `0x00519270` (updates a byte in
+  the tile table, callers `0x005166D0`, `0x00519440`, `0x00519540`),
+  `0x005165E8` in `0x00516530` (fills the 0xD05-entry table at
+  `[this+0x110A59C]`, caller `0x004FC990`) and `0x0054C969` in
+  `0x0054C940` (looks up a colour in the 256-entry table, caller
+  `0x0054BEC0`); no import is missing and nothing waits for a runtime
+  answer. A probe copy of the script with only `timeout 60s`
+  (`target/bench/tutorial-sem1-60s.txt`, not committed) runs
+  `status: completed`, `reason: script complete`, 48 frames, 31.71 s,
+  exit 0, and `last.png`/`stop.png` are the 640x480 Tutorial map (hash
+  `5466DABF03D8`); a probe with screenshots every 2 s after the loading
+  screen (`target/bench/tutorial-sem1-maptime.txt`) shows the loading
+  screen in `e1` (`59D296C56014`) and the map in `e2`
+  (`9266F61AC3F9`). The script needs about 32 s to complete (screenshots
+  take about 1.5 s each), so a timeout of at least about 35 s is needed
+  (60 s proven); `tools/bench/tutorial-sem1.txt` is left at 22 s and no
+  runtime code changed. Tests: 12 launcher, 15 recompiler, 118 runtime
+  unit and one integration (146).
 - The view leaves state 10 on `MM_MCINOTIFY` (`0x03B9`) from the
   `play ... notify` command of `_inmm.dll!mciSendStringA`, and the
   runtime now sends it. The game calls

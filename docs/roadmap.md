@@ -1077,6 +1077,37 @@ translated C library find the `catch`.
     loading-screen wait). Tests: 12 launcher, 15 recompiler, 118 runtime
     unit and one integration (146).
 
+53. After the Tutorial click the game loads and shows the Tutorial map;
+    the 22 s timeout of the bench cuts while the map is still being built,
+    not on a runtime block. The clean bench `tutorial-sem1` of 19 December
+    ends `status: completed`, `reason: timeout after 22s`,
+    `last_address: 0x005192CD`, 7 frames, 22.02 s, exit 0, last frame
+    640x480 loading screen (hash `59D296C56014`). The loading phases are
+    posted by `0x0042CB60` (`0x802` at `0x0042CD4E`) and `0x0042E430`
+    (`0x803` at `0x0042EF51`); the file helpers `0x00619610`,
+    `0x0061A080` and `0x0061A520` read the files (142 `CreateFileA`,
+    142 `GetFileSize`, 141 `CreateFileMappingA`), the event helpers
+    `0x0042CF80` (`SetEvent` at `0x0042CFAD`) and `0x0060C060`
+    (`WaitForSingleObject` at `0x0060C090`) cycle the events
+    `0x910A`..`0x9112`, and t1 waits in `GetMessageA` (`0x0060D77B`,
+    `0x0060D740`). The last address of the 22 s runs is in map work:
+    `0x005192CD` in `0x00519270` (tile table update, callers
+    `0x005166D0`, `0x00519440`, `0x00519540`), `0x005165E8` in
+    `0x00516530` (fills the `0xD05`-entry table at `[this+0x110A59C]`,
+    caller `0x004FC990`) and `0x0054C969` in `0x0054C940` (colour
+    lookup, caller `0x0054BEC0`); no import is missing and no runtime
+    answer is awaited. A probe copy of the script with only `timeout 60s`
+    (`target/bench/tutorial-sem1-60s.txt`, not committed) ends `status:
+    completed`, `reason: script complete`, 48 frames, 31.71 s, exit 0,
+    and `last.png`/`stop.png` are the 640x480 Tutorial map (hash
+    `5466DABF03D8`); the probe with screenshots every 2 s
+    (`target/bench/tutorial-sem1-maptime.txt`) still has the loading
+    screen in `e1` and the map in `e2`. The script needs about 32 s to
+    complete, so a timeout of at least about 35 s is needed (60 s proven);
+    `tools/bench/tutorial-sem1.txt` is left at 22 s and no runtime code
+    changed. Tests: 12 launcher, 15 recompiler, 118 runtime unit and one
+    integration (146).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
