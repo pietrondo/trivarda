@@ -980,6 +980,61 @@ translated C library find the `catch`.
     Tests: 12 launcher, 15 recompiler, 116 runtime unit and one integration
     (144).
 
+51. The 0x1F of the MCI player is the capacity field of the
+    `std::string` of the alias `"test"` and the runtime read it because it
+    popped the arguments of `wsprintfA`. `wsprintfA` is `cdecl`: after
+    `call edi` at `0x004989DF` the caller reads the text with `8B 44 24 2C`
+    at `0x004989E1` and cleans the five arguments with `add esp,0x14` at
+    `0x004989E5`; `0x00498A09` (`add esp,0x10`), `0x00498A29` and
+    `0x00498A45` (`add esp,0xC`) follow, and the error report cleans its
+    four arguments with `add esp,0x1C` at `0x0061BB99` (this corrects the
+    convention named in item 9). The string built from `0x0069F820` is
+    copied by `0x00401D60` at `0x00401E9D` from `0x3F4F2598`
+    `{+4=0x3FE1D601 = "test", +8=4, +0xC=0x1F}` to `0x3F4F256C`; the
+    runtime popped two arguments, so at `0x004989E1` ESP was `0x3F4F254C`
+    and `[esp+0x2C]` read `0x1F` from `0x3F4F2578` (probe `PROBE 4989E1
+    sp=3F4F254C s2c=0000001F s28=00000004 s24=3FE1D601`) instead of
+    `0x3FE1D601` from `0x3F4F2570`, which the same load reads with ESP
+    `0x3F4F2544`. `crates/s3-runtime/src/win32.rs` leaves the arguments
+    of the `cdecl` imports `user32.dll!wsprintfA` and `wvsprintfA` to the
+    caller; the new test `wsprintf_leaves_its_arguments_to_the_caller`
+    covers it.
+    The volume check and the MCI branch of state 13 are the original game's
+    behaviour without a CD drive (item 50 said the check failed; it
+    succeeds): the GOG executable has `cmp eax,5` then `0F 85 00 00 00 00`
+    at `0x00413843`, so `GetDriveTypeA` does not decide, and the GOG game
+    folder has `S3CD1.DAT` (1 byte), `S3CD2.DAT` (1), `S3GOLD1.DAT`,
+    `S3GOLD2.DAT`, `S3MCD1.DAT`, `S3QOTA1.DAT`; `0x004137E0` finds
+    `.\S3CD1.DAT` with `GetFileAttributesA` (`0x0061F874`) and
+    `0x00497020(0)` called at `0x00493C51` returns 1 (probe `PROBE 493C56
+    t3 eax=00000001`). The tick goes to `0x00493C90`, calls `0x00497040`
+    (trace `.\S3GOLD1.DAT`), compares its answer with the global string
+    `0x007A7868` through `0x0040A140`, gets a different answer
+    (`PROBE 493D3B ebx=1`) and `0x00493D46` sets `[view+0x104]=10`,
+    `[view+0x108]=0` and calls `0x004988D0` on `01_00_00.dat`
+    (`0x0069F688`). The player sends the four `wsprintfA` texts and the four
+    `_inmm.dll!mciSendStringA` commands (`open AVIVideo!%s alias %s`,
+    `status %s window handle`, `window %s handle %u`, `play %s window
+    notify` with the window handle `0x00010000`). The clean bench
+    `tutorial-sem1` of 19 December in `target/bench/data-bunny` (rebuilt
+    from scratch, shared `target/bench/data/build` untouched) no longer
+    stops at 0x1F: `status: completed`, `reason: timeout after 22s`,
+    `last_address: 0x004631C9`, 1 frame, 22.03 s, 28013 syscalls, exit 0,
+    `stop.png` 800x600 black. The view stays in state 10: the runtime's
+    `mciSendStringA` answers 0 without playing the movie or sending
+    `MM_MCINOTIFY`, and state 10 skips `0x00497E50` at `0x00494177` so no
+    new frame is presented and the script's `wait 2f` never sends the
+    click. State 10 is left on an MCI failure (`test bx,bx; je` at
+    `0x00493E6E` -> `call 0x00497C40` at `0x00493E79`) or through the
+    view's event method `0x004941C0` (`cmp [eax-0x4C],0xA` ->
+    `call 0x00497C40`): `0x00497C40` calls `0x00494550([view+0x108]=0)`
+    whose case 0 creates the main menu (`0x00474010`, state 0), where the
+    Tutorial command 0x17 is handled by `0x00494990`. The marker files
+    satisfy the volume check, the intro movie finishes or is skipped and the
+    menu is built: that is the path to the Tutorial without CD. The MCI stub
+    is the next block. Tests: 12 launcher, 15 recompiler, 117 runtime unit
+    and one integration (145).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

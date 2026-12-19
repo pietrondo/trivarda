@@ -2,6 +2,69 @@
 
 ## Not released yet
 
+- The 0x1F that stopped the MCI player is the capacity field of the
+  `std::string` of the alias `"test"`, read in place of the text
+  pointer because the runtime popped the arguments of `wsprintfA`. The
+  MCI player `0x004988D0` builds the alias string from `0x0069F820`
+  (`0x0049890C`..`0x00498945`): the watch on `0x3F4F2578` shows the
+  last write `0x1F` at `0x00401E9D` in `0x00401D60`, copying the
+  source object `0x3F4F2598` `{+4=0x3FE1D601 = "test", +8=4,
+  +0xC=0x1F}` to the destination `0x3F4F256C` (probe `PROBE 4989E1
+  sp=3F4F254C s2c=0000001F s28=00000004 s24=3FE1D601`). After the
+  first `wsprintfA` (`call edi` at `0x004989DF`) the code reads the
+  text pointer with `8B 44 24 2C` at `0x004989E1` and cleans the five
+  arguments with `add esp,0x14` at `0x004989E5`; `wsprintfA` is
+  `cdecl`, so the caller cleans: the same follows at `0x00498A09`
+  (`add esp,0x10`), `0x00498A29` and `0x00498A45` (`add esp,0xC`),
+  and the error report cleans its four `wsprintfA` arguments pushed at
+  `0x0061BB73`..`0x0061BB80` with `add esp,0x1C` at `0x0061BB99`.
+  The runtime popped two arguments as it does for the other imports,
+  leaving ESP eight bytes high: `[esp+0x2C]` read `0x1F` (the field
+  at `0x3F4F2578`) instead of `0x3FE1D601` (the field at `0x3F4F2570`,
+  what the same load reads with the right stack at `0x3F4F2544`).
+  `crates/s3-runtime/src/win32.rs` now leaves the arguments of the
+  `cdecl` imports (`user32.dll` `wsprintfA` and `wvsprintfA`) to the
+  caller; the new test `wsprintf_leaves_its_arguments_to_the_caller`
+  checks it. This corrects the convention stated in item 9 of the
+  roadmap.
+- The volume check and the MCI branch of the view state 13 are the
+  original game's behaviour without a CD drive: the GOG executable has
+  `cmp eax,5` followed by `0F 85 00 00 00 00` at `0x00413843`, a jump
+  to the next instruction, so `GetDriveTypeA` does not decide; the game
+  folder of the GOG install has `S3CD1.DAT` (1 byte), `S3CD2.DAT`
+  (1), `S3GOLD1.DAT`, `S3GOLD2.DAT`, `S3MCD1.DAT` and `S3QOTA1.DAT`,
+  so the scan `0x004137E0` of `0x004131D0` finds `.\S3CD1.DAT` with
+  `GetFileAttributesA` (`0x0061F874`, in the trace) and the check
+  `0x00497020(0)` called at `0x00493C51` returns 1 (probe `PROBE
+  493C56 t3 eax=00000001`; the previous pass said the check failed). The
+  tick goes to `0x00493C90`, calls `0x00497040` (trace:
+  `.\S3GOLD1.DAT`), compares the answer with the global string at
+  `0x007A7868` through `0x0040A140`, gets a different answer
+  (`setne bl`, probe `PROBE 493D3B ebx=1`) and falls to `0x00493D46`:
+  `[view+0x104]=10`, `[view+0x108]=0` and the MCI player `0x004988D0`
+  on `01_00_00.dat` (`0x0069F688`). The player now sends all four
+  `wsprintfA` texts and the four `_inmm.dll!mciSendStringA` commands
+  (trace: `open AVIVideo!%s alias %s`, `status %s window handle`,
+  `window %s handle %u`, `play %s window notify` with the window
+  handle `0x00010000`). The clean bench `tutorial-sem1` of 19 December
+  in `target/bench/data-bunny` (rebuilt from scratch, shared
+  `target/bench/data/build` untouched) no longer stops at 0x1F:
+  `status: completed`, `reason: timeout after 22s`, `last_address:
+  0x004631C9`, 1 frame, 22.03 s, 28013 syscalls, exit 0, `stop.png`
+  800x600 black. The view stays in state 10: the runtime's
+  `mciSendStringA` answers 0 without playing the movie or sending
+  `MM_MCINOTIFY`, and state 10 skips `0x00497E50` at `0x00494177` (no
+  new frame is presented) so the script's `wait 2f` never sends the
+  click. State 10 is left when the MCI call fails (`test bx,bx; je` at
+  `0x00493E6E` -> `call 0x00497C40` at `0x00493E79`) or through the
+  view's event method `0x004941C0` (`cmp [eax-0x4C],0xA` -> `lea
+  ecx,[eax-0x150]; call 0x00497C40`); `0x00497C40` calls
+  `0x00494550([view+0x108]=0)`, whose case 0 creates the main menu
+  (`0x00474010`, state 0). That is the path to the Tutorial without CD:
+  the marker files satisfy the volume check, the intro movie finishes or
+  is skipped, the main menu is built and the Tutorial command 0x17
+  reaches `0x00494990`. That MCI stub is the next block. Tests: 12
+  launcher, 15 recompiler, 117 runtime unit and one integration (145).
 - The 0 return after a successful DirectPlay Receive is isolated: in
   `0x005BD490` the COM Receive (`0x005C1380`, slot 25) succeeds (HRESULT 0 at
   `0x005C13AD`) and writes the sender id 0 (`DPID_SYSMSG`) into the reused

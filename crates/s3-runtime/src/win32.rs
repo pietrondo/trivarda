@@ -348,6 +348,17 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("_inmm.dll", "mciSendStringA", 0),
 ];
 
+/// The imports of Windows that are `cdecl`: the caller takes their
+/// arguments off the stack, so the callee must not.
+const CDECL: &[(&str, &str)] = &[("user32.dll", "wsprintfA"), ("user32.dll", "wvsprintfA")];
+
+/// Tells if an import leaves its arguments to the caller.
+fn is_cdecl(dll: &str, name: &str) -> bool {
+    CDECL.iter().any(|(known_dll, known_name)| {
+        dll.eq_ignore_ascii_case(known_dll) && name.eq_ignore_ascii_case(known_name)
+    })
+}
+
 /// The number of arguments an import takes, if the runtime knows it.
 pub fn arg_count(dll: &str, name: &str) -> Option<usize> {
     let dll = dll.to_ascii_lowercase();
@@ -394,10 +405,12 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
         *arg = cpu.mem.read_u32(stack + 4 * (index as u32 + 1));
     }
     let continuation = cpu.pop_u32();
-    // Every function of Windows takes its arguments off the stack: the
-    // caller leaves them where they are.
-    for _ in 0..count {
-        cpu.pop_u32();
+    // Most functions of Windows take their arguments off the stack; the
+    // `cdecl` ones leave them to the caller.
+    if !is_cdecl(dll, name) {
+        for _ in 0..count {
+            cpu.pop_u32();
+        }
     }
     if trace_wanted(dll, name) {
         eprintln!(
@@ -2705,6 +2718,28 @@ mod tests {
         assert_eq!(cpu.window.waiting(), 1);
         assert_eq!(dispatch(&mut cpu, "user32.dll", "MsgWaitForMultipleObjects", &[1, handles, 0, u32::MAX, 0x0004], 0), 1);
         assert_eq!(cpu.window.waiting(), 1);
+    }
+
+    #[test]
+    fn wsprintf_leaves_its_arguments_to_the_caller() {
+        // wsprintfA is cdecl: the caller takes its arguments off the stack
+        // with its own add esp, so the callee must not pop them.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.sr(Reg::Esp, cpu.mem.stack_top());
+        cpu.push_u32(0x4321_ABCD);
+        let guard = cpu.r(Reg::Esp);
+        let format = cpu.mem.alloc_string("%d");
+        let destination = cpu.mem.alloc(64);
+        for value in [7u32, format, destination] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_1000);
+        assert_eq!(call_import(&mut cpu, "USER32.dll", "wsprintfA"), 0x0040_1000);
+        // Only the return address left the stack: the three arguments of
+        // the caller are still there.
+        assert_eq!(cpu.r(Reg::Esp), guard.wrapping_sub(12));
+        assert_eq!(cpu.mem.read_u32(guard.wrapping_sub(12)), destination);
+        assert_eq!(cpu.mem.read_cstr(destination, 8), "7");
     }
 
     #[test]
