@@ -1108,6 +1108,27 @@ translated C library find the `catch`.
     changed. Tests: 12 launcher, 15 recompiler, 118 runtime unit and one
     integration (146).
 
+54. The official bench script `tools/bench/tutorial-sem1.txt` now waits
+    60 s and clicks the arrow of the first tutorial message. The clean
+    bench `tutorial-sem1` of 19 December (`target/bench/data-bunny`,
+    `target/bench/data/build` untouched) ends `status: completed`,
+    `reason: script complete`, `last_address: 0x0062293A`, 71 frames,
+    34.69 s, 44419 syscalls, exit 0. `last.png` is the 640x480 Tutorial
+    map with the first message ("Greetings chosen! Welcome to The
+    Settlers III boot camp. Please click on the arrow button to
+    continue.", hash `A31735494774`); the arrow button is the white
+    circle at x 137..161, y 415..439, centre (149, 427). After the click
+    at (149, 427) `next.png` (100 ms) is still the first message,
+    `next2.png` (600 ms) and `next3.png` (2.6 s) are the next message
+    ("To help you on your mission, follow the upcoming instructions
+    carefully. Please press F1 to switch the screen resolution to
+    640x480 for greater detail.", hashes `0052E1A2FAED` and
+    `B9DDF4515B4C`), so the arrow click advances the Tutorial. The
+    timeout was raised from 22 s to 60 s (the script takes 34.69 s; the
+    22 s timeout cut during the map load, item 53); no runtime code
+    changed. Tests: 12 launcher, 15 recompiler, 118 runtime unit and one
+    integration (146).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

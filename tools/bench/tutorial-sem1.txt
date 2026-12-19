@@ -1,6 +1,7 @@
-# Click Tutorial in the 800x600 menu and watch the loading screen.
+# Click Tutorial in the 800x600 menu, wait for the loading screen and the
+# tutorial map, then click the arrow of the first tutorial message.
 # The timeout stops the run if the game keeps going without ending.
-timeout 22s
+timeout 60s
 wait 2f
 wait 350ms
 screenshot menu
@@ -19,3 +20,14 @@ wait 5s
 screenshot d
 wait 10s
 screenshot last
+move 149 427
+wait 400ms
+mouse_down 149 427
+wait 250ms
+mouse_up 149 427
+wait 100ms
+screenshot next
+wait 500ms
+screenshot next2
+wait 2s
+screenshot next3
