@@ -1035,6 +1035,48 @@ translated C library find the `catch`.
     is the next block. Tests: 12 launcher, 15 recompiler, 117 runtime unit
     and one integration (145).
 
+52. The view leaves state 10 on `MM_MCINOTIFY` (`0x03B9`) from the
+    `play ... notify` command of `_inmm.dll!mciSendStringA`, and the
+    runtime now sends it. The game calls
+    `mciSendStringA("play test window notify", ..., hwnd 0x00010000)` at
+    `0x00498C74`; the window procedure `0x00610040` (class registered at
+    `0x0060FF44`, window created at `0x0060FF8A`) reaches
+    `[vtable+0xC] = 0x0045C820` and `[vtable+0x78] = 0x0045C860`; the
+    message switch matches `0x03B9` with `0x0045CC06 sub edx,0x205`,
+    `0x0045CC0E dec edx` and `0x0045CC11 sub edx,0x1B3`, and
+    `0x0045CC1D` calls `[vtable+0x6C] = 0x0045C350`. That queues a
+    5-dword event (first byte `0x20`, byte 2 the low byte of wParam)
+    through `0x004309C0` on `[this+0xC]`. Event class `0x20` passes the
+    table at `0x00415A54` to index 8 (`0x004159FF`) and calls widget slot
+    `+0x50` of vtable `0x006583D8` (`0x0049A440` -> `0x004941C0`),
+    which checks `[eax-0x4C] == 0x0A` (state 10) and calls `0x00497C40`;
+    `0x00497C40` calls `0x00494550([view+0x108]=0)`, whose case 0 creates
+    the main menu (`0x00474010`, state 0). The return code is not the
+    signal: `0x00493E6E test bx,bx; je` takes `0x00493E79 call 0x00497C40`
+    and shows `%s (Error code %i)` (`0x0069F674`, resource `0x900DA`,
+    `0x00496D50`) on an error, while 0 waits for the notification.
+    `crates/s3-runtime/src/win32.rs` no longer answers
+    `_inmm.dll!mciSendStringA` from `ANSWERS`: a `play` command with
+    `notify` and a callback window queues `MM_MCINOTIFY` (`0x03B9`,
+    wParam 1 `MCI_NOTIFY_SUCCESSFUL`, lParam 0) to that window and returns
+    0; the AVI (`S3\ADD\001\01_00_00.dat`) is not played and the
+    notification is sent at once. New test
+    `mci_play_notify_tells_the_window_that_the_movie_is_over`. The clean
+    bench `tutorial-sem1` of 19 December (`target/bench/data-bunny`,
+    rebuilt from scratch, shared `target/bench/data/build` untouched) now
+    reaches the menu and the Tutorial: `status: completed`, `reason:
+    timeout after 22s`, `last_address: 0x005192CD`, 7 frames, 22.02 s,
+    31400 syscalls, exit 0; `a.png` 800x600 is the menu (hash
+    `95EDE7C7BF4C`), `c.png`, `d.png` and `stop.png` are the 640x480
+    loading screen (hash `59D296C56014`); `menu.png` (before the menu
+    frame) and `b.png` are black. A trace run in
+    `target/bench/out/tutorial-sem1-mci-trace` shows `wndproc 0x03B9 hwnd
+    0x00010000 wparam 0x00000001 lparam 0x00000000 t1` after the four
+    `wsprintfA` and the four `mciSendStringA` calls, then `wndproc
+    0x0804` and the menu screenshots, with `last_address 0x005165E8` (the
+    loading-screen wait). Tests: 12 launcher, 15 recompiler, 118 runtime
+    unit and one integration (146).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

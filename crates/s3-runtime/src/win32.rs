@@ -345,7 +345,6 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("_inmm.dll", "timeEndPeriod", 0),
     ("_inmm.dll", "timeKillEvent", 1),
     ("_inmm.dll", "mciSendCommandA", 0),
-    ("_inmm.dll", "mciSendStringA", 0),
 ];
 
 /// The imports of Windows that are `cdecl`: the caller takes their
@@ -1521,6 +1520,23 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("_inmm.dll", "mciGetErrorStringA") => {
             if args[1] != 0 {
                 cpu.mem.write_u8(args[1], 0);
+            }
+            0
+        }
+        ("_inmm.dll", "mciSendStringA") => {
+            // The movie is not played: a `play` with `notify` is over at
+            // once, and the window of the game hears the end of it the
+            // way MCI tells it when a movie is over.
+            if args[3] != 0 {
+                let command = cpu.mem.read_cstr(args[0], 256);
+                if command.starts_with("play ") && command.contains("notify") {
+                    cpu.window.push(window::Message {
+                        hwnd: args[3],
+                        message: 0x03B9, // MM_MCINOTIFY.
+                        wparam: 1,       // MCI_NOTIFY_SUCCESSFUL.
+                        lparam: 0,
+                    });
+                }
             }
             0
         }
@@ -2740,6 +2756,26 @@ mod tests {
         assert_eq!(cpu.r(Reg::Esp), guard.wrapping_sub(12));
         assert_eq!(cpu.mem.read_u32(guard.wrapping_sub(12)), destination);
         assert_eq!(cpu.mem.read_cstr(destination, 8), "7");
+    }
+
+    #[test]
+    fn mci_play_notify_tells_the_window_that_the_movie_is_over() {
+        // The movie is not played: the end of the playback is the
+        // MM_MCINOTIFY message to the window the command gave.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let play = cpu.mem.alloc_string("play test window notify");
+        let args = [play, 0, 0, 0x0001_0000];
+        assert_eq!(dispatch(&mut cpu, "_inmm.dll", "mciSendStringA", &args, 0x0050_0000), 0);
+        let message = cpu.window.take().expect("message");
+        assert_eq!(message.hwnd, 0x0001_0000);
+        assert_eq!(message.message, 0x03B9);
+        assert_eq!(message.wparam, 1);
+        assert_eq!(message.lparam, 0);
+        // The commands before it do not notify.
+        let open = cpu.mem.alloc_string("open AVIVideo!01_00_00.dat alias test");
+        let args = [open, 0, 0, 0x0001_0000];
+        assert_eq!(dispatch(&mut cpu, "_inmm.dll", "mciSendStringA", &args, 0x0050_0000), 0);
+        assert!(cpu.window.take().is_none());
     }
 
     #[test]
