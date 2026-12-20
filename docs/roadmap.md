@@ -1863,6 +1863,53 @@ translated C library find the `catch`.
     recompiler, 123 runtime unit and one integration (154) with the
     uncommitted changes of another session in the tree; on the commit 149.
 
+71. Tutorial at message 50, the state machine and the thief (runs 24, 25
+    and 26). Run 24 (16483 frames in 1607.13 s, 10.25 fps against 12.2 of
+    the run of 21:40) showed the tutorial state lagging behind the script
+    (msg40check showed message 35, msg44try message 43) so the crush
+    clicks fell before state 0x186. The translated FUN_0053fbb0 (part_08
+    of the bench build, bb_0053FBB0..bb_005403ED) shows the state machine:
+    [world+0x2d308] holds the hi bound of the table row shown; the switch
+    compares the state with 1..600 and calls that row's condition; when
+    it holds, 0x005403F1 calls FUN_0053f950 which finds the row whose lo
+    is the state, writes state = its hi and text = its text, and calls
+    FUN_00515af0 which sets [world+0x2d304] = 100000; FUN_00515b00
+    decrements the timer every call and returns 1 only at zero, and the
+    message box arrow (0x00532FCF) sets [world+0x2d304] = 1 (click zone
+    x 136..186, y 270..480). Conditions of the states 320..600: 320
+    FUN_00515850(0,0x18) Grain Farm; 330 FUN_00515850(0,0x17) Pig Farm;
+    340 FUN_00515850(0,0x15) Slaughterhouse; 350 FUN_005158a0(0,0x1e)
+    Waterworks finished; 355 FUN_00515830 working area; 360/370/380
+    timer; 390 FUN_005157b0(4) and FUN_005157d0(1) (Crush mode); 400
+    Grain Mill (0,0x11) and Bakery (0,0x14); 500 Barracks (0,0x13); 505
+    sum residences 0x1b+0x1a+0x1c > 2; 510 timer; 520 thief
+    FUN_00515a30(0,0x17) != 0; 530..560 timer; 570 [world+0x119445c] >=
+    0xaa; 580 timer; 590 FUN_00515ad0(); 600 timer.
+    tools/bench/tutorial-sem1.txt: waits raised (130->180 s, towers
+    420->580 s, geologists 45/30->60/45 s, smiths 180->250 s and 150->210
+    s, Waterworks 420->580 s), a wait 3 s before the msg26 arrow, two
+    buffer arrow clicks after msg44try, timeout 1800->2700 s, and the
+    candidate clicks (160,262), (168,232), (150,245), (176,275), (147,177)
+    after the Medium Residence slot. Clean bench run 26 in
+    target/bench/data-bunny: status completed, reason script complete,
+    last_address 0x0062293A, 21492 frames, 2146.06 s, 3042521 syscalls,
+    exit 0. Screenshots (SHA-256 first 12 hex): `mediumplaced3.png`
+    `2DA8F031B365` (third Medium Residence placed at (171,245), message 49
+    appears), `medtry5.png` `236EC930CB96` (click at (176,275) in the
+    arrow zone advances to message 50, state 0x208), `msg49try2.png`
+    `F555632AEFD1`, `msg50try2.png` `84D3BAEAB917`, `occ50.png`
+    `B0A5A16611BF` (Settlers tab 105,169; Occupations 51,198), `thief1.png`
+    `EC389D6F764D` (click at (55,406), the single arrow of the bottom left
+    card, tooltip "New Thief", no unit created: no carrier on screen).
+    Message 50 waits for FUN_00515a30(0,0x17) != 0; run 26 stops at 0x208:
+    the view (109,118) has no carrier on screen. Next: a view with
+    carriers, then the arrow click (55,406) and the four timer states
+    530..560 with the arrow (149,462) to message 55. No runtime or
+    recompiler code changed; `cargo check --workspace --offline` ok;
+    `cargo test --workspace --offline`: 13 launcher, 17 recompiler, 123
+    runtime unit and one integration (154) with the uncommitted changes
+    of another session in the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

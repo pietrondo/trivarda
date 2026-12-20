@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 1800s
+timeout 2700s
 wait 2f
 wait 350ms
 screenshot menu
@@ -137,7 +137,7 @@ screenshot msg12
 # Message 12: the hut is built in about two minutes; then message 13
 # asks to watch the woodcutter, arrow at (149, 427); the arrow of
 # message 14 is at (149, 462).
-wait 130s
+wait 180s
 screenshot msg13
 move 149 427
 wait 200ms
@@ -319,7 +319,7 @@ screenshot msg21
 # this message in the probes (tutorial-probe-w5), but the official run of
 # 19 December was still at message 21 after 280 s (msg22.png), so wait
 # 420 s.
-wait 420s
+wait 580s
 screenshot msg22
 # Message 22: the second woodcutter's hut. The Woodcutter's Hut is the
 # top left icon of the Resource Buildings list at (38, 234); in the
@@ -385,6 +385,8 @@ screenshot msg26
 # text (the zone x 136..186, y 270..480 of the 640x480 screen), sets the
 # tutorial timer to 1 (S3.EXE 0x00532FD5); state 0xaa of FUN_0053fbb0 advances
 # when the timer is zero, so the click at (149, 462) goes to message 27.
+# Wait for the geologists to arrive before clicking.
+wait 3s
 move 149 462
 wait 200ms
 mouse_down 149 462
@@ -421,7 +423,7 @@ wait 900ms
 screenshot msg28
 # Message 28: the geologists walk to the rocks; about 45 s after the order
 # click Find Resources at (45, 420) and wait 30 s for the signs and message 29.
-wait 45s
+wait 60s
 move 45 420
 wait 300ms
 mouse_down 45 420
@@ -429,7 +431,7 @@ wait 150ms
 mouse_up 45 420
 wait 900ms
 screenshot findres
-wait 30s
+wait 45s
 screenshot msg29
 # Message 29: the arrow at (149, 462) goes to message 30 and the arrow at
 # (149, 462) of message 30 goes to message 31 (state 0xc8 and 0xd2 of
@@ -578,7 +580,7 @@ screenshot msg33
 # Message 33 (state 0xe6): wait 180 s for the smiths to be finished and for
 # the residence dots to appear (msg35.png); then Misc. Buildings (108, 199),
 # Medium Residence (row 1 right, 100, 235), dot (444, 58) of msg35.png.
-wait 180s
+wait 250s
 screenshot waitdots
 move 108 199
 wait 300ms
@@ -606,7 +608,7 @@ screenshot msg34b
 # the three smiths finished; after 150 s more look at message 35. If they
 # are finished the state goes to 0xfa (message 35) and the arrow at
 # (149, 462) (timer of 0xfa) goes to message 36.
-wait 150s
+wait 210s
 screenshot msg35b
 move 149 462
 wait 200ms
@@ -767,7 +769,7 @@ wait 150ms
 mouse_up 379 163
 wait 900ms
 screenshot waterplaced
-wait 420s
+wait 580s
 screenshot msg40check
 move 379 163
 wait 300ms
@@ -809,6 +811,22 @@ wait 200ms
 mouse_up 149 462
 wait 900ms
 screenshot msg44try
+# Two extra clicks: in a slower run the states 41..43 can still need a
+# click before the loop reaches message 44 (state 0x186).
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg44b
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg44c
 # Message 44 (state 0x186): leave the working area mode (a click at the
 # Waterworks tile (379, 163) sets [0x2d298] = 3), select the eastern most
 # guard tower at (283, 264) (the tower placed there in the east view),
@@ -981,6 +999,45 @@ wait 150ms
 mouse_up 171 245
 wait 900ms
 screenshot mediumplaced3
+# In the run of 22:27 the slot was selected (the ghost footprint of the
+# residence shows at the left of the view) but the click at (171, 245)
+# did not place it. Try the other points around the ghost; the first
+# valid one places the building, the clicks after it hit the map.
+move 160 262
+wait 300ms
+mouse_down 160 262
+wait 150ms
+mouse_up 160 262
+wait 800ms
+screenshot medtry2
+move 168 232
+wait 300ms
+mouse_down 168 232
+wait 150ms
+mouse_up 168 232
+wait 800ms
+screenshot medtry3
+move 150 245
+wait 300ms
+mouse_down 150 245
+wait 150ms
+mouse_up 150 245
+wait 800ms
+screenshot medtry4
+move 176 275
+wait 300ms
+mouse_down 176 275
+wait 150ms
+mouse_up 176 275
+wait 800ms
+screenshot medtry5
+move 147 177
+wait 300ms
+mouse_down 147 177
+wait 150ms
+mouse_up 147 177
+wait 800ms
+screenshot medtry6
 wait 2s
 screenshot msg49try2
 move 149 462
@@ -990,3 +1047,62 @@ wait 200ms
 mouse_up 149 462
 wait 900ms
 screenshot msg50try2
+# Message 50 (state 0x208) waits for FUN_00515a30(0,0x17) != 0: a thief
+# from the Occupations panel. Settlers tab (105,169); Occupations button
+# (51,198); the specialist grid of msg26 has the bottom left card's
+# single arrow button at x 47..63, y 399..414 (centre 55,406). Then the
+# messages 51..54 (states 0x212, 0x21c, 0x226, 0x230) are timers: the
+# click at (149,462) walks to message 55 (state 0x23a, "Expand to the
+# west and find the gold.").
+move 105 169
+wait 300ms
+mouse_down 105 169
+wait 150ms
+mouse_up 105 169
+wait 800ms
+move 51 198
+wait 300ms
+mouse_down 51 198
+wait 150ms
+mouse_up 51 198
+wait 800ms
+screenshot occ50
+move 55 406
+wait 300ms
+mouse_down 55 406
+wait 150ms
+mouse_up 55 406
+wait 900ms
+screenshot thief1
+wait 2s
+screenshot msg51try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg52try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg53try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg54try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg55try
+wait 2s
+screenshot msg55b
