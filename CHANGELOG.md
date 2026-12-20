@@ -2,6 +2,40 @@
 
 ## Not released yet
 
+- The tutorial goes from message 36 to message 39 and places the
+  Waterworks: the clean bench of 20 December ends with message 39 on
+  screen while the Waterworks is still a building site at 63 % leveled
+  after 150 s (status completed, reason script complete, last_address
+  0x700000FA, 19846 frames, 1275.00 s, 2478928 syscalls, exit 0). State
+  0x140 (msg36) waits for FUN_00515850(0,0x18) Grain Farm: the camera goes
+  east with the minimap (120,100) (tile (192,180) from FUN_0051b560 with
+  N = [world+0x2d2d0] = 256) and the Grain Farm takes the dot (444,298)
+  of graindots2.png (the second click (428,285) closed the menu; the list
+  is reopened with Buildings (26,163), Food Buildings (50,199)). State
+  0x14a (msg37) waits for FUN_00515850(0,0x17) Pig Farm: Food list row 2
+  left (38,270), dot (531,102) of graindots2.png, placed (pigplaced.png)
+  -> msg38. State 0x154 (msg38) waits for FUN_00515850(0,0x15)
+  Slaughterhouse: Food list row 3 left (38,305), dot (404,65) of
+  graindots2.png, placed (slaughterplaced.png) -> msg39. State 0x15e
+  (msg39) waits for FUN_005158a0(0,0x1e) Waterworks finished: Food list
+  row 4 left (38,340), dot (379,163) of waterdots3.png (the first try
+  (339,79) was a Grain Farm field dot and failed) placed it
+  (waterplaced.png), but after 150 s it is "Building Site: Waterworks 63
+  % leveled" (waterpanel.png). The menu of the selected Waterworks has
+  the red-orange-green circles button (working area, message 40) at
+  about (72,225) in the row y ~225, next to the house (21,225), tool
+  (47,225) and crossed tools (112,225): with [world+0x2d284] == 4 it
+  sets [world+0x2d298] = 2 and FUN_00515830 returns 1. The script
+  tools/bench/tutorial-sem1.txt (timeout 1200 s -> 1320 s -> 1400 s)
+  takes east2, graindots2, msg37try, pigdots3, pigplaced, msg38try,
+  slaughterdots3, slaughterplaced, msg39try, waterdots3, waterplaced,
+  msg40check, waterpanel. Screenshots of the final run (SHA-256 first 12
+  hex): msg37try.png 18068D65670A, msg38try.png AD933E348CDD, msg39try.png
+  9CCE221773EF, waterpanel.png 03625D63E106. No runtime or recompiler code
+  changed; cargo check --workspace --offline ok; cargo test --workspace
+  --offline: 13 launcher, 17 recompiler, 123 runtime unit and one
+  integration (154) with the uncommitted changes of another session in
+  the tree; on the commit 149.
 - The tutorial goes from message 32 to message 36: the clean bench of
   20 December reaches message 33, 34, 35 and 36 (1095.29 s, 15820 frames,
   2010921 syscalls, last_address 0x700000FA, exit 0). State 0xe1 (msg32)

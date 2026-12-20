@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 1200s
+timeout 1400s
 wait 2f
 wait 350ms
 screenshot menu
@@ -630,3 +630,147 @@ wait 150ms
 mouse_up 100 235
 wait 800ms
 screenshot graindots
+# Message 36: move the camera to the east with the minimap (120, 100) and
+# reopen Food Buildings (50, 199) and the Grain Farm (100, 235): read the
+# valid spots (graindots2.png). Try two red markers of the grass (444, 298)
+# and (428, 285), then photograph the spots of the Pig Farm (38, 270), the
+# Slaughterhouse (38, 305) and the Waterworks (38, 340) in this view.
+move 120 100
+wait 200ms
+mouse_down 120 100
+wait 150ms
+mouse_up 120 100
+wait 900ms
+screenshot east2
+move 50 199
+wait 300ms
+mouse_down 50 199
+wait 150ms
+mouse_up 50 199
+wait 800ms
+move 100 235
+wait 300ms
+mouse_down 100 235
+wait 150ms
+mouse_up 100 235
+wait 800ms
+screenshot graindots2
+move 444 298
+wait 300ms
+mouse_down 444 298
+wait 150ms
+mouse_up 444 298
+wait 900ms
+screenshot graintry
+move 428 285
+wait 300ms
+mouse_down 428 285
+wait 150ms
+mouse_up 428 285
+wait 900ms
+screenshot graintry2
+wait 2s
+screenshot msg37try
+# Message 37 (state 0x14a): Pig Farm (0x17), Food list row 2 left (38, 270).
+# The list is closed after the Grain Farm: Buildings tab (26, 163), Food
+# Buildings (50, 199), Pig Farm, the dots photographed in pigdots3.png, then
+# the dot (531, 102) of graindots2.png.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 50 199
+wait 300ms
+mouse_down 50 199
+wait 150ms
+mouse_up 50 199
+wait 800ms
+move 38 270
+wait 300ms
+mouse_down 38 270
+wait 150ms
+mouse_up 38 270
+wait 800ms
+screenshot pigdots3
+move 531 102
+wait 300ms
+mouse_down 531 102
+wait 150ms
+mouse_up 531 102
+wait 900ms
+screenshot pigplaced
+wait 2s
+screenshot msg38try
+# Message 38 (state 0x154): Slaughterhouse (0x15), Buildings (26, 163), Food
+# Buildings (50, 199), Food list row 3 left (38, 305); dot (404, 65) of
+# graindots2.png; dots in slaughterdots3.png.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 50 199
+wait 300ms
+mouse_down 50 199
+wait 150ms
+mouse_up 50 199
+wait 800ms
+move 38 305
+wait 300ms
+mouse_down 38 305
+wait 150ms
+mouse_up 38 305
+wait 800ms
+screenshot slaughterdots3
+move 404 65
+wait 300ms
+mouse_down 404 65
+wait 150ms
+mouse_up 404 65
+wait 900ms
+screenshot slaughterplaced
+wait 2s
+screenshot msg39try
+# Message 39 (state 0x15e): Waterworks (0x1e), Buildings (26, 163), Food
+# Buildings (50, 199), Food list row 4 left (38, 340), finished
+# (FUN_005158a0); dot (379, 163) of waterdots3.png; wait 150 s for the
+# building, look at message 40, then select the waterworks on the map to
+# photograph the menu of the working area symbol.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 50 199
+wait 300ms
+mouse_down 50 199
+wait 150ms
+mouse_up 50 199
+wait 800ms
+move 38 340
+wait 300ms
+mouse_down 38 340
+wait 150ms
+mouse_up 38 340
+wait 800ms
+screenshot waterdots3
+move 379 163
+wait 300ms
+mouse_down 379 163
+wait 150ms
+mouse_up 379 163
+wait 900ms
+screenshot waterplaced
+wait 150s
+screenshot msg40check
+move 379 163
+wait 300ms
+mouse_down 379 163
+wait 150ms
+mouse_up 379 163
+wait 900ms
+screenshot waterpanel

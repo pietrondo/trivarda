@@ -1668,6 +1668,48 @@ translated C library find the `catch`.
     and one integration (154) with the uncommitted changes of another
     session in the tree; on the commit 149.
 
+66. The tutorial goes from message 36 to message 39 and places the
+    Waterworks. State 0x140 (msg36) FUN_00515850(0,0x18) Grain Farm: the
+    camera goes east with the minimap (120,100), which FUN_0051b560 maps
+    from tile (192,180) with N = [world+0x2d2d0] = 256 (T1.MAP area part
+    starts with 256); the Food list slot row 1 right (100,235) and the
+    dot (444,298) of graindots2.png place the Grain Farm (the second
+    click (428,285) closed the menu and the list is reopened with
+    Buildings (26,163), Food Buildings (50,199)). 0x14a (msg37)
+    FUN_00515850(0,0x17) Pig Farm: Food list row 2 left (38,270), dot
+    (531,102) of graindots2.png -> msg38 (msg38try.png). 0x154 (msg38)
+    FUN_00515850(0,0x15) Slaughterhouse: Food list row 3 left (38,305),
+    dot (404,65) of graindots2.png -> msg39 (msg39try.png). 0x15e (msg39)
+    FUN_005158a0(0,0x1e) Waterworks finished: Food list row 4 left
+    (38,340), dot (379,163) of waterdots3.png (dots in x 283..435, y
+    143..185 and x 575..640, y 180..290; the first try (339,79) was a
+    Grain Farm field dot and failed) placed it (waterplaced.png), but
+    after 150 s it is "Building Site: Waterworks 63 % leveled"
+    (waterpanel.png). Selecting it at (379,163) shows four buttons at
+    y ~225: house (21,225), tool (47,225), the red-orange-green circles
+    working area (72,225) and crossed tools (112,225); the working area
+    button with [world+0x2d284] == 4 sets [world+0x2d298] = 2 and
+    FUN_00515830 returns 1 (message 40, state 0x163). tools/bench/
+    tutorial-sem1.txt (timeout 1200 s -> 1320 s -> 1400 s) does all this
+    and takes east2, graindots2, msg37try, pigdots3, pigplaced, msg38try,
+    slaughterdots3, slaughterplaced, msg39try, waterdots3, waterplaced,
+    msg40check, waterpanel. The clean bench `tutorial-sem1` of 20
+    December in `target/bench/data-bunny` ends `status: completed`,
+    `reason: script complete`, `last_address: 0x700000FA`, 19846 frames,
+    1275.00 s, 2478928 syscalls, exit 0. Screenshots (SHA-256 first 12
+    hex): `msg33.png` `C4804F9C2DBC`, `msg34b.png` `0DE28179D142`,
+    `msg35b.png` `6B1DAC83A431`, `msg36b.png` `5B2E65D2F306`,
+    `graindots2.png` `CC38891078AD`, `msg37try.png`
+    `18068D65670A`, `pigplaced.png` `FD2F54C4F08B`, `msg38try.png`
+    `AD933E348CDD`, `slaughterplaced.png` `3EABDC768B09`,
+    `msg39try.png` `9CCE221773EF`, `waterplaced.png`
+    `6590A2BA0C39`, `waterpanel.png` `03625D63E106` (same as
+    `stop.png`). No runtime or recompiler code changed; `cargo check
+    --workspace --offline` ok; `cargo test --workspace --offline`: 13
+    launcher, 17 recompiler, 123 runtime unit and one integration (154)
+    with the uncommitted changes of another session in the tree; on the
+    commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
