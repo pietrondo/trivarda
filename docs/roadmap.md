@@ -1511,6 +1511,52 @@ translated C library find the `catch`.
     runtime unit and one integration (154) with the uncommitted changes of
     another session in the tree; on the commit 149.
 
+63. The tutorial goes past message 26: the condition of message 26 is the
+    arrow button of the message box. In S3.EXE the condition checker
+    FUN_0053fbb0 runs only for the tutorial mission (DAT_007dfdb0 == 0x63,
+    0x0053E61E, call 0x53fbb0 at 0x0053E629) and reads the state at
+    [world+0x2d308] (world = [controller+0x3a0]); while message 26 is
+    displayed the state is 0xaa (table at 0x72faf0: row 25 [0xa0, 0xaa,
+    0xfd, 0x700a9], row 26 [0xaa, 0xb4, 0xfd, 0x700aa] message 27, row 27
+    [0xb4, 0xbe, 0xfe, 0x700ab] message 28, row 28 [0xbe, 0xc8, 0xfd,
+    0x700ac] message 29; FUN_0053f950 writes field1 to the state at
+    0x0053F9A3, resets the timer through FUN_00515af0 at 0x0053F9AF and
+    shows the text id field3 through FUN_005faaa0). The state 0xaa term at
+    0x0053FF26 calls FUN_00515b00, which decrements [world+0x2d304] and
+    returns 1 when it is zero; the only other writer of 0x2d304 is
+    0x00532FD5 in FUN_00524fa0 (left-button handler), which sets it to 1
+    when DAT_007dfdb0 == 0x63, [controller+0x78] == 0, mouse x - 136 < 0x32
+    and 480 - mouse y < 0xD2: the message box arrow at the bottom left
+    (zone x 136..185, y 271..480 of the 640x480 screen; the layout
+    constants are set at 0x4C6D70..0x4C6E15). The states after message 26:
+    0xb4 (message 27) 0x0053FF41 FUN_00515b00; 0xbe (message 28)
+    0x0053FF60 FUN_00515a80(0, 0xd4) (count at world+0x12a5e5c, entries of
+    0x40 bytes at world+0x12a5ea0); 0xc8 (message 29) 0x0053FF86
+    FUN_00515b00. The script tools/bench/tutorial-sem1.txt (timeout raised
+    720 s -> 840 s) now clicks the arrow at (149, 462) after message 26,
+    selects the geologists at (16, 344), clicks the minimap at (105, 84),
+    right clicks the mountain at (480, 240), clicks the arrow at (149, 427),
+    waits 45 s, clicks "Find Resources" at (45, 420) and waits 30 s. The
+    clean bench `tutorial-sem1` of 20 December in
+    `target/bench/data-bunny` (guest rebuilt clean in the data folder)
+    ends `status: completed`, `reason: script complete`,
+    `last_address: 0x0051F0E0`, 9415 frames, 727.52 s, 1122904 syscalls,
+    exit 0. Screenshots (SHA-256 first 12 hex): `msg26.png`
+    `645B6AB4B009`, `msg27.png` `B809240B8732` (message 27: "Navigate
+    to the mountain and click on their destination with your RMB..."),
+    `mountview.png` `89D335908699`, `order.png` `24178FD55DE5`,
+    `msg28.png` `7FFE8D3D0634` (message 28: "As soon as they are on rocky
+    ground, they can start searching for minerals. Click on the 'Find
+    Resources' button in the menu..."), `findres.png` `1B84247CB971`
+    (geologists on the rocks with white brackets and green dots) and
+    `msg29.png` `017B73D6C433` (message 29: "Make them search the
+    mountain until they find iron ore (silver sign) and coal (black
+    sign)...", same as `stop.png`). No runtime or recompiler code changed;
+    `cargo check --workspace --offline` ok; `cargo test --workspace
+    --offline`: 13 launcher, 17 recompiler, 123 runtime unit and one
+    integration (154) with the uncommitted changes of another session in
+    the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

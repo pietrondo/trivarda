@@ -2,6 +2,36 @@
 
 ## Not released yet
 
+- The condition that moves the tutorial from message 26 to message 27 is
+  the arrow button of the message box. In S3.EXE the condition checker
+  FUN_0053fbb0 runs only when the mission number DAT_007dfdb0 is 0x63
+  (0x0053E61E, call 0x53fbb0 at 0x0053E629) and reads the tutorial state
+  at [world+0x2d308] (world = [controller+0x3a0]); while message 26 is
+  displayed the state is 0xaa (table at 0x72faf0: row 25 [0xa0, 0xaa,
+  0xfd, 0x700a9], row 26 [0xaa, 0xb4, 0xfd, 0x700aa] message 27, row 27
+  [0xb4, 0xbe, 0xfe, 0x700ab] message 28, row 28 [0xbe, 0xc8, 0xfd,
+  0x700ac] message 29). The state 0xaa term at 0x0053FF26 calls
+  FUN_00515b00, which decrements [world+0x2d304] and returns 1 when it is
+  zero; FUN_0053f950 sets it to 100000 at each message (FUN_00515af0
+  called at 0x0053F9AF). The only other writer of 0x2d304 is 0x00532FD5
+  in FUN_00524fa0 (the left-button handler), which sets it to 1 when
+  DAT_007dfdb0 == 0x63, [controller+0x78] == 0, mouse x - 136 < 0x32 and
+  480 - mouse y < 0xD2: the message box arrow at the bottom left (zone
+  x 136..185, y 271..480 of the 640x480 screen; layout constants at
+  0x4C6D70..0x4C6E15). The script tools/bench/tutorial-sem1.txt (timeout
+  raised 720 s -> 840 s) now clicks the arrow at (149, 462) after message
+  26, selects the geologists at (16, 344), clicks the minimap at
+  (105, 84), right clicks the mountain at (480, 240), clicks the arrow at
+  (149, 427), waits 45 s, clicks "Find Resources" at (45, 420) and waits
+  30 s. Clean bench of 20 December in target/bench/data-bunny: status
+  completed, reason script complete, last_address 0x0051F0E0, 9415
+  frames, 727.52 s, 1122904 syscalls, exit 0; msg28.png 7FFE8D3D0634 and
+  msg29.png 017B73D6C433 show messages 28 and 29 (msg27.png B809240B8732
+  message 27). No runtime or recompiler code changed; cargo check
+  --workspace --offline ok; cargo test --workspace --offline: 13
+  launcher, 17 recompiler, 123 runtime unit and one integration (154) with
+  the uncommitted changes of another session in the tree; on the commit
+  149.
 - No code or script changed; the condition that moves the tutorial from
   message 26 to message 27 was looked for with rea/Ghidra and in the
   tutorial map and it was not found. Map/TUTORIAL/T1.MAP (420572 bytes)

@@ -1,5 +1,6 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages up to message 26: the
+# tutorial map, then read the tutorial messages up to message 26 and the
+# following ones (27 and 28, with the arrow clicks and the geologists order): the
 # arrows, F1 where the message asks for it, the RMB navigation and the
 # buildings the tutorial asks for.
 # The arrow moves with the height of the message box: its centre is
@@ -14,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 720s
+timeout 840s
 wait 2f
 wait 350ms
 screenshot menu
@@ -380,3 +381,53 @@ wait 150ms
 mouse_up 53 342
 wait 900ms
 screenshot msg26
+# Message 26: the arrow button of the message box, at the bottom left of the
+# text (the zone x 136..186, y 270..480 of the 640x480 screen), sets the
+# tutorial timer to 1 (S3.EXE 0x00532FD5); state 0xaa of FUN_0053fbb0 advances
+# when the timer is zero, so the click at (149, 462) goes to message 27.
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg27
+# Message 27: select the geologists with the small button at (16, 344), go
+# to the mountain with the minimap at (105, 84) and send them there with a
+# right click at (480, 240); then the arrow at (149, 427) goes to message 28.
+move 16 344
+wait 300ms
+mouse_down 16 344
+wait 150ms
+mouse_up 16 344
+wait 900ms
+move 105 84
+wait 200ms
+mouse_down 105 84
+wait 150ms
+mouse_up 105 84
+wait 900ms
+screenshot mountview
+click 480 240 right
+wait 900ms
+screenshot order
+wait 2s
+move 149 427
+wait 200ms
+mouse_down 149 427
+wait 200ms
+mouse_up 149 427
+wait 900ms
+screenshot msg28
+# Message 28: the geologists walk to the rocks; about 45 s after the order
+# click Find Resources at (45, 420) and wait 30 s for the signs and message 29.
+wait 45s
+move 45 420
+wait 300ms
+mouse_down 45 420
+wait 150ms
+mouse_up 45 420
+wait 900ms
+screenshot findres
+wait 30s
+screenshot msg29
