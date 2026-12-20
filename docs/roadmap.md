@@ -1790,6 +1790,45 @@ translated C library find the `catch`.
     with the uncommitted changes of another session in the tree; on the
     commit 149.
 
+69. Tutorial at message 47 and correction of the twentieth pass: the
+    diagnostic copy target/bench/diag-data (a copy of data-bunny;
+    build/runtime/src/lib.rs logs reads of the state at the block
+    0x0053FBB0 and writes at 0x0053F998, reads from FUN_0053f950 at
+    0x0053F950..0x0053FBB0; script copy target/bench/tutorial-diag.txt;
+    output target/bench/out/diag31) shows that in the runs where the box
+    showed message 39 then message 40 the state was still 0x15E (message
+    39): the log stops at DIAGWRITE_STATE value=0x15E and DIAGSTATE
+    0x15E, no write after; state 0x15E waits for FUN_005158a0(0,0x1e)
+    (Waterworks finished) and with a 300 s wait the building was not
+    finished (it finished about 20 s later in the run of 18:56). Neither
+    the message queue (world+0xc66d8, FUN_00540400) nor a load is the
+    cause; the twentieth pass was wrong to attribute message 46 to that
+    run. tools/bench/tutorial-sem1.txt (wait after the Waterworks 300 s
+    -> 420 s, timeout 1600 s -> 1800 s) then reaches message 47 in the
+    clean bench of 20 December: status completed, reason script
+    complete, last_address 0x0051F0E0, 19260 frames, 1578.79 s, 2742216
+    syscalls, exit 0. Screenshots (SHA-256 first 12 hex):
+    `msg40check.png` `3E2B000A040A`, `msg41b.png` `AC4E35EF27CE`,
+    `msg42try.png` `D9E94CDD5D64`, `msg44try.png` `C8C2F458CF14`,
+    `msg46b.png` `FB966E1AF9C1`, `afteryes.png` `B3533F67C99F`,
+    `millplaced.png` `92CF9800D7CA`, `bakeryplaced.png`
+    `BF1B9F594223`, `msg47try2.png` `F5C39DD08BB7` (message 47: "Now
+    you should recruit a few soldiers. To do so build a barracks on the
+    western edge of your empire..."), `westview2.png`
+    `B4E3FCB75887`, `barrackdots.png` `70900C6E0D75` (same as
+    `stop.png`: Military list with Barracks selected, no valid dot in
+    the west view of the minimap (85,110), tile (132,200)). Message 47
+    (state 0x1f4) waits for FUN_00515850(0,0x13) Barracks (Military list
+    row 4 left 38,305); next 0x1f9 (msg48) sum residences > 2, 0x1fe
+    (msg49) timer, 0x208 (msg50) FUN_00515a30(0,0x17) != 0, 0x212..0x230
+    (msgs 51..54) timer, 0x23a (msg55) [world+0x119445c] >= 0xaa, 0x244
+    (msg56) timer, 0x24e (msg57) FUN_00515ad0(), 0x258/0x262 (msgs 58,
+    59) timer. No runtime or recompiler code changed (the diagnostic copy
+    stays in target/); `cargo check --workspace --offline` ok; `cargo
+    test --workspace --offline`: 13 launcher, 17 recompiler, 123 runtime
+    unit and one integration (154) with the uncommitted changes of
+    another session in the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

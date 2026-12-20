@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 1600s
+timeout 1800s
 wait 2f
 wait 350ms
 screenshot menu
@@ -736,9 +736,11 @@ wait 2s
 screenshot msg39try
 # Message 39 (state 0x15e): Waterworks (0x1e), Buildings (26, 163), Food
 # Buildings (50, 199), Food list row 4 left (38, 340), finished
-# (FUN_005158a0); dot (379, 163) of waterdots3.png; wait 150 s for the
-# building, look at message 40, then select the waterworks on the map to
-# photograph the menu of the working area symbol.
+# (FUN_005158a0); dot (379, 163) of waterdots3.png; wait 420 s for the
+# building (300 s was not enough in some runs: the diagnostic run of
+# 20 December showed the state at 0x15e with no write after it, see
+# target/bench/out/diag31), look at message 40, then select the waterworks
+# on the map to photograph the menu of the working area symbol.
 move 26 163
 wait 300ms
 mouse_down 26 163
@@ -765,7 +767,7 @@ wait 150ms
 mouse_up 379 163
 wait 900ms
 screenshot waterplaced
-wait 300s
+wait 420s
 screenshot msg40check
 move 379 163
 wait 300ms
@@ -905,8 +907,16 @@ screenshot bakeryplaced
 wait 2s
 screenshot msg47try2
 # Message 47 (state 0x1f4) waits for FUN_00515850(0,0x13) Barracks:
-# Buildings (26, 163), Military Buildings (82, 199), maybe caption:
-# Barracks is Military list row 4 left (38, 305). Photograph its dots.
+# go to the western edge with the minimap at (85, 110) (tile 132, 200),
+# then Buildings (26, 163), Military Buildings (82, 199) and Barracks
+# (Military list row 4 left, 38, 305); photograph its dots.
+move 85 110
+wait 200ms
+mouse_down 85 110
+wait 150ms
+mouse_up 85 110
+wait 900ms
+screenshot westview2
 move 26 163
 wait 300ms
 mouse_down 26 163

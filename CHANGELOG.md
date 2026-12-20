@@ -2,6 +2,35 @@
 
 ## Not released yet
 
+- Tutorial at message 47 (and correction of the twentieth pass): the
+  diagnostic copy target/bench/diag-data (a copy of data-bunny, runtime
+  logging reads/writes of [world+0x2d308]) shows that in the runs where
+  the message box showed message 39 then message 40 the tutorial state
+  was still 0x15E (message 39): last DIAGWRITE_STATE value=0x15E at
+  0x0053F998 and last state read at 0x0053FBB0 is 0x15E, with no write
+  after it; state 0x15E waits for FUN_005158a0(0,0x1e) (Waterworks
+  finished) which with a 300 s wait was not finished (it finished about
+  20 s later in the run of 18:56). So it was neither the message queue
+  (world+0xc66d8, FUN_00540400) nor a load; the twentieth pass was wrong
+  to attribute message 46 to that run. The clean bench of 20 December
+  with the wait after the Waterworks raised from 300 s to 420 s and the
+  timeout from 1600 s to 1800 s reaches message 47: status completed,
+  reason script complete, last_address 0x0051F0E0, 19260 frames, 1578.79
+  s, 2742216 syscalls, exit 0; msg40check.png 3E2B000A040A, msg41b.png
+  AC4E35EF27CE, msg42try.png D9E94CDD5D64, msg44try.png C8C2F458CF14,
+  msg46b.png FB966E1AF9C1, afteryes.png B3533F67C99F, millplaced.png
+  92CF9800D7CA, bakeryplaced.png BF1B9F594223, msg47try2.png
+  F5C39DD08BB7 ("Now you should recruit a few soldiers. To do so build a
+  barracks on the western edge of your empire..."). The minimap (85,110)
+  (tile 132,200) shows unexplored terrain, forest and water and no valid
+  Barracks dot (barrackdots.png 70900C6E0D75): message 47 (state 0x1f4)
+  waits for FUN_00515850(0,0x13) Barracks (Military list row 4 left
+  38,305) and the next pass must find the west view with its dots. No
+  runtime or recompiler code changed (the diagnostic copy stays in
+  target/); cargo check --workspace --offline ok; cargo test --workspace
+  --offline: 13 launcher, 17 recompiler, 123 runtime unit and one
+  integration (154) with the uncommitted changes of another session in
+  the tree; on the commit 149.
 - Tutorial at message 44: the crush of the eastern guard tower and the
   message box that falls back to message 40. The clean bench of 20
   December (status completed, reason script complete, last_address
