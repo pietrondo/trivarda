@@ -2,6 +2,38 @@
 
 ## Not released yet
 
+- Tutorial at message 50: the Barracks and the third Medium Residence.
+  tools/bench/tutorial-sem1.txt places the Barracks (Military list row 4
+  left 38,340) on the dot (579,209) of the west view (minimap 95,115,
+  barrackdots_w1c.png) and the Medium Residence (Misc. list row 1 right
+  100,235) on the dot (171,245) of the residence view (minimap 109,118,
+  mediumdots_res4.png). The clean bench of 20 December in
+  target/bench/data-bunny: status completed, reason script complete,
+  last_address 0x0062293A, 19432 frames, 1591.84 s, 2772184 syscalls,
+  exit 0. The state goes 0x1f4 -> 0x1f9 (FUN_00515850(0,0x13) Barracks)
+  -> 0x1fe (sum of the residences 0x1b+0x1a+0x1c > 2) -> 0x208 (arrow
+  149,462, timer): msg48try.png B6AA02D9E041 (msg48: "In order to
+  recruit enough soldiers you're going to need a bigger population. Let's
+  build another medium residence East of the small residence."),
+  msg49try2.png 6B66DCECC1E9 (msg49: "Wondering what lurks beyond the
+  boundary of your territory? A thief is specialized in exploration and
+  gathering information behind enemy lines."), msg50try2.png
+  9BA5F19E25DE (msg50: "To recruit one, go back to the
+  Settlers/Occupations menu and click on the single arrow next to the
+  specialist on the bottom left. Make sure you have available carriers
+  on your screen, or this procedure will fail."); barrackdots_w1c.png
+  CBBC10E10ABF, barrackplaced2.png 8DBE5E49414F, mediumdots_res4.png
+  AF4A513EEA5A, mediumplaced3.png D8661D26639E. Message 50 (state 0x208)
+  waits for FUN_00515a30(0,0x17) != 0 (a thief); in the Occupations panel
+  (Settlers tab 105,169, Occupations 51,198) the bottom left specialist's
+  single arrow button spans x 47..63, y 399..414 (centre 55,406). Next:
+  0x212..0x230 (msgs 51..54) timer, 0x23a (msg55)
+  [world+0x119445c] >= 0xaa, 0x244 (msg56) timer, 0x24e (msg57)
+  FUN_00515ad0() (DAT_00730f64 == 1), 0x258 and 0x262 (msgs 58, 59)
+  timer. No runtime or recompiler code changed; cargo check --workspace
+  --offline ok; cargo test --workspace --offline: 13 launcher, 17
+  recompiler, 123 runtime unit and one integration (154) with the
+  uncommitted changes of another session in the tree; on the commit 149.
 - Tutorial at message 47 (and correction of the twentieth pass): the
   diagnostic copy target/bench/diag-data (a copy of data-bunny, runtime
   logging reads/writes of [world+0x2d308]) shows that in the runs where
