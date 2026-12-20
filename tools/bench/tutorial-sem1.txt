@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 1400s
+timeout 1600s
 wait 2f
 wait 350ms
 screenshot menu
@@ -765,7 +765,7 @@ wait 150ms
 mouse_up 379 163
 wait 900ms
 screenshot waterplaced
-wait 150s
+wait 300s
 screenshot msg40check
 move 379 163
 wait 300ms
@@ -774,3 +774,46 @@ wait 150ms
 mouse_up 379 163
 wait 900ms
 screenshot waterpanel
+move 72 225
+wait 300ms
+mouse_down 72 225
+wait 150ms
+mouse_up 72 225
+wait 900ms
+screenshot msg41try
+wait 1s
+screenshot msg41b
+# Messages 41, 42 and 43 (states 0x168, 0x172, 0x17c) are timers: the
+# arrow at (149, 462) goes from 41 to 42, from 42 to 43 and from 43 to 44
+# (state 0x186).
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg42try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg43try
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg44try
+# Message 44 (state 0x186): select the eastern most guard tower (click at
+# (283, 264), the tower placed there in the east view) and photograph its
+# menu: the Crush Building button and the confirmation.
+move 283 264
+wait 300ms
+mouse_down 283 264
+wait 150ms
+mouse_up 283 264
+wait 900ms
+screenshot towerpanel

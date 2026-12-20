@@ -1710,6 +1710,42 @@ translated C library find the `catch`.
     with the uncommitted changes of another session in the tree; on the
     commit 149.
 
+67. The tutorial goes from message 39 to message 44. State 0x15e (msg39)
+    FUN_005158a0(0,0x1e) Waterworks finished: with 300 s the building is
+    finished (150 s left it at 63 % leveled, previous pass) and message 40
+    appears (msg40check.png). State 0x163 (msg40) FUN_00515830():
+    [world+0x2d284] == 4 && [world+0x2d298] == 2: the finished Waterworks
+    selected at (379,163) in the east view gives the menu with the four
+    buttons at y ~225: house (21,225), tool (47,225), the red-orange-green
+    circles (72,225) and crossed tools (112,225); the click at (72,225)
+    gives message 41 (msg41b.png). Messages 41, 42 and 43 (states 0x168,
+    0x172, 0x17c) are timers FUN_00515b00: the arrow at (149,462) goes 41
+    -> 42 (msg42try.png) -> 43 (msg43try.png) -> 44 (msg44try.png). State
+    0x186 (msg44) FUN_005157b0(4) && FUN_005157d0(1): [0x2d284] == 4 &&
+    [0x2d298] == 1, the eastern most guard tower selected, "Crush
+    Building" in the top right corner and "Yes"; message 45 (0x700bc) is
+    not a table row. The click at (283,264) did not select the tower
+    (towerpanel.png still shows the Waterworks panel) because the working
+    area mode of message 41 was still active (map clicks set the working
+    area centre; message 41 says so); the towers are the big stone towers
+    at about (215,265) and (300,245) in the east view and the top right
+    button is probably the crossed tools at (112,225). tools/bench/
+    tutorial-sem1.txt (timeout 1400 s -> 1600 s) does all this and takes
+    msg40check, waterpanel, msg41try, msg41b, msg42try, msg43try,
+    msg44try, towerpanel. The clean bench `tutorial-sem1` of 20 December
+    in `target/bench/data-bunny` ends `status: completed`, `reason:
+    script complete`, `last_address: 0x0062293A`, 22313 frames, 1432.58 s,
+    2860302 syscalls, exit 0. Screenshots (SHA-256 first 12 hex):
+    `msg40check.png` `244772EAE2DF`, `waterpanel.png`
+    `CC1BF053D907`, `msg41b.png` `314A7A8FBE5B`, `msg42try.png`
+    `96BC0E3B83CA`, `msg43try.png` `55F45C948C9D`, `msg44try.png`
+    `7BC25A7367E3`, `towerpanel.png` `6DF5358A9C62` (same as
+    `stop.png`). No runtime or recompiler code changed; `cargo check
+    --workspace --offline` ok; `cargo test --workspace --offline`: 13
+    launcher, 17 recompiler, 123 runtime unit and one integration (154)
+    with the uncommitted changes of another session in the tree; on the
+    commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

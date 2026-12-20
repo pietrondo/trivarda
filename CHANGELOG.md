@@ -2,6 +2,33 @@
 
 ## Not released yet
 
+- The tutorial goes from message 39 to message 44: the clean bench of
+  20 December waits 300 s for the Waterworks (150 s left it at 63 %
+  leveled), sees message 40, selects the waterworks at (379,163) and
+  clicks the red-orange-green circles button at (72,225) (state 0x163
+  waits for FUN_00515830: [world+0x2d284] == 4 && [world+0x2d298] == 2),
+  which gives message 41; the arrow at (149,462) then carries the timer
+  states 0x168, 0x172 and 0x17c from message 41 to 42, 43 and 44 (state
+  0x186, status completed, reason script complete, last_address
+  0x0062293A, 22313 frames, 1432.58 s, 2860302 syscalls, exit 0). State
+  0x186 waits for FUN_005157b0(4) && FUN_005157d0(1): [world+0x2d284] ==
+  4 && [world+0x2d298] == 1, the eastern most guard tower selected, the
+  "Crush Building" button in the top right corner and the "Yes"
+  confirmation (message 45, 0x700bc, is not a table row). The click at
+  (283,264) on the tower did not select it (towerpanel.png still shows the
+  Waterworks panel): the working area mode of message 41 was still
+  active and map clicks were setting the working area centre; the towers
+  in the east view are the big stone towers at about (215,265) and
+  (300,245), and the top right menu button is probably the crossed tools
+  at (112,225). The script tools/bench/tutorial-sem1.txt (timeout 1400 s
+  -> 1600 s) takes msg40check, waterpanel, msg41try, msg41b, msg42try,
+  msg43try, msg44try, towerpanel. Screenshots of the final run (SHA-256
+  first 12 hex): msg40check.png 244772EAE2DF, msg41b.png 314A7A8FBE5B,
+  msg42try.png 96BC0E3B83CA, msg44try.png 7BC25A7367E3, towerpanel.png
+  6DF5358A9C62. No runtime or recompiler code changed; cargo check
+  --workspace --offline ok; cargo test --workspace --offline: 13 launcher,
+  17 recompiler, 123 runtime unit and one integration (154) with the
+  uncommitted changes of another session in the tree; on the commit 149.
 - The tutorial goes from message 36 to message 39 and places the
   Waterworks: the clean bench of 20 December ends with message 39 on
   screen while the Waterworks is still a building site at 63 % leveled
