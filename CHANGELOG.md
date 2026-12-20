@@ -2,6 +2,40 @@
 
 ## Not released yet
 
+- Tutorial at message 44: the crush of the eastern guard tower and the
+  message box that falls back to message 40. The clean bench of 20
+  December (status completed, reason script complete, last_address
+  0x0051F0E0, 19458 frames, 1454.10 s, 2706106 syscalls, exit 0) leaves
+  the working area mode with a click on the Waterworks tile (379,163)
+  (FUN_00524fa0 writes 3 to [world+0x2d298] from the == 2 branch), selects
+  the eastern most guard tower at (283,264) (towerpanel2.png "Guard
+  Tower") and clicks the top right button (112,225) (0x21 < uVar28,
+  uVar25 0x16..0x1d sets [world+0x2d298] = 1): message 46 appears with
+  the confirmation dialog "Do you really want to crush..." YES (19,416)
+  NO (78,416); YES demolishes the tower (afteryes.png). State 0x190
+  (msg46) waits for FUN_00515850(0,0x18), (0,0x11) Grain Mill (Food row 2
+  right 100,270) and (0,0x14) Bakery (Food row 3 right 100,305): the
+  green dots of milldots.png (e.g. (308,138)) and bakerydots.png
+  ((612,256)) place them (millplaced.png, bakeryplaced.png; green pixels
+  673 -> 246 and 355 -> 246). After YES the message box shows message 39
+  and then message 40 text instead of message 47 (afteryes.png,
+  millplaced.png, msg47try2.png): the writes of [world+0x2d308] are only
+  0x4FCE0D init, 0x50915D load, 0x50A23E save and 0x53F9A5 FUN_0053f950
+  (which advances through the table at 0x72faf0), so either the message
+  box shows older queued messages (list at world+0xc66d8, FUN_00540400
+  called from FUN_0053f950) or the state was restored by a load path; the
+  next pass must read [world+0x2d308] at runtime to tell. State 0x1f4
+  (msg47) would wait for FUN_00515850(0,0x13) Barracks (Military
+  Buildings 82,199, Military list row 4 left 38,305; dots photographed in
+  barrackdots.png). Screenshots of the final run (SHA-256 first 12 hex):
+  afterexit.png AA41C981F7BB, towerpanel2.png C87B085567E6, msg46b.png
+  A814D7D87F94, afteryes.png AC2745CB1EF6, millplaced.png F0DA823641C1,
+  bakeryplaced.png 2C66A9DA0BFB, msg47try2.png 348096A65C26,
+  barrackdots.png 0C3FEB63C27C. No runtime or recompiler code changed;
+  cargo check --workspace --offline ok; cargo test --workspace --offline:
+  13 launcher, 17 recompiler, 123 runtime unit and one integration (154)
+  with the uncommitted changes of another session in the tree; on the
+  commit 149.
 - The tutorial goes from message 39 to message 44: the clean bench of
   20 December waits 300 s for the Waterworks (150 s left it at 63 %
   leveled), sees message 40, selects the waterworks at (379,163) and
