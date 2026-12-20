@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 900s
+timeout 1200s
 wait 2f
 wait 350ms
 screenshot menu
@@ -500,3 +500,133 @@ wait 900ms
 screenshot ironplaced
 wait 2s
 screenshot msg32
+# Message 32: state 0xe1 waits for FUN_00515850(0, 0xb), (0, 0xc) and
+# (0, 0xd): Iron Smelter (Resource list row 3 right, 100,305), Tool Smith
+# (Resource list row 5 right, 100,375) and Weapon Smith (Military list
+# row 3 left, 38,305 after Military Buildings 82,199). The valid spots
+# are the yellow and orange squares: the Iron Smelter at (467, 464)
+# (smelterdots.png), the Weapon Smith at (635, 471) (weaponsmithdots3.png),
+# then the camera goes to the residence view with the minimap at (109, 118)
+# and the Tool Smith uses a dot of the residence view (531, 163) from
+# mediumdots2.png; after the three smiths message 33 appears (state 0xe6:
+# the sum of the residences 0x1b, 0x1a and 0x1c over 1) and the Medium
+# Residence (Misc. list row 1 right, 100, 235) uses (564, 312) of
+# mediumdots3.png (the dots after the three smiths; the top right dots of
+# mediumdots2.png are gone once the Tool Smith stands).
+move 100 305
+wait 300ms
+mouse_down 100 305
+wait 150ms
+mouse_up 100 305
+wait 800ms
+move 467 464
+wait 300ms
+mouse_down 467 464
+wait 150ms
+mouse_up 467 464
+wait 900ms
+screenshot smelterplaced
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 800ms
+move 38 305
+wait 300ms
+mouse_down 38 305
+wait 150ms
+mouse_up 38 305
+wait 800ms
+screenshot weaponsmithdots3
+move 635 471
+wait 300ms
+mouse_down 635 471
+wait 150ms
+mouse_up 635 471
+wait 900ms
+screenshot weaponsmithplaced
+move 109 118
+wait 200ms
+mouse_down 109 118
+wait 150ms
+mouse_up 109 118
+wait 900ms
+screenshot southview2
+move 22 199
+wait 300ms
+mouse_down 22 199
+wait 150ms
+mouse_up 22 199
+wait 800ms
+move 100 375
+wait 300ms
+mouse_down 100 375
+wait 150ms
+mouse_up 100 375
+wait 800ms
+screenshot toolsmithdots4
+move 531 163
+wait 300ms
+mouse_down 531 163
+wait 150ms
+mouse_up 531 163
+wait 900ms
+screenshot toolsmithplaced2
+wait 2s
+screenshot msg33
+# Message 33 (state 0xe6): wait 180 s for the smiths to be finished and for
+# the residence dots to appear (msg35.png); then Misc. Buildings (108, 199),
+# Medium Residence (row 1 right, 100, 235), dot (444, 58) of msg35.png.
+wait 180s
+screenshot waitdots
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 100 235
+wait 300ms
+mouse_down 100 235
+wait 150ms
+mouse_up 100 235
+wait 800ms
+screenshot mediumdots4
+move 444 58
+wait 300ms
+mouse_down 444 58
+wait 150ms
+mouse_up 444 58
+wait 900ms
+screenshot mediumplaced2
+wait 2s
+screenshot msg34b
+# Message 34 (state 0xf0): FUN_005158a0(0, 0xb), (0, 0xc) and (0, 0xd),
+# the three smiths finished; after 150 s more look at message 35. If they
+# are finished the state goes to 0xfa (message 35) and the arrow at
+# (149, 462) (timer of 0xfa) goes to message 36.
+wait 150s
+screenshot msg35b
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg36b
+# Message 36 (state 0x140): Grain Farm (0x18), Food Buildings (50, 199) and
+# the row 1 right slot (100, 235): photograph the valid spots.
+move 50 199
+wait 300ms
+mouse_down 50 199
+wait 150ms
+mouse_up 50 199
+wait 800ms
+move 100 235
+wait 300ms
+mouse_down 100 235
+wait 150ms
+mouse_up 100 235
+wait 800ms
+screenshot graindots

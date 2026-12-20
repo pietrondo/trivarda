@@ -2,6 +2,39 @@
 
 ## Not released yet
 
+- The tutorial goes from message 32 to message 36: the clean bench of
+  20 December reaches message 33, 34, 35 and 36 (1095.29 s, 15820 frames,
+  2010921 syscalls, last_address 0x700000FA, exit 0). State 0xe1 (msg32)
+  waits for FUN_00515850(0,0xb), (0,0xc), (0,0xd): Iron Smelter (Resource
+  list row 3 right, 100,305), Tool Smith (Resource list row 5 right,
+  100,375) and Weapon Smith (Military list 82,199 row 3 left, 38,305);
+  state 0xe6 (msg33) waits for sum FUN_00515850(0,0x1b)+(0,0x1a)+(0,0x1c)
+  > 1 (Medium Residence: Misc. list 108,199 row 1 right, 100,235, in the
+  residence view reached with the minimap at (109,118)); state 0xf0
+  (msg34) waits for FUN_005158a0(0,0xb), (0,0xc), (0,0xd) (the three
+  smiths finished, about 330 s after they are placed); state 0xfa (msg35)
+  is the arrow timer at (149,462) and state 0x140 (msg36) waits for
+  FUN_00515850(0,0x18) (Grain Farm: Food Buildings 50,199 row 1 right,
+  100,235). The valid spots change after every building and were read from
+  the screenshots of the previous run: the Iron Smelter at (467,464)
+  (smelterdots.png), the Weapon Smith at (635,471)
+  (weaponsmithdots2.png), the Tool Smith at (531,163) in the residence
+  view (mediumdots2.png; in the mountain view no Tool Smith spot is left
+  after the Weapon Smith, toolsmithdots3.png), the Medium Residence at
+  (444,58) (msg35.png after the 180 s wait: its first clicks (619,222)
+  and (564,312) failed because the spot was gone or was sand). The script
+  tools/bench/tutorial-sem1.txt (timeout 900 s -> 1200 s) now builds them,
+  waits 180 s and 150 s and takes msg33, msg34b, msg35b, msg36b,
+  graindots; the Food Buildings (50,199) and Grain Farm slot (100,235)
+  are selected in graindots.png but no valid dot is visible in the
+  current view (the next pass must move the camera to the flat green land
+  in the east). Screenshots of the final run (SHA-256 first 12 hex):
+  msg33.png 619CE38526EA, msg34b.png 3DA64C14526B, msg35b.png
+  EB6669FC4F72, msg36b.png 38423816E689, graindots.png 683DFC995271 (same
+  as stop.png). No runtime or recompiler code changed; cargo check
+  --workspace --offline ok; cargo test --workspace --offline: 13 launcher,
+  17 recompiler, 123 runtime unit and one integration (154) with the
+  uncommitted changes of another session in the tree; on the commit 149.
 - The tutorial goes on to message 32: the rest of the state table at
   0x72faf0 (59 rows) and the conditions of FUN_0053fbb0 were read and the
   helpers decompiled. The building type ids are the indices of the

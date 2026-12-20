@@ -1620,6 +1620,54 @@ translated C library find the `catch`.
     runtime unit and one integration (154) with the uncommitted changes of
     another session in the tree; on the commit 149.
 
+65. The tutorial goes from message 32 to message 36. Conditions: 0xe1 (msg32)
+    FUN_00515850(0,0xb), (0,0xc), (0,0xd) (Iron Smelter, Tool Smith, Weapon
+    Smith); 0xe6 (msg33) sum FUN_00515850(0,0x1b)+(0,0x1a)+(0,0x1c) > 1
+    (Medium Residence); 0xf0 (msg34) FUN_005158a0(0,0xb), (0,0xc), (0,0xd)
+    (the three smiths finished); 0xfa (msg35) timer FUN_00515b00; 0x140
+    (msg36) FUN_00515850(0,0x18) (Grain Farm). Slots of FUN_00524fa0:
+    Resource list row 3 right Iron Smelter (100,305), row 5 right Tool
+    Smith (100,375); Military list (82,199) row 3 left Weapon Smith
+    (38,305); Misc. list (108,199) row 1 right Medium Residence (100,235);
+    Food Buildings (50,199) row 1 right Grain Farm (100,235). The valid
+    spots (yellow/orange squares in the mountain view, green in the
+    residence view reached with the minimap at (109,118)) change after
+    every building and were read from the screenshots of the previous
+    run: Iron Smelter (467,464) in smelterdots.png; after it the Weapon
+    Smith (635,471) in weaponsmithdots2.png and the Tool Smith dots only
+    in the right cluster; the Tool Smith click at (531,472) failed after
+    the Iron Smelter (toolsmithdots2.png) and the Weapon Smith at
+    (635,471) succeeded; after both no Tool Smith dot is left in the
+    mountain view (toolsmithdots3.png, empty), so the camera goes to the
+    residence view and the Tool Smith takes (531,163) of mediumdots2.png
+    (toolsmithplaced2.png) and message 33 appears. The Medium Residence
+    clicks at (619,222) and (564,312) failed (the first spot was gone
+    after the Tool Smith; the second was sand, not a dot: mediumdots3.png
+    checked with a zoom). After 180 s the Medium Residence dots appear at
+    the top of the residence view (msg35.png: (444,58) and neighbours):
+    the click at (444,58) places it (mediumplaced2.png) and message 34
+    appears (msg34b.png); after 150 s more (about 330 s after the smiths)
+    the heavy industry is finished, message 35 appears (msg35b.png) and
+    the arrow at (149,462) goes to message 36 (msg36b.png). tools/bench/
+    tutorial-sem1.txt (timeout 900 s -> 1200 s) does all of this and ends
+    with Food Buildings (50,199) and Grain Farm (100,235); graindots.png
+    shows the slot selected but no valid dot in the current view, so the
+    next pass must move the camera to the flat green land in the east.
+    The clean bench `tutorial-sem1` of 20 December in
+    `target/bench/data-bunny` ends `status: completed`, `reason: script
+    complete`, `last_address: 0x700000FA`, 15820 frames, 1095.29 s,
+    2010921 syscalls, exit 0. Screenshots (SHA-256 first 12 hex):
+    `smelterplaced.png` `C66C84612150`, `weaponsmithplaced.png`
+    `A010B99D91BD`, `toolsmithplaced2.png` `184C190679E4`,
+    `msg33.png` `619CE38526EA`, `mediumplaced2.png`
+    `639FB4627F4A`, `msg34b.png` `3DA64C14526B`, `msg35b.png`
+    `EB6669FC4F72`, `msg36b.png` `38423816E689`, `graindots.png`
+    `683DFC995271` (same as `stop.png`). No runtime or recompiler code
+    changed; `cargo check --workspace --offline` ok; `cargo test
+    --workspace --offline`: 13 launcher, 17 recompiler, 123 runtime unit
+    and one integration (154) with the uncommitted changes of another
+    session in the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
