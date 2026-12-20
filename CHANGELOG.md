@@ -2,6 +2,38 @@
 
 ## Not released yet
 
+- The tutorial goes on to message 32: the rest of the state table at
+  0x72faf0 (59 rows) and the conditions of FUN_0053fbb0 were read and the
+  helpers decompiled. The building type ids are the indices of the
+  building name list of GFX/siedler3_08.7c003e01f.dat (Coal Mine 7, Iron
+  Ore Mine 9, Iron Smelter 11, Tool Smith 12, Weapon Smith 13, Grain Mill
+  17, Barracks 19, Bakery 20, Slaughterhouse 21, Pig Farm 23, Grain Farm
+  24, residences 26..28, Waterworks 30); FUN_00515850(owner, type) counts
+  buildings in the list at world+0x1499e60 (stride 0x3a, byte 0 owner,
+  byte 6 type), FUN_005158a0 the finished ones (byte 0x21 == 0),
+  FUN_00515830 tests [world+0x2d284] == 4 && [world+0x2d298] == 2,
+  FUN_005157b0/FUN_005157d0 test [0x2d284]/[0x2d298], FUN_00515a30 counts
+  the selected units at world+0x12a5ea0. The left panel slots of
+  FUN_00524fa0: Buildings tab (26,163), Resource Buildings (22,199), Food
+  (around 50,199), Military (82,199), Misc (108,199); Resource list row 3
+  left Iron Ore Mine (38,305), row 3 right Iron Smelter (100,305), row 5
+  left Coal Mine (38,375), row 5 right Tool Smith (100,375); Military row
+  3 left Weapon Smith (38,305). Message 30 (state 0xd2) and message 29
+  (state 0xc8) use FUN_00515b00 (the arrow timer); message 31 (state
+  0xdc) waits for FUN_00515850(0,7) and (0,9): Coal Mine and Iron Ore
+  Mine; message 32 (state 0xe1) waits for FUN_00515850(0,0xb), (0,0xc),
+  (0,0xd). tools/bench/tutorial-sem1.txt (timeout 840 s -> 900 s) after
+  msg29 clicks the arrow at (149,462) twice, opens Buildings (26,163) and
+  Resource Buildings (22,199), clicks Coal Mine (38,375) and the green
+  dot (516,333), Iron Ore Mine (38,305) and the green dot (356,396), and
+  takes msg30, msg31, coalmine, coalplaced, ironmine, ironplaced, msg32.
+  Clean bench of 20 December in target/bench/data-bunny: status completed,
+  reason script complete, last_address 0x0062293A, 9523 frames, 741.56 s,
+  1156388 syscalls, exit 0; msg32.png 4934154DFE1B shows message 32. No
+  runtime or recompiler code changed; cargo check --workspace --offline
+  ok; cargo test --workspace --offline: 13 launcher, 17 recompiler, 123
+  runtime unit and one integration (154) with the uncommitted changes of
+  another session in the tree; on the commit 149.
 - The condition that moves the tutorial from message 26 to message 27 is
   the arrow button of the message box. In S3.EXE the condition checker
   FUN_0053fbb0 runs only when the mission number DAT_007dfdb0 is 0x63

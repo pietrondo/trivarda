@@ -1557,6 +1557,69 @@ translated C library find the `catch`.
     integration (154) with the uncommitted changes of another session in
     the tree; on the commit 149.
 
+64. The tutorial goes from message 29 to message 32: messages 30 and 31 by
+    the arrow, message 31's Coal Mine and Iron Ore Mine by the building
+    menu, then message 32 appears. The rest of the state table at 0x72faf0
+    (59 rows, rows 24..58 = messages 25..59) and the conditions of
+    FUN_0053fbb0 were read and the helpers decompiled. The building type
+    ids are the indices of the building name list of
+    GFX/siedler3_08.7c003e01f.dat (Coal Mine 7, Iron Ore Mine 9, Iron
+    Smelter 11, Tool Smith 12, Weapon Smith 13, Grain Mill 17, Barracks
+    19, Bakery 20, Slaughterhouse 21, Pig Farm 23, Grain Farm 24,
+    residences 26..28, Waterworks 30), matching every condition seen.
+    FUN_00515850(owner, type) counts the buildings in the list at
+    world+0x1499e60 (entries of 0x3a bytes from world+0x1499e9e: byte 0
+    owner, byte 6 type); FUN_005158a0 adds byte 0x21 == 0 (finished),
+    FUN_005159d0 word at entry+8 != 0; FUN_00515830 tests
+    [world+0x2d284] == 4 && [world+0x2d298] == 2; FUN_005157b0(a) tests
+    [0x2d284] == a and FUN_005157d0(a) [0x2d298] == a;
+    FUN_005157f0(a)/FUN_00515810(a) test [0x2d288]/[0x2d28c] == a;
+    FUN_00515a30(owner, byte) counts the entries of 0x40 bytes at
+    world+0x12a5ea0 with byte 0 owner and byte 1 param (0x16 geologists,
+    0x17 in message 50); FUN_00515a80(owner, word) reads word at entry+0xe
+    (0xd4 in message 28); FUN_00515ad0() is DAT_00730f64 == 1. Terms after
+    message 29: 0xd2 (msg30) timer; 0xdc (msg31) FUN_00515850(0,7) &&
+    (0,9); 0xe1 (msg32) FUN_00515850(0,0xb) && (0,0xc) && (0,0xd); 0xe6
+    (msg33) sum (0x1b+0x1a+0x1c) > 1; 0xf0 (msg34) FUN_005158a0(0,0xb),
+    (0,0xc), (0,0xd); 0xfa (msg35) timer; 0x140 (msg36) (0,0x18); 0x14a
+    (msg37) (0,0x17); 0x154 (msg38) (0,0x15); 0x15e (msg39)
+    FUN_005158a0(0,0x1e); 0x163 (msg40) FUN_00515830(); 0x168/0x172/0x17c
+    (msgs 41..43) timer; 0x186 (msg44) FUN_005157b0(4) && FUN_005157d0(1);
+    0x190 (msg46) (0,0x18) && (0,0x11) && (0,0x14); 0x1f4 (msg47)
+    (0,0x13); 0x1f9 (msg48) sum > 2; 0x1fe (msg49) timer; 0x208 (msg50)
+    FUN_00515a30(0,0x17) != 0; 0x212/0x21c/0x226/0x230 (msgs 51..54)
+    timer; 0x23a (msg55) [world+0x119445c] >= 0xaa; 0x244 (msg56) timer;
+    0x24e (msg57) FUN_00515ad0(); 0x258 and 0x262 (msgs 58, 59) timer;
+    message 45 (0x700bc, the "click on 'yes'" text) is not in the table.
+    The left panel of FUN_00524fa0: Buildings tab (26,163) sets
+    [world+0x2d284] = 1, the subcategory icons at y = 199 set [0x2d288] =
+    1 Resource Buildings (22,199), 2 Food, 3 Military (82,199), 4 Misc
+    (108,199); list cells use uVar28 = (x - 8)/3, uVar25 = (y - 152)/3.
+    Resource list: rows y 0x15..0x20 types 2/4, 0x21..0x2c 3/5,
+    0x2d..0x38 9/0xb, 0x39..0x44 8/0xa, 0x45..0x50 7/0xc; Food list row1
+    0x19/0x18, row2 0x17/0x11, row3 0x15/0x14, row4 0x1e/0x31; Military
+    row1 0xf/0x10, row2 0x12/6, row3 0xd/0x1f, row4 0x13/0x20; Misc row1
+    0x1a/0x1b, row2 0x1c/1, row3 0x22/0x21. tools/bench/tutorial-sem1.txt
+    (timeout 840 s -> 900 s) after `screenshot msg29` clicks the arrow at
+    (149,462) twice, Buildings (26,163), Resource Buildings (22,199), Coal
+    Mine (38,375) and the green dot (516,333), Iron Ore Mine (38,305) and
+    the green dot (356,396), with screenshots msg30, msg31, coalmine,
+    coalplaced, ironmine, ironplaced, msg32. The clean bench
+    `tutorial-sem1` of 20 December in `target/bench/data-bunny` ends
+    `status: completed`, `reason: script complete`, `last_address:
+    0x0062293A`, 9523 frames, 741.56 s, 1156388 syscalls, exit 0;
+    screenshots (SHA-256 first 12 hex): `msg29.png` `71B0AFB78B4C`,
+    `msg30.png` `032242519007`, `msg31.png` `F05D9AD712BB`,
+    `coalmine.png` `435B024662AD`, `coalplaced.png` `C6E465BFA81D`,
+    `ironmine.png` `E9D30F03A45A`, `ironplaced.png` `3FE0F05F5E12`,
+    `msg32.png` `4934154DFE1B` (same as `stop.png`: "Let's build the
+    iron smelting works, the tool smith (Resource Buildings) and the
+    weapon smith (Military Buildings) close to the mines..."). No runtime
+    or recompiler code changed; `cargo check --workspace --offline` ok;
+    `cargo test --workspace --offline`: 13 launcher, 17 recompiler, 123
+    runtime unit and one integration (154) with the uncommitted changes of
+    another session in the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

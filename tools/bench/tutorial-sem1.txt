@@ -1,6 +1,6 @@
 # Click Tutorial in the 800x600 menu, wait for the loading screen and the
-# tutorial map, then read the tutorial messages up to message 26 and the
-# following ones (27 and 28, with the arrow clicks and the geologists order): the
+# tutorial map, then read the tutorial messages up to message 29 and the
+# following ones (30, 31, 32: arrows and the two mines of message 31): the
 # arrows, F1 where the message asks for it, the RMB navigation and the
 # buildings the tutorial asks for.
 # The arrow moves with the height of the message box: its centre is
@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 840s
+timeout 900s
 wait 2f
 wait 350ms
 screenshot menu
@@ -431,3 +431,72 @@ wait 900ms
 screenshot findres
 wait 30s
 screenshot msg29
+# Message 29: the arrow at (149, 462) goes to message 30 and the arrow at
+# (149, 462) of message 30 goes to message 31 (state 0xc8 and 0xd2 of
+# FUN_0053fbb0 both use FUN_00515b00, the timer of the arrow).
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg30
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 900ms
+screenshot msg31
+# Message 31: state 0xdc waits for FUN_00515850(0, 7) and FUN_00515850(0, 9),
+# a Coal Mine and an Iron Ore Mine. Buildings tab (26, 163), Resource
+# Buildings (22, 199), Coal Mine row 5 left (38, 375), Iron Ore Mine row 3
+# left (38, 305): the slot bounds of FUN_00524fa0 are x 0..0x14, y
+# 0x45..0x50 and 0x2d..0x38 in the left panel coordinates (8, 152) scale 3.
+# The valid spots are the green dots of the placement view: in the mountain
+# view of message 31 a coal dot is at (516, 333) (`coalmine.png` of the run
+# of 20 December); once the coal mine stands the iron ore dots of
+# `msg32.png` include (356, 396).
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 22 199
+wait 300ms
+mouse_down 22 199
+wait 150ms
+mouse_up 22 199
+wait 800ms
+move 38 375
+wait 300ms
+mouse_down 38 375
+wait 150ms
+mouse_up 38 375
+wait 800ms
+screenshot coalmine
+move 516 333
+wait 300ms
+mouse_down 516 333
+wait 150ms
+mouse_up 516 333
+wait 900ms
+screenshot coalplaced
+wait 2s
+move 38 305
+wait 300ms
+mouse_down 38 305
+wait 150ms
+mouse_up 38 305
+wait 800ms
+screenshot ironmine
+move 356 396
+wait 300ms
+mouse_down 356 396
+wait 150ms
+mouse_up 356 396
+wait 900ms
+screenshot ironplaced
+wait 2s
+screenshot msg32
