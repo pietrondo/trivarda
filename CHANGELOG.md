@@ -2,6 +2,16 @@
 
 ## Not released yet
 
+- The list of the single-player maps opens and the scenario does not
+  start. With the runtime of the launcher of today the bench reaches the
+  Game Setup dialog, the list shows Beginner I, II and III, the setup is
+  confirmed and the briefing of Beginner I is drawn with the preview of
+  the island and the texts of the two opponents. The OK of the briefing
+  at (626,566) returns the game to the main menu, and the three frames
+  after it are the same image: the map is not loaded. The bench of the
+  scenario is tools/bench/scenario-map.txt; the guest was rebuilt (3m46s)
+  with the runtime of today, so the stop at 0x00419876 of the first
+  attempt (the guest of the 20 December) is gone.
 - A launcher that changes the runtime reaches the build of the player.
   The setup wrote the runtime of the launcher into the build only when
   the game was translated, so a build that was already there kept the

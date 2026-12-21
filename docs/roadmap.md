@@ -2002,6 +2002,19 @@ translated C library find the `catch`.
     is the script of the list of the maps, of Beginner I, of the setup, of
     the briefing and of the OK that starts it.
 
+75. The scenario does not start. With the runtime of the launcher of
+    today the bench reaches the Game Setup dialog, the list shows Beginner
+    I, II and III, the setup is confirmed and the briefing of Beginner I
+    is drawn with the preview of the island and the texts of the two
+    opponents (briefing 2F5EDF2093B0). The OK of the briefing at
+    (626,566) returns the game to the main menu, and the three frames
+    after it are the same image (world-plus-5s 95EDE7C7BF4C,
+    world-plus-20s 95EDE7C7BF4C, world-plus-50s 95EDE7C7BF4C): the map
+    is not loaded. The bench of the scenario is tools/bench/scenario-map
+    .txt; the guest was rebuilt (3m46s) with the runtime of today, so the
+    stop at 0x00419876 of the first attempt (the guest of the 20
+    December) is gone.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

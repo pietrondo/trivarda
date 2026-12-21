@@ -27,7 +27,7 @@ Local built translation report: **30,036 candidate function starts**, **161,046 
 
 **What remains before release**
 
-1. Load a single-player scenario and play through a first objective.
+1. Start a single-player scenario and play through a first objective.
 2. Finish the tutorial, which the bench now carries past message 55, and the
    campaigns, with saving, loading, controls and graphics against the
    original.
@@ -60,6 +60,9 @@ run.
 - the scripted tutorial goes past message 55: the town is drawn with its
   settlers, its roads and its buildings, and the game asks for the next
   residence,
+- the scenario does not start: the briefing of Beginner I is drawn with
+  the preview of the island, but its OK gives the main menu back, not the
+  map,
 - no map has been loaded, no objective has been played, and nothing has
   been saved or reloaded.
 
