@@ -2,6 +2,15 @@
 
 ## Not released yet
 
+- The trace of the guest can be kept in the bench. The bench removed
+  RECOMP_TRACE from the guest to keep its output small; with
+  RECOMP_BENCH_TRACE=1 the trace is kept and goes to trace.log in the
+  folder of the run. It says what the scenario does with the files: the
+  enumeration of the maps, the check of .\S3GOLD1.DAT, the walk of the
+  sections of the map (4 bytes at a time) and the read of its data
+  (131084 bytes, the count the game asks for), and then the game goes
+  back to the main menu without asking for another file. The abort is
+  inside the logic of the game, after the map is read.
 - The list of the single-player maps opens and the scenario does not
   start. With the runtime of the launcher of today the bench reaches the
   Game Setup dialog, the list shows Beginner I, II and III, the setup is

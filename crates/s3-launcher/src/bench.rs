@@ -101,7 +101,6 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
         .env("RECOMP_DATA_DIR", &data_dir)
         .env("RECOMP_BENCH_SCRIPT", &script)
         .env("RECOMP_BENCH_OUT", &out)
-        .env_remove("RECOMP_TRACE")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -111,9 +110,22 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
         // No console window opens for the headless game.
         command.creation_flags(0x0800_0000);
     }
+    // The trace of the guest is huge: it is only asked for with
+    // RECOMP_BENCH_TRACE, and it goes to a file of its own.
+    let trace = std::env::var_os("RECOMP_BENCH_TRACE").is_some();
+    if trace {
+        command.env("RECOMP_TRACE", "1");
+    } else {
+        command.env_remove("RECOMP_TRACE");
+    }
     let output = command
         .output()
         .map_err(|error| format!("cannot start {}: {error}", guest.display()))?;
+    if trace {
+        let path = out.join("trace.log");
+        let _ = std::fs::write(&path, &output.stderr);
+        println!("trace: {}", path.display());
+    }
 
     let summary_path = out.join("summary.txt");
     match std::fs::read_to_string(&summary_path) {

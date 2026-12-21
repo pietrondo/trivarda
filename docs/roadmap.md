@@ -2018,6 +2018,19 @@ translated C library find the `catch`.
     stop at 0x00419876 of the first attempt (the guest of the 20
     December) is gone.
 
+76. The trace of the guest can be kept in the bench: the bench removed
+    RECOMP_TRACE from the guest to keep its output small, and now
+    RECOMP_BENCH_TRACE=1 keeps it and writes it to trace.log in the
+    folder of the run. The trace of the scenario says what the game does
+    with the files: the enumeration of the maps, the check of
+    .\S3GOLD1.DAT, the walk of the sections of the map (4 bytes at a
+    time, with SetFilePointer at 32, 143, 47, 12, 1888, 1449) and the
+    read of its data (131084 bytes, the count the game asks for). After
+    that read the game goes back to the main menu without asking for
+    another file: the abort is inside the logic of the game, after the
+    map is read. The next tool is a trace of the blocks of the guest
+    itself, to see the last ones before the menu.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
