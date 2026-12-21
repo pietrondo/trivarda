@@ -1960,7 +1960,7 @@ translated C library find the `catch`.
     binary of 19 December, without the Win32 fixes of 32a578d; the
     tutorial does not call them.
 
-73. Tutorial at message 55: the Small Residence fallback and the Guard
+74. Tutorial at message 55: the Small Residence fallback and the Guard
     Tower on the west ghost (runs 30 and 31). Run 30 (42821 frames in
     2343.27 s, 18.3 fps): the state kept in step up to message 48 (state
     0x1f9) but the Medium Residence slot showed no ghost and no valid dot
