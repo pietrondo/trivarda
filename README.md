@@ -27,8 +27,10 @@ Local built translation report: **30,036 candidate function starts**, **161,046 
 
 **What remains before release**
 
-1. Open a single-player scenario and play through a first objective.
-2. Verify tutorial and campaign progression, saving/loading, controls and graphics against the original.
+1. Load a single-player scenario and play through a first objective.
+2. Finish the tutorial, which the bench now carries to message 55, and the
+   campaigns, with saving, loading, controls and graphics against the
+   original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
 
 There is no reliable release ETA until scenarios and campaigns can be tested end to end.
@@ -48,6 +50,17 @@ numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
 run.
+
+**Where the game stands**, in the order the bench verified it:
+
+- the menu of the game opens, and a click on it no longer stops the
+  runtime,
+- the Game Setup dialog opens and the single-player list shows the
+  maps of the copy, with Beginner I, II and III at the top,
+- the scripted tutorial reaches message 55: the buildings are placed and
+  the carrier of the thief arrives from the east,
+- no map has been loaded, no objective has been played, and nothing has
+  been saved or reloaded.
 
 The runtime answers the calls of Windows as Windows does:
 
@@ -78,18 +91,21 @@ it and starts it. It speaks English and Italian, and it says where the
 program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
-800×600 menu. A click no longer stops the runtime, but opening Credits or
-entering a match has not been verified. The single-player scenario list shows
-the maps of the game, but opening one is not verified yet. See the
-[menu test](docs/bench.md#menu-click) and the
-[scenario test](docs/bench.md#standalone-scenario-smoke-test).
+800×600 menu, the list of the single-player maps opens, and the scripted
+tutorial reaches message 55. None of that is a played map: opening Credits,
+entering a match, playing an objective and saving a game are still
+unverified. See the [menu test](docs/bench.md#menu-click), the
+[scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
+[tutorial script](docs/bench.md#scripts-in-the-repository).
 
 What is still missing:
 
 - the sound: the runtime answers DirectSound with a silent object, and
   the sound itself, the music and the Miles sound system are missing,
-- DirectPlay and DirectInput: the game asks for them at the start-up and
-  the runtime has neither,
+- DirectPlay: the runtime answers with the object of the lobby, but there
+  is no address to play at and no other player,
+- DirectInput: the devices are built in the memory of the guest, but
+  nothing is ever pressed by them yet,
 - the formats of the files of the game: the pictures in `GFX`, the maps
   and the data in `S3` and `S3QOTA`,
 - the campaigns of *The Settlers III* and of *Quest of the Amazons* from
