@@ -380,13 +380,8 @@ fn data_pointers(pe: &Pe, data: &[u8]) -> Vec<u32> {
             Some(bytes) => bytes,
             None => continue,
         };
-        for index in (0..bytes.len().saturating_sub(4)).step_by(4) {
-            let value = u32::from_le_bytes([
-                bytes[index],
-                bytes[index + 1],
-                bytes[index + 2],
-                bytes[index + 3],
-            ]);
+        for word in bytes.chunks_exact(4) {
+            let value = u32::from_le_bytes([word[0], word[1], word[2], word[3]]);
             let rva = value.wrapping_sub(pe.image_base);
             if let Some(other) = pe.section_of(rva) {
                 if other.is_code() {
@@ -465,6 +460,25 @@ mod tests {
             imports: Vec::new(),
         };
         (pe, data)
+    }
+
+    #[test]
+    fn a_pointer_in_the_last_word_of_a_section_is_followed() {
+        let (mut pe, mut data) = module_with(&[0xC3, 0xC3]);
+        pe.sections.push(Section {
+            name: ".rdata".into(),
+            virtual_address: 0x2000,
+            virtual_size: 4,
+            raw_offset: 0x400,
+            raw_size: 4,
+            characteristics: 0x4000_0040,
+        });
+        data.extend_from_slice(&0x0040_1001u32.to_le_bytes());
+        let analysis = analyze(&pe, &data, 16);
+        assert!(analysis
+            .functions
+            .iter()
+            .any(|function| function.start == 0x0040_1001));
     }
 
     /// The bytes of a table of jumps of the game: they are data, and

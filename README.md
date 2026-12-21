@@ -23,7 +23,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu; the single-player scenario list has not yet been verified.
+Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu and lists the single-player scenarios; no scenario has been played yet.
 
 **What remains before release**
 
@@ -79,7 +79,10 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
 800×600 menu. A click no longer stops the runtime, but opening Credits or
-entering a match has not been verified. See the [menu test](docs/bench.md#menu-click).
+entering a match has not been verified. The single-player scenario list shows
+the maps of the game, but opening one is not verified yet. See the
+[menu test](docs/bench.md#menu-click) and the
+[scenario test](docs/bench.md#standalone-scenario-smoke-test).
 
 What is still missing:
 

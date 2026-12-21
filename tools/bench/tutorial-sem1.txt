@@ -123,7 +123,7 @@ wait 200ms
 mouse_down 100 100
 wait 150ms
 mouse_up 100 100
-wait 900ms
+wait 1600ms
 screenshot woodview
 move 443 266
 wait 300ms
@@ -186,7 +186,7 @@ wait 200ms
 mouse_down 120 100
 wait 150ms
 mouse_up 120 100
-wait 900ms
+wait 1600ms
 screenshot eastview
 move 258 412
 wait 300ms
@@ -272,7 +272,7 @@ wait 200ms
 mouse_down 109 118
 wait 150ms
 mouse_up 109 118
-wait 900ms
+wait 1600ms
 screenshot southview
 move 320 214
 wait 300ms
@@ -303,7 +303,7 @@ wait 200ms
 mouse_down 95 100
 wait 150ms
 mouse_up 95 100
-wait 900ms
+wait 1600ms
 screenshot forestview
 move 451 321
 wait 300ms
@@ -408,7 +408,7 @@ wait 200ms
 mouse_down 105 84
 wait 150ms
 mouse_up 105 84
-wait 900ms
+wait 1600ms
 screenshot mountview
 click 480 240 right
 wait 900ms
@@ -553,7 +553,7 @@ wait 200ms
 mouse_down 109 118
 wait 150ms
 mouse_up 109 118
-wait 900ms
+wait 1600ms
 screenshot southview2
 move 22 199
 wait 300ms
@@ -642,7 +642,7 @@ wait 200ms
 mouse_down 120 100
 wait 150ms
 mouse_up 120 100
-wait 900ms
+wait 1600ms
 screenshot east2
 move 50 199
 wait 300ms
@@ -938,7 +938,7 @@ wait 200ms
 mouse_down 95 115
 wait 150ms
 mouse_up 95 115
-wait 900ms
+wait 1600ms
 move 26 163
 wait 300ms
 mouse_down 26 163
@@ -972,7 +972,7 @@ wait 200ms
 mouse_down 109 118
 wait 150ms
 mouse_up 109 118
-wait 900ms
+wait 1600ms
 move 26 163
 wait 300ms
 mouse_down 26 163
@@ -1062,7 +1062,7 @@ wait 200ms
 mouse_down 120 100
 wait 150ms
 mouse_up 120 100
-wait 900ms
+wait 1600ms
 screenshot carrierview
 move 105 169
 wait 300ms
@@ -1126,7 +1126,7 @@ wait 200ms
 mouse_down 95 115
 wait 150ms
 mouse_up 95 115
-wait 900ms
+wait 1600ms
 screenshot west55
 move 26 163
 wait 300ms

@@ -256,6 +256,11 @@ fn write_runtime(build: &Path) -> Result<(), String> {
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
+    // Keep Cargo's cached build units fresh when the generator emits
+    // exactly the same bytes as on its previous run.
+    if std::fs::read(path).is_ok_and(|current| current == text.as_bytes()) {
+        return Ok(());
+    }
     std::fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
@@ -399,6 +404,31 @@ fn main() {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn unchanged_generated_source_keeps_its_timestamp() {
+        use std::time::{Duration, SystemTime};
+
+        let nonce = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "s3-source-write-{}-{}.rs", std::process::id(), nonce.as_nanos()
+        ));
+        write(&path, "original").unwrap();
+        let old = SystemTime::UNIX_EPOCH + Duration::from_secs(1_600_000_000);
+        std::fs::OpenOptions::new().write(true).open(&path).unwrap()
+            .set_modified(old).unwrap();
+        let before = std::fs::metadata(&path).unwrap().modified().unwrap();
+        write(&path, "original").unwrap();
+        let unchanged = std::fs::metadata(&path).unwrap().modified().unwrap();
+        write(&path, "changed").unwrap();
+        let changed = std::fs::metadata(&path).unwrap().modified().unwrap();
+        let contents = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+
+        assert_eq!(unchanged, before);
+        assert!(changed > before);
+        assert_eq!(contents, "changed");
+    }
 
     #[test]
     fn embedded_runtime_contains_every_source_file() {

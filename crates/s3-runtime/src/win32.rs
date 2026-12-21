@@ -1142,11 +1142,46 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             1
         }
         ("gdi32.dll", "GetTextExtentExPointA") => {
-            if args[4] != 0 {
-                let text = cpu.mem.read_cstr(args[0], 256);
-                cpu.mem.write_u32(args[4], text.len() as u32 * 8);
-                cpu.mem.write_u32(args[4] + 4, 16);
+            // The HDC is not a string. The application supplies the byte
+            // count and separate outputs for the fit, advances and size.
+            let [_, text, count, limit, fit, advances, size] =
+                [args[0], args[1], args[2], args[3], args[4], args[5], args[6]];
+            let count = count as i32;
+            if count < 0
+                || !cpu.mem.is_readable(size, 8)
+                || (count != 0 && !cpu.mem.is_readable(text, count as usize))
+                || (fit != 0 && !cpu.mem.is_readable(fit, 4))
+                || (advances != 0
+                    && !(count as usize)
+                        .checked_mul(4)
+                        .is_some_and(|len| cpu.mem.is_readable(advances, len)))
+            {
+                return 0;
             }
+            let limit = if fit == 0 {
+                u32::MAX
+            } else {
+                (limit as i32).max(0) as u32
+            };
+            let mut width = 0u32;
+            let mut fitted = 0;
+            if count > 0 {
+                for (index, byte) in cpu.mem.read_bytes(text, count as usize).into_iter().enumerate()
+                {
+                    width = width.saturating_add(crate::font::proportional(byte as char).2);
+                    if width <= limit {
+                        fitted += 1;
+                        if advances != 0 {
+                            cpu.mem.write_u32(advances + 4 * index as u32, width);
+                        }
+                    }
+                }
+            }
+            if fit != 0 {
+                cpu.mem.write_u32(fit, fitted);
+            }
+            cpu.mem.write_u32(size, width);
+            cpu.mem.write_u32(size + 4, 16);
             1
         }
         ("gdi32.dll", "SetTextColor") => {
@@ -2460,6 +2495,7 @@ fn find_first_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     trace_file("find", &pattern);
     let entries = list_folder(&pattern);
     if entries.is_empty() {
+        cpu.last_error = 2; // ERROR_FILE_NOT_FOUND.
         return 0xffff_ffff;
     }
     write_found(cpu, args[1], &entries[0]);
@@ -2476,10 +2512,17 @@ fn find_next_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
             find.at += 1;
             entry
         }
-        _ => return 0xffff_ffff,
+        Some(_) => {
+            cpu.last_error = 18; // ERROR_NO_MORE_FILES.
+            return 0;
+        }
+        None => {
+            cpu.last_error = 6; // ERROR_INVALID_HANDLE.
+            return 0;
+        }
     };
     write_found(cpu, args[1], &entry);
-    0
+    1
 }
 
 /// Writes an entry of a folder in the structure of the game.
@@ -2509,7 +2552,7 @@ fn write_found(cpu: &mut Cpu, pointer: u32, entry: &crate::Found) {
 
 /// The entries of a folder that match the mask of the game.
 fn list_folder(pattern: &str) -> Vec<crate::Found> {
-    let (folder, mask) = match pattern.rfind('\\') {
+    let (folder, mask) = match pattern.rfind(['\\', '/']) {
         Some(at) => (&pattern[..at], &pattern[at + 1..]),
         None => (".", pattern),
     };
@@ -2532,17 +2575,16 @@ fn list_folder(pattern: &str) -> Vec<crate::Found> {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return found;
     };
-    // Windows gives the folder itself back too.
-    found.push(crate::Found {
-        name: ".".to_string(),
-        directory: true,
-        size: 0,
-    });
-    found.push(crate::Found {
-        name: "..".to_string(),
-        directory: true,
-        size: 0,
-    });
+    // Directory pseudo-entries cannot satisfy an extension-only filter.
+    for name in [".", ".."] {
+        if matches_mask(name, mask) {
+            found.push(crate::Found {
+                name: name.to_string(),
+                directory: true,
+                size: 0,
+            });
+        }
+    }
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         if !matches_mask(&name, mask) {
@@ -2996,6 +3038,46 @@ mod tests {
     }
 
     #[test]
+    fn text_extent_ex_uses_the_string_and_separate_output_buffers() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let text = cpu.mem.alloc_string("Wiide");
+        let fit = 0x0050_2200;
+        let dx = 0x0050_2300;
+        let size = 0x0050_2400;
+        let limit = crate::font::text_width("Wi");
+        cpu.mem.write_u32(dx + 8, 999);
+        assert_eq!(
+            dispatch(
+                &mut cpu,
+                "gdi32.dll",
+                "GetTextExtentExPointA",
+                &[0x0001_0001, text, 3, limit, fit, dx, size],
+                0x0050_0000,
+            ),
+            1
+        );
+        assert_eq!(cpu.mem.read_u32(fit), 2);
+        assert_eq!(cpu.mem.read_u32(dx), crate::font::text_width("W"));
+        assert_eq!(cpu.mem.read_u32(dx + 4), limit);
+        assert_eq!(cpu.mem.read_u32(dx + 8), 999);
+        assert_eq!(cpu.mem.read_u32(size), crate::font::text_width("Wii"));
+        assert_eq!(cpu.mem.read_u32(size + 4), 16);
+
+        assert_eq!(
+            dispatch(
+                &mut cpu,
+                "gdi32.dll",
+                "GetTextExtentExPointA",
+                &[0x0001_0001, text, 2, 0, 0, dx, size],
+                0x0050_0000,
+            ),
+            1
+        );
+        assert_eq!(cpu.mem.read_u32(dx + 4), limit);
+        assert_eq!(cpu.mem.read_u32(size), limit);
+    }
+
+    #[test]
     fn drawing_text_takes_the_five_arguments_of_windows() {
         // DrawTextA(HDC, LPCSTR, int, LPRECT, UINT): the game pushes five
         // words, and a sixth would leave its stack shifted.
@@ -3035,6 +3117,50 @@ mod tests {
             0x0050_0000,
         );
         assert_eq!(size, 320);
+    }
+
+    #[test]
+    fn a_map_mask_returns_only_matching_files() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("s3-map-find-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let matching = dir.join("Beginner.MAP");
+        let other = dir.join("notes.txt");
+        std::fs::write(&matching, b"map").unwrap();
+        std::fs::write(&other, b"notes").unwrap();
+
+        let path = dir.join("*.map").to_string_lossy().into_owned();
+        let found = list_folder(&path);
+        std::fs::remove_file(matching).unwrap();
+        std::fs::remove_file(other).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Beginner.MAP");
+        assert!(!found[0].directory);
+        assert_eq!(found[0].size, 3);
+    }
+
+    #[test]
+    fn find_next_file_reports_success_and_end_of_search() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let output = cpu.mem.alloc(320);
+        cpu.finds.push(crate::Find {
+            entries: vec![crate::Found {
+                name: "Second.MAP".to_string(),
+                directory: false,
+                size: 12,
+            }],
+            at: 0,
+        });
+
+        assert_eq!(find_next_file(&mut cpu, &[FIND_BASE, output]), 1);
+        assert_eq!(cpu.mem.read_cstr(output + 44, 260), "Second.MAP");
+        assert_eq!(find_next_file(&mut cpu, &[FIND_BASE, output]), 0);
+        assert_eq!(cpu.last_error, 18); // ERROR_NO_MORE_FILES.
+        assert_eq!(find_next_file(&mut cpu, &[0, output]), 0);
+        assert_eq!(cpu.last_error, 6); // ERROR_INVALID_HANDLE.
     }
 
     #[test]

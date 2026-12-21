@@ -131,3 +131,11 @@ powershell -ExecutionPolicy Bypass -File tools/scan-secrets.ps1
 The rules are in `.gitleaks.toml`, which both scanners read. The build of
 GitHub runs the same two scans.
 
+
+## Reusing a local build
+
+The launcher preserves the timestamps of generated files when their bytes
+are unchanged. Keep using the same build directory so Cargo can reuse
+those files. For measurements, run `cargo build --release --offline --timings`
+from the generated build directory and compare the warm build with the
+first build. This measures compilation, not a game script's run time.

@@ -80,8 +80,35 @@ The rules of the translation:
   runtime.
 - The string instructions (`movs`, `stos`, `scas`) are translated,
   with and without `rep`.
-- A jump or a call through a register is not translated: the target is
-  only known at run time.
+- An indirect call or jump reads its target at run time and looks it up
+  among the generated blocks or import trampolines. It does not interpret
+  the bytes of a target that has not been discovered.
+- Function discovery follows direct calls and known switch tables, and
+  considers code pointers found in PE sections. The pointer scan includes
+  the last complete word of each section; incomplete trailing bytes are
+  ignored.
+
+### Measuring coverage
+
+The translation report counts discovered starts, emitted blocks and visits
+by the decoder. Starts found by pointer heuristics are candidates, not an
+authoritative symbol list; overlapping walks can visit an instruction
+more than once. A report entry can come from data mistaken for code.
+Neither the instruction count nor subtracting the reported failures gives
+a completion percentage for the original game.
+
+Separate confirmed game targets missing from translation, actual
+unsupported instructions and missing runtime imports. A menu or tutorial
+run is only one integration check. Use separate runs for campaign,
+standalone scenario, combat and save/load, and verify that each run
+reaches its intended screen or state, not just that the script exits.
+
+For comparison, [N64Recomp](https://github.com/N64Recomp/N64Recomp)
+uses symbol metadata and function lookups for indirect calls.
+[XenonRecomp](https://github.com/hedge-dev/XenonRecomp) uses executable
+metadata and static analysis, with explicit corrections for ambiguous
+function boundaries and jump tables. Both approaches motivate validating
+targets instead of treating every byte in a code section as code.
 
 ## Why the translation happens on the player's machine
 

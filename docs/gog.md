@@ -73,6 +73,13 @@ eight-byte backward `SetFilePointer` call being treated as an unsigned
 offset. With the corrected seek, the test no longer crashed, but the
 menu remained on screen. This is not a verified playable build.
 
+The standalone scenario bench reproduced a stop before map selection.
+The GDI text measurement handler read the display context as the
+string pointer and wrote a size to the count output. The runtime now
+uses the [documented Win32 arguments](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-gettextextentexpointa).
+The regression test exercises a partial fit and all three outputs.
+See [bench.md](bench.md) for the standalone scenario check.
+
 ## What the launcher reads
 
 - `S3.EXE`: the file that is translated and the file whose hash is
@@ -85,3 +92,17 @@ menu remained on screen. This is not a verified playable build.
 
 Nothing in the game folder. Everything goes into the
 [data folder](../README.md#where-the-launcher-writes).
+
+## Scenario map enumeration
+
+The map-type tab opened without a runtime stop but displayed an empty list.
+Two independent Win32 regressions were reproduced with synthetic fixtures:
+FindNextFileA returned zero after writing the next entry, and the wildcard
+enumerator returned dot entries even for an extension-only filter. Success
+now returns nonzero; end of search returns zero with ERROR_NO_MORE_FILES.
+Extension-only searches return only matching entries, with case-insensitive
+matching for the original map extension. On the rebuilt GOG English 1.6
+copy, the scenario list shows Beginner I, II and III. A baseline trace
+shows a search for the single-player map wildcard, a single FindNextFileA
+call and then FindClose. This verifies map enumeration and display, not
+loading or input on the map.
