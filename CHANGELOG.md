@@ -13,7 +13,10 @@
   immediate: two seconds after the OK the frame is already the menu, and
   the game never asks to copy the map into the data folder (the runtime
   traces every copy and move: there is none in the whole trace), so it
-  decides before the load of the map.
+  decides before the load of the map. The enumeration of the maps is
+  right: ten FindFirstFileA and thirty FindNextFileA for the thirty maps
+  of Map\SINGLE, and ninety-five files opened for their names and their
+  preview.
 - The list of the single-player maps opens and the scenario does not
   start. With the runtime of the launcher of today the bench reaches the
   Game Setup dialog, the list shows Beginner I, II and III, the setup is
