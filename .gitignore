@@ -28,6 +28,7 @@ saves/
 .claude/
 .codex/
 .agents/
+.atl/
 
 # Game files. They belong to the player and are never committed.
 orig*/
