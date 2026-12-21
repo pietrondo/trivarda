@@ -1038,6 +1038,102 @@ wait 150ms
 mouse_up 147 177
 wait 800ms
 screenshot medtry6
+# Fallback: state 0x1f9 waits for the sum of the residences 0x1b+0x1a+0x1c
+# over 2: any residence counts (the Small Residence is 0x1a). The Medium
+# Residence slot sometimes shows no valid spot in this view (run of
+# 12:56): select the Small Residence slot (40,235) and click a set of
+# grass points of the view (109,118).
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+screenshot smallsel
+move 150 220
+wait 300ms
+mouse_down 150 220
+wait 150ms
+mouse_up 150 220
+wait 800ms
+screenshot smalltry1
+move 165 240
+wait 300ms
+mouse_down 165 240
+wait 150ms
+mouse_up 165 240
+wait 800ms
+screenshot smalltry2
+move 180 260
+wait 300ms
+mouse_down 180 260
+wait 150ms
+mouse_up 180 260
+wait 800ms
+screenshot smalltry3
+move 200 280
+wait 300ms
+mouse_down 200 280
+wait 150ms
+mouse_up 200 280
+wait 800ms
+screenshot smalltry4
+move 155 270
+wait 300ms
+mouse_down 155 270
+wait 150ms
+mouse_up 155 270
+wait 800ms
+screenshot smalltry5
+move 170 290
+wait 300ms
+mouse_down 170 290
+wait 150ms
+mouse_up 170 290
+wait 800ms
+screenshot smalltry6
+move 185 215
+wait 300ms
+mouse_down 185 215
+wait 150ms
+mouse_up 185 215
+wait 800ms
+screenshot smalltry7
+move 210 245
+wait 300ms
+mouse_down 210 245
+wait 150ms
+mouse_up 210 245
+wait 800ms
+screenshot smalltry8
+move 225 270
+wait 300ms
+mouse_down 225 270
+wait 150ms
+mouse_up 225 270
+wait 800ms
+screenshot smalltry9
+move 240 295
+wait 300ms
+mouse_down 240 295
+wait 150ms
+mouse_up 240 295
+wait 800ms
+screenshot smalltry10
+move 200 240
+wait 300ms
+mouse_down 200 240
+wait 150ms
+mouse_up 200 240
+wait 800ms
+screenshot smalltry11
+move 220 215
+wait 300ms
+mouse_down 220 215
+wait 150ms
+mouse_up 220 215
+wait 800ms
+screenshot smalltry12
 wait 2s
 screenshot msg49try2
 move 149 462

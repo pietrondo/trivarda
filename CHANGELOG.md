@@ -22,6 +22,32 @@
   of 19 December, without the Win32 fixes of 32a578d; the tutorial does
   not call them. tools/bench/tutorial-sem1.txt: the eleven waits of
   1600 ms, timeout 2700 s.
+- Tutorial at message 55: the Small Residence fallback and the Guard
+  Tower on the west ghost (runs 30 and 31). Run 30 (42821 frames in
+  2343.27 s, 18.3 fps): the state kept in step up to message 48 (state
+  0x1f9) but the Medium Residence slot showed no ghost and no valid dot
+  in the residence view (109,118); the candidate clicks placed nothing.
+  tools/bench/tutorial-sem1.txt: the wait after the eleven minimap clicks
+  raised from 900 ms to 1600 ms. Run 31 (34072 frames in 2361.30 s, 14.4
+  fps): after the Medium Residence candidates the script selects the
+  Small Residence slot (40,235) and clicks twelve grass points of the
+  residence view; the click at (185,215) places a Small Residence ->
+  message 49 (smalltry7.png 2CCE53AEDA51), the next click at (210,245) ->
+  message 50 (smalltry8.png 307F3E12DEE9); the state 0x1f9 accepts any
+  residence (sum 0x1b+0x1a+0x1c > 2). The thief steps work again
+  (thief1.png EF9FB0C16295, message 51; messages 52..55). The Guard Tower
+  on the west ghost: the click at (481,236) places the tower (ghost gone
+  gtowerplaced.png 9078C750CF1D, workers with wood; after 90 s the
+  scaffolding msg56b.png 9634501D88E6; at 180 s msg56c.png 7F173CC0C3DA a
+  tower nearly finished and many carriers). The message stays 55 (state
+  0x23a) after 180 s: [world+0x119445c] below 0xaa. The Guard Tower panel
+  (towerpanel2.png) shows the garrison buttons sword 8, bow 3, spear 2
+  with the + and - columns. Other screenshots: gtowerdots.png
+  240BDA928E5C, msg49try2.png 95FE0188F298, msg50try2.png 284AB5B526A5.
+  No runtime or recompiler code changed; cargo check --workspace
+  --offline ok; cargo test --workspace --offline: 13 launcher, 17
+  recompiler, 123 runtime unit and one integration (154) with the
+  uncommitted changes of another session in the tree; on the commit 149.
 - Tutorial at message 55 (runs 27, 28 and 29). After message 50 the
   script returns to the east view (minimap 120,100), whose screen is full
   of carriers, then Settlers tab (105,169), Occupations (51,198) and the
