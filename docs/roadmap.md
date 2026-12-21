@@ -2102,6 +2102,43 @@ translated C library find the `catch`.
     --offline` ok; `cargo test --workspace --offline`: 15 launcher, 17
     recompiler, 123 runtime unit and one integration (156).
 
+80. The counter of state 0x23a is the player's score from the wares kept in
+    the buildings, and the trial wants the borders to enclose the gold cache.
+    The node array at world+0x123885c (count world+0x1238858, stride 0xe:
+    art +0, amount +1, type +4, x +6, y +8, prev +0xa, next +0xc) holds the
+    map piles; FUN_00504420 creates one and links it into the building
+    object's list W1[art] at world+0xe145e8+obj*0x2e0+0xa+2*art (owner
+    byte at +0, count world+0xe115dc). FUN_004e7810 sums the amounts of
+    art 10 (W1[10], head +0x1e) and art 28 (W1[28], head +0x42) over the
+    objects of the player. The player's flag at world+0x11943e0 is 0 for
+    the human of the tutorial (it is 1 for the computer player 1): the
+    human path adds local_a0*4 to 0x600/(DAT_007acfa4+4)=256, the computer
+    path adds (local_a0+local_50*4)*2, then the shifts at 0x100/0x140/
+    0x180/0x1c0 and the halving; all 11 piles of 8 give 188 >= 0xaa, 7
+    piles 172, 6 piles 168 (too few). T1.MAP part 9 (XOR stream key 9) has
+    11 piles art 10 amount 8 at (68..76,166..176), the cache of gold, in
+    neutral land west of player 0's 3500-tile blob (centre 181,204).
+    FUN_0051b5d0(x,y,player) claims a neutral tile and, on a tile with no
+    building, calls FUN_004e6150 (new owned object) and FUN_005051b0
+    (links the loose pile into its W1[art]); FUN_00519a90 stamps the
+    influence of a finished, occupied tower over the 101x101 tiles around
+    it (Wachturm type 15: 3500 offsets, disc radius about 33). A tower
+    inside the existing blob does not expand it: the tower of run 32 is at
+    tile about (166,209) (west view at (481,236), camera (156,210)),
+    inside the blob that already ends at x~146; no tile reached the gold,
+    so 128 stayed. The map of the bench: minimap click (mx,my) gives tile
+    px=2*(floor((my-10)/2)+mx-69), py=2*(my-10) (clamped 0..255); camera
+    wx=((280+2px-py)*8)-252, wy=200+9py-h(px,py)-240; screen
+    x=(2X-Y)*8-wx+2308, y=9Y-h(X,Y)-wy+200. Probes (diag runtime in
+    target/bench/diag-data): click (95,115)->(156,210), (120,100)->
+    (192,180), (109,118)->(188,216), (90,115)->(146,210), (63,95)->
+    (72,170) (the cache is still black, unexplored). Next: three towers
+    west (about (150,195), (120,185), (95,175)), each built and occupied
+    before the next, then message 56. No runtime or recompiler code
+    changed; the secret scan says no leaks; `cargo test --workspace
+    --offline`: 15 launcher, 17 recompiler, 123 runtime unit and one
+    integration (156).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

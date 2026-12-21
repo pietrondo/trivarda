@@ -2,6 +2,20 @@
 
 ## Not released yet
 
+- The tutorial counter of message 55 (world+0x119445c) is the player's
+  score from map piles of ware art 10 and 28 kept in the buildings (nodes
+  at world+0x123885c, W1[art] lists of the object records at
+  world+0xe148c8); T1.MAP has 11 gold piles of amount 8 at (68..76,
+  166..176) in neutral land, and claiming those tiles (FUN_0051b5d0 ->
+  FUN_004e6150 + FUN_005051b0) gives the human player's score 188, above
+  the 0xaa of state 0x23a (7 piles give 172, 6 give 168). A guard tower
+  claims influence over 3500 offsets (radius about 33); the tower of the
+  26th pass stood inside the existing territory, so the score stayed 128.
+  Next pass: a chain of three towers west. The minimap click, camera and
+  screen projection formulas were measured with the diagnostic runtime
+  (target/bench/diag-data). No runtime or recompiler code changed;
+  `cargo test --workspace --offline`: 15 launcher, 17 recompiler, 123
+  runtime unit and one integration (156); the secret scan is clean.
 - What writes the counter at world+0x119445c (the state 0x23a condition
   of the tutorial). rea/Ghidra 12.1.2 on S3.EXE: search_bytes for the
   displacement 5C 44 19 01 finds ten instructions; none is a store and the

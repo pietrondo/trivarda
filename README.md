@@ -23,12 +23,13 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu and lists the single-player scenarios; no scenario has been played yet.
+Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 55; no single-player scenario map has been played yet.
 
 **What remains before release**
 
 1. Start a single-player scenario and play through a first objective.
-2. Finish the tutorial, which the bench now carries past message 55, and the
+2. Finish the tutorial (it stops at message 55, "Expand to the west and find
+   the gold", where the score is still 128 against the required 170) and the
    campaigns, with saving, loading, controls and graphics against the
    original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
@@ -49,7 +50,8 @@ The whole game is translated: 30036 functions, 161046 basic blocks and
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
-run.
+run. The workspace has 156 tests: 15 of the launcher, 17 of the
+recompiler, 123 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 
@@ -57,14 +59,17 @@ run.
   runtime,
 - the Game Setup dialog opens and the single-player list shows the
   maps of the copy, with Beginner I, II and III at the top,
-- the scripted tutorial goes past message 55: the town is drawn with its
-  settlers, its roads and its buildings, and the game asks for the next
-  residence,
+- the tutorial map loads and the scripted tutorial runs to message 55
+  ("Expand to the west and find the gold"): the town is drawn with its
+  settlers, its roads and its buildings, and the game asks to expand
+  the territory west until the borders enclose the gold cache. The state
+  waits for the player's score to reach 170; the Guard Tower built by the
+  bench stands inside the existing territory, so the score stays at 128,
 - the scenario does not start: the briefing of Beginner I is drawn with
   the preview of the island, but its OK gives the main menu back, not the
   map,
-- no map has been loaded, no objective has been played, and nothing has
-  been saved or reloaded.
+- no single-player scenario map has been loaded, no objective has been
+  completed, and nothing has been saved or reloaded.
 
 The runtime answers the calls of Windows as Windows does:
 
@@ -96,8 +101,9 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
 800×600 menu, the list of the single-player maps opens, and the scripted
-tutorial goes past message 55. None of that is a played map: opening Credits,
-entering a match, playing an objective and saving a game are still
+tutorial reaches message 55, the score gate before the westward expansion
+to the gold cache. None of that is a played scenario: opening Credits,
+starting a scenario, playing an objective and saving a game are still
 unverified. See the [menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
 [tutorial script](docs/bench.md#scripts-in-the-repository).
