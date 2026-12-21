@@ -66,8 +66,8 @@ that is being worked on comes first.
       the tutorial loads, draws the picture of loading at
       640x480 and stops: `t6` comes back from the CRT lock `0x0061E75B`
       and the `ret` takes `1` from the stack (`unsupported instruction
-      at 0x00000001`). The state 3 does not start the tutorial on the
-      click yet.
+      at 0x00000001`). The tutorial now runs and goes past message 55
+      (see item 73).
 - [x] DirectInput: `LoadLibraryA` with `dinput.dll` and
       `GetProcAddress` with `DirectInputCreateA` are answered, the
       devices are built in the memory of the guest and nothing is ever
@@ -1942,6 +1942,23 @@ translated C library find the `catch`.
     ok; `cargo test --workspace --offline`: 13 launcher, 17 recompiler,
     123 runtime unit and one integration (154) with the uncommitted
     changes of another session in the tree; on the commit 149.
+
+73. Tutorial past message 55 (run 30). The eleven waits of the script
+    lengthened from 900 ms to 1600 ms let the state machine keep up with
+    the script: status completed, reason script complete, last_address
+    0x0062293A, 42821 frames, 2343.27 s, exit 0. The town is drawn with
+    its settlers, its roads and its buildings, and the game asks for the
+    next step ("...build another medium residence East of the small
+    residence"): msg55b C9DEF5B60C4E, msg56a FF33C449F696, msg56b
+    BACDA630F10D, msg56c 2584896F45CA. The step opens before the clicks
+    on the ghosts of the Guard Tower (msg55b at 13:31:03, west55
+    1B2B4E8779A0 at 13:31:05), so the ghosts are not the lock. The lock is
+    the per-player counter at world+0x119445c: bb_005137F4 compares it
+    with 197 and sets [0x730f64] = 1, the later states compare it with
+    230 and with 255, and the game keeps the counter around 0x004E81A4
+    with the precondition [counter-124] == 1. The launcher tested is the
+    binary of 19 December, without the Win32 fixes of 32a578d; the
+    tutorial does not call them.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

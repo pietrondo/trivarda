@@ -2,6 +2,26 @@
 
 ## Not released yet
 
+- The tutorial goes past message 55 (run 30). With the eleven waits of
+  the script lengthened from 900 ms to 1600 ms the state machine of the
+  tutorial keeps up with the script: status completed, reason script
+  complete, last_address 0x0062293A, 42821 frames, 2343.27 s, exit 0.
+  The town is drawn with its settlers, its roads and its buildings, and
+  the game asks for the next step: "In order to recruit enough soldiers,
+  you're going to need a bigger population. Let's build another medium
+  residence East of the small residence" (msg55b.png C9DEF5B60C4E,
+  msg56a.png FF33C449F696, msg56b.png BACDA630F10D, msg56c.png
+  2584896F45CA). The step opens before the clicks on the ghosts of the
+  Guard Tower (msg55b at 13:31:03, west55 1B2B4E8779A0 at 13:31:05,
+  gtowerdots D843BB947C85, gtowerplaced 6856A8D8EB55, gtowerplaced2
+  40070F2137A1), so the ghosts are not the lock. The lock of message 55
+  is the per-player counter at world+0x119445c: bb_005137F4 compares it
+  with 197 and sets [0x730f64] = 1, the later states compare it with 230
+  and with 255, and the game keeps the counter around 0x004E81A4 with
+  the precondition [counter-124] == 1. The launcher tested is the binary
+  of 19 December, without the Win32 fixes of 32a578d; the tutorial does
+  not call them. tools/bench/tutorial-sem1.txt: the eleven waits of
+  1600 ms, timeout 2700 s.
 - Tutorial at message 55 (runs 27, 28 and 29). After message 50 the
   script returns to the east view (minimap 120,100), whose screen is full
   of carriers, then Settlers tab (105,169), Occupations (51,198) and the

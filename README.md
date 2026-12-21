@@ -28,7 +28,7 @@ Local built translation report: **30,036 candidate function starts**, **161,046 
 **What remains before release**
 
 1. Load a single-player scenario and play through a first objective.
-2. Finish the tutorial, which the bench now carries to message 55, and the
+2. Finish the tutorial, which the bench now carries past message 55, and the
    campaigns, with saving, loading, controls and graphics against the
    original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
@@ -57,8 +57,9 @@ run.
   runtime,
 - the Game Setup dialog opens and the single-player list shows the
   maps of the copy, with Beginner I, II and III at the top,
-- the scripted tutorial reaches message 55: the buildings are placed and
-  the carrier of the thief arrives from the east,
+- the scripted tutorial goes past message 55: the town is drawn with its
+  settlers, its roads and its buildings, and the game asks for the next
+  residence,
 - no map has been loaded, no objective has been played, and nothing has
   been saved or reloaded.
 
@@ -92,7 +93,7 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
 800×600 menu, the list of the single-player maps opens, and the scripted
-tutorial reaches message 55. None of that is a played map: opening Credits,
+tutorial goes past message 55. None of that is a played map: opening Credits,
 entering a match, playing an objective and saving a game are still
 unverified. See the [menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
