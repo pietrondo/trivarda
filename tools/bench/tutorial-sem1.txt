@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 2700s
+timeout 3000s
 wait 2f
 wait 350ms
 screenshot menu
@@ -1253,7 +1253,10 @@ wait 150ms
 mouse_up 481 236
 wait 900ms
 screenshot gtowerplaced
-wait 30s
+# Wait for the tower to be finished and garrisoned (msg18: when the
+# towers are finished a swordsman garrisons them and the territory
+# expands).
+wait 120s
 screenshot msg56a
 move 40 235
 wait 300ms
@@ -1268,7 +1271,28 @@ wait 150ms
 mouse_up 487 325
 wait 900ms
 screenshot gtowerplaced2
-wait 90s
+wait 120s
 screenshot msg56b
 wait 60s
 screenshot msg56c
+# Open the new tower panel (click the tower at (481,236)) and try the
+# garrison button "+ sword" of towerpanel2.png (second column, first
+# row, about (52,382)); then wait for the swordsman.
+move 481 236
+wait 300ms
+mouse_down 481 236
+wait 150ms
+mouse_up 481 236
+wait 900ms
+screenshot towerpanel3
+move 52 382
+wait 300ms
+mouse_down 52 382
+wait 150ms
+mouse_up 52 382
+wait 900ms
+screenshot swordadd
+wait 20s
+screenshot msg56d
+wait 60s
+screenshot msg56e

@@ -1960,7 +1960,7 @@ translated C library find the `catch`.
     binary of 19 December, without the Win32 fixes of 32a578d; the
     tutorial does not call them.
 
-74. Tutorial at message 55: the Small Residence fallback and the Guard
+77. Tutorial at message 55: the Small Residence fallback and the Guard
     Tower on the west ghost (runs 30 and 31). Run 30 (42821 frames in
     2343.27 s, 18.3 fps): the state kept in step up to message 48 (state
     0x1f9) but the Medium Residence slot showed no ghost and no valid dot
@@ -2042,6 +2042,36 @@ translated C library find the `catch`.
     0x00493FDF and the game goes on, anything else calls 0x0040D0E0 and
     then the menu. The load of the map answered with a code that is none
     of the three: the next tool is a diagnostic that prints that value.
+
+78. Tutorial at message 55: the Guard Tower finished, the Add Swordsman
+    click and the counter 128 (run 32 and diagnostic run 33). Run 32
+    reaches message 55 again (Small Residence fallback (185,215) ->
+    message 49, click (210,245) -> message 50, thief, messages 51..55) and
+    places the Guard Tower on the west ghost (481,236); with 300 s of
+    waits the tower stands (`msg56b.png` `AE1900DE85AE`, `msg56c.png`
+    `A9856F4A3727`). The click on the tower (481,236) opens the Guard
+    Tower panel (`towerpanel3.png` `B09BC2E229E4`, counters sword 8, bow 3,
+    spear 2); the click at (52,382) on the Add Swordsman button
+    (`swordadd.png` `B9D7FB01CC7E`) moves the counters to sword 5, bow 3,
+    spear 2 (`msg56d.png` `49B55CFB317C`, `msg56e.png` `8AE8C0686171`)
+    but the message stays 55 (state 0x23a) after 80 s more. `status:
+    completed`, `reason: script complete`, `last_address: 0x0062293A`,
+    36646 frames, 2563.29 s, exit 0. Diagnostic run 33 (target/bench/
+    diag-data, script copy target/bench/diag-script.txt, output
+    target/bench/out/diag33): the diagnostic runtime logs the read of the
+    counter at world+0x119445c (state_addr - 0x2d308 + 0x119445c =
+    0x59A535BC; DIAGSTATE_FIRST addr 0x588EC468): `DIAGGOLD value=128
+    (0x80) eip=0x0051FF71`, once, never changed; the state log reaches
+    0x208, 0x212, 0x21c, 0x226, 0x230, 0x23a. The counter stays 128, below
+    0xaa (170): the finished tower and the Add Swordsman click did not
+    raise it. tools/bench/tutorial-sem1.txt: waits after the placement
+    120 s / 120 s / 60 s (was 30 s / 90 s / 60 s), the tower panel click
+    (481,236), the Add Swordsman click (52,382), 20 s / 60 s waits, timeout
+    2700 s -> 3000 s. No runtime or recompiler code changed; `cargo check
+    --workspace --offline` ok; `cargo test --workspace --offline`: 13
+    launcher, 17 recompiler, 123 runtime unit and one integration (154)
+    with the uncommitted changes of another session in the tree; on the
+    commit 149.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
