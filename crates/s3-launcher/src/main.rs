@@ -137,7 +137,7 @@ fn prepare_step(
     if let Some(game) = &copy {
         let wanted = format!("{version} {}", game.sha256);
         let current = std::fs::read_to_string(&version_file).unwrap_or_default();
-        if current.trim() == wanted && guest.is_file() && !setup::runtime_is_stale(data_dir) {
+        if current.trim() == wanted && !setup::needs_build(data_dir, &guest) {
             println!("progress 1 {}", i18n::t(language, "already_built"));
             return Ok(());
         }

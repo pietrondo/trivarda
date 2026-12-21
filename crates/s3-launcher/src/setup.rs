@@ -255,6 +255,13 @@ fn write_runtime(build: &Path) -> Result<(), String> {
     write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)
 }
 
+/// True when the build of the data folder has to be made again: the
+/// guest is missing, or the runtime in the build is not the one of the
+/// launcher.
+pub fn needs_build(data_dir: &Path, guest: &Path) -> bool {
+    !guest.is_file() || runtime_is_stale(data_dir)
+}
+
 /// True when the runtime in the build is not the one the launcher carries.
 /// A launcher that changes the runtime must reach the build of the player,
 /// or the game keeps running the runtime of before.
@@ -464,6 +471,34 @@ mod tests {
         // One file with other bytes is enough to be stale again.
         std::fs::write(src.join("win32.rs"), "other").unwrap();
         assert!(runtime_is_stale(&data_dir));
+
+        std::fs::remove_dir_all(&data_dir).unwrap();
+    }
+
+    #[test]
+    fn a_build_is_needed_when_the_guest_or_the_runtime_is_missing() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let data_dir = std::env::temp_dir().join(format!(
+            "s3-needs-build-{}-{nonce}",
+            std::process::id()
+        ));
+        let src = data_dir.join("build").join("runtime").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let guest = data_dir.join("build").join("s3-guest.exe");
+
+        // No guest: the build is needed.
+        assert!(needs_build(&data_dir, &guest));
+        std::fs::write(&guest, b"guest").unwrap();
+        for (name, text) in RUNTIME_FILES {
+            std::fs::write(src.join(name), text).unwrap();
+        }
+        assert!(!needs_build(&data_dir, &guest));
+
+        // The runtime of before: the build is needed again.
+        std::fs::write(src.join("win32.rs"), "other").unwrap();
+        assert!(needs_build(&data_dir, &guest));
 
         std::fs::remove_dir_all(&data_dir).unwrap();
     }

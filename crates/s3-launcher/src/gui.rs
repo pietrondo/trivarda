@@ -598,7 +598,7 @@ impl Launcher {
             }
         };
         let guest = setup::guest(&self.data_dir);
-        if !guest.is_file() || setup::runtime_is_stale(&self.data_dir) {
+        if setup::needs_build(&self.data_dir, &guest) {
             let message = i18n::t(&language, "gui_need_build").to_string();
             self.status = message;
             return;

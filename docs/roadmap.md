@@ -2010,7 +2010,10 @@ translated C library find the `catch`.
     (626,566) returns the game to the main menu, and the three frames
     after it are the same image (world-plus-5s 95EDE7C7BF4C,
     world-plus-20s 95EDE7C7BF4C, world-plus-50s 95EDE7C7BF4C): the map
-    is not loaded. The bench of the scenario is tools/bench/scenario-map
+    is not loaded. The Cancel of the briefing at (514,566) leaves the
+    briefing on screen (2F5EDF2093B0): it is the OK at (626,566) that
+    gives the main menu back (95EDE7C7BF4C). The bench of the scenario is
+    tools/bench/scenario-map
     .txt; the guest was rebuilt (3m46s) with the runtime of today, so the
     stop at 0x00419876 of the first attempt (the guest of the 20
     December) is gone.

@@ -8,7 +8,9 @@
   confirmed and the briefing of Beginner I is drawn with the preview of
   the island and the texts of the two opponents. The OK of the briefing
   at (626,566) returns the game to the main menu, and the three frames
-  after it are the same image: the map is not loaded. The bench of the
+  after it are the same image: the map is not loaded. The Cancel of the
+  briefing at (514,566) leaves the briefing on screen (2F5EDF2093B0), so
+  it is the OK that gives the menu back (95EDE7C7BF4C). The bench of the
   scenario is tools/bench/scenario-map.txt; the guest was rebuilt (3m46s)
   with the runtime of today, so the stop at 0x00419876 of the first
   attempt (the guest of the 20 December) is gone.
