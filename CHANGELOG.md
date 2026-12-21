@@ -2,6 +2,24 @@
 
 ## Not released yet
 
+- What writes the counter at world+0x119445c (the state 0x23a condition
+  of the tutorial). rea/Ghidra 12.1.2 on S3.EXE: search_bytes for the
+  displacement 5C 44 19 01 finds ten instructions; none is a store and the
+  only writer is FUN_004e7810 (0x4e81a4 LEA EDI,[ESI+0x119445c], then
+  `*puVar16 = uVar6 >> 1; puVar16 += 0x52` for twenty slots of stride
+  0x148). uVar6 = 0x600/(DAT_007acfa4+4) + (local_a0 + local_50*4)*2 (or
+  local_a0*4), clamps at 0x100/0x140/0x180/0x1c0, then halved (or scaled
+  by 0x32/100 if the byte at world+0x1195dcc is not 0). local_a0 and
+  local_50 are sums of the byte at world+0x123885d over the chains at
+  +0x1e and +0x42 of the records at world+0xe148c8 (stride 0x2e0, count
+  world+0xe115dc, owner byte +0). FUN_00511c50 compares the field with
+  0xE6, 0xC5 and 0xFF and at 0xE5 < field sets DAT_00730f64 = 1 (the
+  state 590 flag). The observed 128 = 0x80 = (0x600/(2+4)) >> 1: the base
+  term with zero chain sums (DAT_007acfa4 = 2); the 26th pass actions do
+  not change it. No new state (message 55 stays), no runtime or
+  recompiler change; cargo check --workspace --offline ok; cargo test
+  --workspace --offline: 15 launcher, 17 recompiler, 123 runtime unit and
+  one integration (156).
 - Tutorial at message 55: the Guard Tower finished, the Add Swordsman
   click and the counter 128 (run 32 and diagnostic run 33). Run 32 reaches
   message 55 again (Small Residence fallback (185,215) -> message 49,

@@ -2073,6 +2073,35 @@ translated C library find the `catch`.
     --workspace --offline`: 15 launcher, 17 recompiler, 123 runtime unit
     and one integration (156).
 
+79. What writes the counter at world+0x119445c (the state 0x23a condition
+    of the tutorial). rea/Ghidra 12.1.2 on S3.EXE (open_binary; the first
+    query waits for the default auto-analysis, about 7.5 min):
+    `search_bytes` for the displacement 5C 44 19 01 finds ten
+    instructions: 0x4e81a4 `LEA EDI,[ESI+0x119445c]` (FUN_004e7810),
+    0x50f235 (FUN_0050e9f0), 0x512c64 and 0x5133ff `CMP [..+0x119445c],
+    0xE6`, 0x513802 `CMP ...,0xC5`, 0x513923 `CMP ...,0xFF`
+    (FUN_00511c50), 0x52003e and 0x521d57 (FUN_0051f110), 0x5403a1
+    `CMP [ECX+0x119445c],EBX` (FUN_0053fbb0, state 0x23a), 0x58fb6e
+    (FUN_0058f990). None is a store; the only writer is FUN_004e7810:
+    `puVar16 = (uint *)(in_ECX + 0x119445c); do { ... *puVar16 = uVar6 >>
+    1; uVar12 += 4; puVar16 += 0x52; } while (uVar12 < 0x50)` (twenty slots
+    of stride 0x148 = [world+0x119445c + player*0x148]). uVar6 =
+    0x600/(DAT_007acfa4+4) + (local_a0 + local_50*4)*2 (or local_a0*4),
+    clamps at 0x100/0x140/0x180/0x1c0, halved (or *0x32/100 if the byte at
+    world+0x1195dcc is not 0). local_a0 and local_50 are sums of the byte
+    at world+0x123885d over the chains at +0x1e and +0x42 of the records
+    at world+0xe148c8 (stride 0x2e0, count world+0xe115dc, owner byte +0,
+    next ushort at world+0x1238868 + index*0xe). FUN_00511c50 compares the
+    field with 0xE6/0xC5/0xFF and at 0xE5 < field (with 9 < uVar13 and two
+    zeroes) sets DAT_00730f64 = 1, the state 590 flag. The observed
+    128 = 0x80 = (0x600/(2+4)) >> 1: the base term with zero chain sums
+    (DAT_007acfa4 = 2); the 26th pass actions (Guard Tower, Add Swordsman)
+    do not change it. No new state: message 55 (state 0x23a) stays; the
+    incrementing event is not reproducible with the tutorial clicks tried.
+    No runtime or recompiler code changed; `cargo check --workspace
+    --offline` ok; `cargo test --workspace --offline`: 15 launcher, 17
+    recompiler, 123 runtime unit and one integration (156).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
