@@ -2035,8 +2035,13 @@ translated C library find the `catch`.
     before the load of the map. The enumeration of the maps is right:
     ten FindFirstFileA and thirty FindNextFileA for the thirty maps of
     Map\SINGLE, and ninety-five files opened for their names and their
-    preview. The next tool is a trace of the blocks of the guest itself,
-    to see the last ones before the menu.
+    preview. With RECOMP_HISTORY=65536 the history of the blocks shows
+    the last ones before the menu: 0x00493FAE, 0x00493FB9, 0x00493FBE,
+    0x00493FC3, 0x00493FCF and then the menu at 0x00463100. The value at
+    [Ebp+260] is compared with 19, 4 and 5: one of the three goes to
+    0x00493FDF and the game goes on, anything else calls 0x0040D0E0 and
+    then the menu. The load of the map answered with a code that is none
+    of the three: the next tool is a diagnostic that prints that value.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

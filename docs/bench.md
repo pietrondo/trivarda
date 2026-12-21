@@ -69,6 +69,10 @@ arguments. `RECOMP_TRACE_ONLY` narrows it to the calls whose name holds
 one of its words, separated by commas (`file`, `registry`, `surface`).
 The trace of a run of the scenario is about 4 MB.
 
+`RECOMP_HISTORY` makes the history of the blocks of the guest longer
+than the last 32: `RECOMP_HISTORY=65536` keeps enough blocks to see what
+the game did just before it stopped.
+
 ## The summary
 
 The summary takes the place of the whole trace:

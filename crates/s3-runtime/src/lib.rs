@@ -1419,48 +1419,61 @@ pub fn set_eip(ip: u32) {
 }
 
 /// How many instructions the history keeps: the last ones the guest ran.
-const HISTORY_LEN: usize = 32;
+/// RECOMP_HISTORY makes the ring longer, to see the blocks that came
+/// before a stop.
+fn history_len() -> usize {
+    static LEN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *LEN.get_or_init(|| {
+        std::env::var("RECOMP_HISTORY")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .filter(|len| *len > 0)
+            .unwrap_or(32)
+    })
+}
 
-/// The last instructions the guest ran: a ring of HISTORY_LEN places.
+/// The last instructions the guest ran: a ring of history_len() places.
 ///
 /// The history is written and read by the thread that runs the guest, so
 /// each thread has its own and no lock is needed.
 struct History {
-    entries: [(u32, u32); HISTORY_LEN],
+    entries: Vec<(u32, u32)>,
     next: usize,
     len: usize,
 }
 
 impl History {
-    const fn new() -> History {
+    fn new() -> History {
         History {
-            entries: [(0, 0); HISTORY_LEN],
+            entries: vec![(0, 0); history_len()],
             next: 0,
             len: 0,
         }
     }
 
     fn push(&mut self, ip: u32, stack: u32) {
+        let len = self.entries.len();
         self.entries[self.next] = (ip, stack);
-        self.next = (self.next + 1) % HISTORY_LEN;
-        if self.len < HISTORY_LEN {
+        self.next = (self.next + 1) % len;
+        if self.len < len {
             self.len += 1;
         }
     }
 }
 
 thread_local! {
-    static HISTORY: RefCell<History> = const { RefCell::new(History::new()) };
+    static HISTORY: RefCell<History> = RefCell::new(History::new());
 }
 
 /// The last instructions the guest ran, as a line of text.
 pub fn history() -> String {
     HISTORY.with(|history| {
         let history = history.borrow();
-        let first = (history.next + HISTORY_LEN - history.len) % HISTORY_LEN;
+        let len = history.entries.len();
+        let first = (history.next + len - history.len) % len;
         (0..history.len)
             .map(|step| {
-                let (ip, stack) = history.entries[(first + step) % HISTORY_LEN];
+                let (ip, stack) = history.entries[(first + step) % len];
                 format!("0x{ip:08X}/0x{stack:08X}")
             })
             .collect::<Vec<_>>()
