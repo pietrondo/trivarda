@@ -2027,9 +2027,13 @@ translated C library find the `catch`.
     time, with SetFilePointer at 32, 143, 47, 12, 1888, 1449) and the
     read of its data (131084 bytes, the count the game asks for). After
     that read the game goes back to the main menu without asking for
-    another file: the abort is inside the logic of the game, after the
-    map is read. The next tool is a trace of the blocks of the guest
-    itself, to see the last ones before the menu.
+    another file: the abort is inside the logic of the game. It is
+    immediate: two seconds after the OK the frame is already the menu
+    (95EDE7C7BF4C, the same as after fifty seconds), and the game never
+    asks to copy the map into the data folder (the runtime traces every
+    copy and move, and there is none in the whole trace), so it decides
+    before the load of the map. The next tool is a trace of the blocks of
+    the guest itself, to see the last ones before the menu.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

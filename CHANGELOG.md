@@ -10,7 +10,10 @@
   sections of the map (4 bytes at a time) and the read of its data
   (131084 bytes, the count the game asks for), and then the game goes
   back to the main menu without asking for another file. The abort is
-  inside the logic of the game, after the map is read.
+  immediate: two seconds after the OK the frame is already the menu, and
+  the game never asks to copy the map into the data folder (the runtime
+  traces every copy and move: there is none in the whole trace), so it
+  decides before the load of the map.
 - The list of the single-player maps opens and the scenario does not
   start. With the runtime of the launcher of today the bench reaches the
   Game Setup dialog, the list shows Beginner I, II and III, the setup is
