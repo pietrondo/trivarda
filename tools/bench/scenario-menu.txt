@@ -1,5 +1,5 @@
-# Open the original 800x600 Single Player: Scenario menu. This is a
-# smoke test for reaching scenario selection, not for launching a map.
+# Open the original 800x600 Game Setup dialog and its Single Player Map
+# list. This is a smoke test for the list of the maps, not for launching one.
 timeout 35s
 wait 2f
 wait 350ms

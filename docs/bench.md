@@ -44,9 +44,9 @@ s3-launcher bench <script> [game folder] [--game=<folder>] [--out=<dir>] [--rebu
 ## Standalone scenario smoke test
 
 Run `tools/bench.ps1 scenario-menu` to select **Single Player: Scenario**
-instead of Tutorial. Inspect `scenario-menu.png` for the scenario selection
-screen; exit 0 only says the bench stopped cleanly. Starting a map and
-saving/reloading it require separate checks.
+instead of Tutorial. Inspect `scenario-menu.png` for the **Single Player Map**
+list of the Game Setup dialog; exit 0 only says the bench stopped cleanly.
+Starting a map and saving/reloading it require separate checks.
 On the GOG English 1.6 test copy the fixed runtime reached the original
 Game Setup screen and opened its map settings dialog. The run presented
 five frames in 11.40 seconds and ended at `0x004631C9` without a runtime
