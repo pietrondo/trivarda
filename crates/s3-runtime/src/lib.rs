@@ -1851,7 +1851,7 @@ mod tests {
         let text = history();
         assert!(!text.contains("0x00401001/"));
         assert!(!text.contains("0x00401008/"));
-        assert_eq!(text.matches('/').count(), HISTORY_LEN);
+        assert_eq!(text.matches('/').count(), history_len());
         assert!(text.find("0x00401009/").unwrap() < text.find("0x00401028/").unwrap());
     }
 
