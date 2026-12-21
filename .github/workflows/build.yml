@@ -19,8 +19,12 @@ jobs:
         run: cargo build --release --locked
       - name: Test
         run: cargo test --locked
-      - name: The manifest of RecompLauncher is valid JSON
-        run: node -e "JSON.parse(require('fs').readFileSync('recomplauncher.json','utf8'))"
+      - name: Validate the RecompLauncher manifest
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install jsonschema
+          curl --fail --silent --show-error --location https://recomplauncher.com/schema/recomplauncher.json -o "$RUNNER_TEMP/recomplauncher.schema.json"
+          python3 tools/check-recomplauncher.py --schema "$RUNNER_TEMP/recomplauncher.schema.json"
 
   secrets:
     runs-on: ubuntu-latest
