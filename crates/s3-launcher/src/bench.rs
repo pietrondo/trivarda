@@ -52,7 +52,7 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
     let game_exe = absolute(&game.exe);
 
     let guest = setup::guest(&data_dir);
-    if rebuild || !guest.is_file() {
+    if rebuild || !guest.is_file() || setup::runtime_is_stale(&data_dir) {
         let cargo = toolchain::cargo().ok_or("no cargo found to build the translated game")?;
         let mut progress = |step: setup::Step| match step {
             setup::Step::Phase(phase) => println!("{}", phase.caption("en")),

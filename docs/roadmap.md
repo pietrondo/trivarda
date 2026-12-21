@@ -1990,6 +1990,18 @@ translated C library find the `catch`.
     with the uncommitted changes of another session in the tree; on the
     commit 149.
 
+74. The runtime of the launcher reaches the build of the player. The
+    setup wrote the runtime into the build only when the game was
+    translated, so an existing build kept the runtime of before: the
+    bench of 21 December ran the guest of the 20 December and stopped at
+    0x00419876 on the read at 0x00010001, the bug that the
+    GetTextExtentExPointA fix of 32a578d removes. setup::runtime_is_stale
+    compares the runtime in the build with the one the launcher carries;
+    the bench, the command line and the Play button of the window ask
+    for the build again when the two differ. tools/bench/scenario-map.txt
+    is the script of the list of the maps, of Beginner I, of the setup, of
+    the briefing and of the OK that starts it.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

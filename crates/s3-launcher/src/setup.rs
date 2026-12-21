@@ -255,6 +255,18 @@ fn write_runtime(build: &Path) -> Result<(), String> {
     write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)
 }
 
+/// True when the runtime in the build is not the one the launcher carries.
+/// A launcher that changes the runtime must reach the build of the player,
+/// or the game keeps running the runtime of before.
+pub fn runtime_is_stale(data_dir: &Path) -> bool {
+    let src = data_dir.join("build").join("runtime").join("src");
+    RUNTIME_FILES.iter().any(|(name, text)| {
+        std::fs::read(src.join(name))
+            .map(|current| current != text.as_bytes())
+            .unwrap_or(true)
+    })
+}
+
 fn write(path: &Path, text: &str) -> Result<(), String> {
     // Keep Cargo's cached build units fresh when the generator emits
     // exactly the same bytes as on its previous run.
@@ -428,6 +440,32 @@ mod tests {
         assert_eq!(unchanged, before);
         assert!(changed > before);
         assert_eq!(contents, "changed");
+    }
+
+    #[test]
+    fn a_build_with_another_runtime_is_stale() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let data_dir = std::env::temp_dir().join(format!(
+            "s3-runtime-stale-{}-{nonce}",
+            std::process::id()
+        ));
+        let src = data_dir.join("build").join("runtime").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+
+        // A build without the runtime of the launcher is stale.
+        assert!(runtime_is_stale(&data_dir));
+        for (name, text) in RUNTIME_FILES {
+            std::fs::write(src.join(name), text).unwrap();
+        }
+        assert!(!runtime_is_stale(&data_dir));
+
+        // One file with other bytes is enough to be stale again.
+        std::fs::write(src.join("win32.rs"), "other").unwrap();
+        assert!(runtime_is_stale(&data_dir));
+
+        std::fs::remove_dir_all(&data_dir).unwrap();
     }
 
     #[test]

@@ -2,6 +2,17 @@
 
 ## Not released yet
 
+- A launcher that changes the runtime reaches the build of the player.
+  The setup wrote the runtime of the launcher into the build only when
+  the game was translated, so a build that was already there kept the
+  runtime of before: the bench of 21 December ran the guest of the 20
+  December and stopped at 0x00419876 on the read at 0x00010001, the bug
+  that the GetTextExtentExPointA fix of 32a578d removes.
+  setup::runtime_is_stale compares the runtime in the build with the one
+  the launcher carries, and the bench, the command line and the Play
+  button of the window ask for the build again when the two differ.
+  tools/bench/scenario-map.txt: the list of the maps, Beginner I, the
+  setup, the briefing of the scenario and the OK that starts it.
 - The tutorial goes past message 55 (run 30). With the eleven waits of
   the script lengthened from 900 ms to 1600 ms the state machine of the
   tutorial keeps up with the script: status completed, reason script

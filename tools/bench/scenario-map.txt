@@ -1,0 +1,66 @@
+# Open the Game Setup dialog, go to the Single Player Map tab, pick
+# Beginner I, confirm the setup, read the briefing of the scenario and
+# press OK to enter the map. This is a smoke test for the list of the
+# maps, for the briefing and for the start of a scenario, not for
+# playing it.
+timeout 180s
+wait 2f
+wait 350ms
+move 166 232
+wait 400ms
+mouse_down 166 232
+wait 250ms
+mouse_up 166 232
+wait 2s
+move 179 154
+wait 250ms
+mouse_down 179 154
+wait 180ms
+mouse_up 179 154
+wait 3s
+screenshot map-list
+move 145 275
+wait 250ms
+mouse_down 145 275
+wait 200ms
+mouse_up 145 275
+wait 2s
+screenshot beginner-selected
+move 626 466
+wait 240ms
+mouse_down 626 466
+wait 200ms
+mouse_up 626 466
+wait 2s
+screenshot setup-confirmed
+move 731 564
+wait 240ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 4s
+screenshot after-start
+move 731 564
+wait 300ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 2s
+screenshot lobby-plus-2s
+wait 8s
+screenshot lobby-plus-10s
+wait 17s
+screenshot briefing
+# The briefing of the scenario: the preview of the island and the texts.
+# The OK button is at (626, 566).
+move 626 566
+wait 300ms
+mouse_down 626 566
+wait 200ms
+mouse_up 626 566
+wait 5s
+screenshot world-plus-5s
+wait 15s
+screenshot world-plus-20s
+wait 30s
+screenshot world-plus-50s
