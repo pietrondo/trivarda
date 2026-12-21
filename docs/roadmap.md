@@ -1910,6 +1910,39 @@ translated C library find the `catch`.
     runtime unit and one integration (154) with the uncommitted changes
     of another session in the tree; on the commit 149.
 
+72. Tutorial at message 55 (runs 27, 28 and 29). After message 50 the
+    script returns to the east view (minimap 120,100), whose screen is
+    full of carriers, then Settlers tab (105,169), Occupations (51,198)
+    and the single arrow of the bottom left card (55,406): the thief is
+    created (state 0x208 -> 0x212) and the four arrow clicks at (149,462)
+    walk the timer states 530, 540, 550, 560 to 0x23a (message 55
+    "Expand to the west and find the gold."). Run 27: status completed,
+    reason script complete, last_address 0x700000FA, 20309 frames,
+    2147.26 s, exit 0. Screenshots (SHA-256 first 12 hex):
+    `carrierview.png` `AA2DEFCF32FD`, `thief1.png` `60E12C3AEDBD`
+    (message 51), `msg51try.png` `B4D8404573B2`, `msg52try.png`
+    `BACB63749BC8`, `msg53try.png` `CB24783F862E`, `msg54try.png`
+    `B00974B7014C`, `msg55try.png` `B95FE6F988DF`, `msg55b.png`
+    `22BCF05FF714`. Message 55 (state 0x23a) waits for
+    [world+0x119445c] >= 0xaa; the translated code compares the same
+    per-player field with 197 at 0x005137F4 and sets [0x730f64] = 1 (the
+    flag of FUN_00515ad0 at state 590) and with 230 at 0x00512C52. Run
+    28: west view minimap (95,115), Military (82,199), Guard Tower slot
+    (40,235); the ghost footprints (diff west55.png/gtowerdots.png) are
+    x437..529 y175..300 centre (481,236) and x453..526 y289..374 centre
+    (487,325); green dots at (444,225), (452,236), (468,236), (476,241),
+    (468,257), (476,264), (484,272), (484,352), (492,361); the clicks at
+    (595,244) and (515,302) placed nothing (message stayed 55, 21813
+    frames, 2246.82 s). Run 29: 22207 frames in 2337.54 s (9.5 fps): the
+    state lagged from message 19 (state 0x78, sum residences >= 1) through
+    23 and 24 to message 40 (state 0x163) at the end. tools/bench/
+    tutorial-sem1.txt: minimap (120,100) and carrierview after msg50, Guard
+    Tower clicks (481,236) and (487,325) after msg55, timeout 2700 s. No
+    runtime or recompiler code changed; `cargo check --workspace --offline`
+    ok; `cargo test --workspace --offline`: 13 launcher, 17 recompiler,
+    123 runtime unit and one integration (154) with the uncommitted
+    changes of another session in the tree; on the commit 149.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

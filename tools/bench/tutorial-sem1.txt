@@ -1048,12 +1048,22 @@ mouse_up 149 462
 wait 900ms
 screenshot msg50try2
 # Message 50 (state 0x208) waits for FUN_00515a30(0,0x17) != 0: a thief
-# from the Occupations panel. Settlers tab (105,169); Occupations button
-# (51,198); the specialist grid of msg26 has the bottom left card's
-# single arrow button at x 47..63, y 399..414 (centre 55,406). Then the
-# messages 51..54 (states 0x212, 0x21c, 0x226, 0x230) are timers: the
-# click at (149,462) walks to message 55 (state 0x23a, "Expand to the
-# west and find the gold.").
+# from the Occupations panel. In the run of 01:02 the click at (55,406)
+# in the residence view (109,118) did not create it: no carrier was on
+# screen. The east view of the food industry (minimap 120,100) is full
+# of carriers: go back there first, then Settlers tab (105,169),
+# Occupations button (51,198), single arrow of the bottom left card
+# (x 47..63, y 399..414, centre 55,406). Then the messages 51..54
+# (states 0x212, 0x21c, 0x226, 0x230) are timers: the click at
+# (149,462) walks to message 55 (state 0x23a, "Expand to the west and
+# find the gold.").
+move 120 100
+wait 200ms
+mouse_down 120 100
+wait 150ms
+mouse_up 120 100
+wait 900ms
+screenshot carrierview
 move 105 169
 wait 300ms
 mouse_down 105 169
@@ -1106,3 +1116,63 @@ wait 900ms
 screenshot msg55try
 wait 2s
 screenshot msg55b
+# Message 55 (state 0x23a) waits for [world+0x119445c] >= 0xaa: expand
+# the territory to the west. Back to the west view (minimap 95,115);
+# Buildings tab (26,163), Military Buildings (82,199), Guard Tower row
+# 1 left (40,235); its ghost footprints in this view are around
+# (437..529, 175..300) and (453..526, 289..374).
+move 95 115
+wait 200ms
+mouse_down 95 115
+wait 150ms
+mouse_up 95 115
+wait 900ms
+screenshot west55
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+screenshot gtowerdots
+# The ghost footprints of the Guard Tower slot in this view (diff of
+# west55.png and gtowerdots.png): x437..529 y175..300 (centre 481,236)
+# and x453..526 y289..374 (centre 487,325). Click on the ghosts.
+move 481 236
+wait 300ms
+mouse_down 481 236
+wait 150ms
+mouse_up 481 236
+wait 900ms
+screenshot gtowerplaced
+wait 30s
+screenshot msg56a
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 487 325
+wait 300ms
+mouse_down 487 325
+wait 150ms
+mouse_up 487 325
+wait 900ms
+screenshot gtowerplaced2
+wait 90s
+screenshot msg56b
+wait 60s
+screenshot msg56c
