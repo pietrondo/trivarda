@@ -53,6 +53,22 @@ five frames in 11.40 seconds and ended at `0x004631C9` without a runtime
 stop. The previous run stopped at `0x00419876` on an invalid guest read
 at `0x00010001`. This verifies the setup screen, not a loaded map.
 
+## The trace of the guest
+
+The bench removes `RECOMP_TRACE` from the guest to keep its output small.
+With `RECOMP_BENCH_TRACE=1` the trace is kept and goes to `trace.log` in
+the folder of the run:
+
+```
+$env:RECOMP_BENCH_TRACE = '1'
+powershell -ExecutionPolicy Bypass -File tools/bench.ps1 scenario-map
+```
+
+The trace says every call of the system the guest makes, with its
+arguments. `RECOMP_TRACE_ONLY` narrows it to the calls whose name holds
+one of its words, separated by commas (`file`, `registry`, `surface`).
+The trace of a run of the scenario is about 4 MB.
+
 ## The summary
 
 The summary takes the place of the whole trace:
