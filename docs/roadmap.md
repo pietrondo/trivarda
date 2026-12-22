@@ -2185,6 +2185,25 @@ translated C library find the `catch`.
     y=9Y-h(X,Y)-wy+176 (the +3 for the ghost dots centre), verified on
     the placement markers of the diagnostic screenshots.
 
+83. The official tutorial script reaches message 57. The run in
+    target/bench/out/tutorial-sem1-v10 completes the script in 3893.29 s
+    (116714 frames, exit 0). Message 48 places a Small Residence by
+    clicking a green dot of the east view (minimap 120,100) after a
+    forester sapling blocked the old south-view spot. Message 55 places
+    the three Guard Towers on green dots of the real tutorial state:
+    T1 (220,145) in the town view (102,115), T2 (268,274) in view
+    (88,99) after the first tower claims the strip, and T3 (444,87) in
+    view (75,99) after the second tower claims the west. The score
+    reaches 172, message 56 ("Excellent!...") appears, and its arrow
+    gives message 57 ("Are you in enemy territory yet?... Click the RMB
+    on the enemy guard tower and enjoy the battle."). The battle and
+    end sequence are still to be verified. The same run also showed that
+    the fast bench drag sends the button down before a frame has read
+    the moved cursor; a moved-then-slow left drag draws the selection
+    rectangle. README.md and .recomp.json now link https://recomp.fyi/;
+    `.recomp.json` validates against schema v1. No runtime or
+    recompiler code changed.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

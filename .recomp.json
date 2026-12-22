@@ -26,6 +26,10 @@
     {
       "label": "Repository",
       "url": "https://github.com/pietrondo/trivarda"
+    },
+    {
+      "label": "recomp.fyi",
+      "url": "https://recomp.fyi/"
     }
   ],
   "launchers": [
@@ -45,5 +49,5 @@
     "Windows and Linux testing",
     "Rust and recompiler work"
   ],
-  "notes": "The launcher finds the player's copy, translates the x86 code to Rust and builds it on their machine. No game file is shipped. The window speaks English and Italian. The menu and single-player setup open, the tutorial runs to message 55 (a diagnostic run reaches the required score with three Guard Towers), and the Beginner I scenario map loads; no objective has been completed yet."
+  "notes": "The launcher finds the player's copy, translates the x86 code to Rust and builds it on their machine. No game file is shipped. The window speaks English and Italian. The menu and single-player setup open, the official tutorial script runs to message 57 (the battle instructions at the enemy Guard Tower), and the Beginner I scenario map loads; the battle and first objective are still to be verified."
 }

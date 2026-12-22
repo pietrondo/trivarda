@@ -2,6 +2,19 @@
 
 ## Not released yet
 
+- The official tutorial script reaches message 57 (run in
+  `target/bench/out/tutorial-sem1-v10`, 3893.29 s, 116714 frames, script
+  complete): message 48 places a Small Residence on a green dot of the
+  east view (`120,100`); message 55 places Guard Towers on the green dots
+  of the real tutorial state (T1 `(220,145)` in the town view `102,115`,
+  T2 `268,274` in view `88,99`, T3 `444,87` in view `75,99`), scoring 172;
+  message 56 appears on screen and its arrow gives message 57: "Are you
+  in enemy territory yet? Then get ready for battle! Make sure your
+  entire army has arrived (archers move slower) and all soldiers are
+  selected. Click the RMB on the enemy guard tower and enjoy the battle."
+  The battle at the enemy Guard Tower and the end sequence are still to
+  be verified. `README.md` and `.recomp.json` link https://recomp.fyi/;
+  `.recomp.json` validates against schema v1.
 - Tutorial at message 55 reaches the required score in a diagnostic
   forced-state run: the Guard Tower influence footprint is the rotated
   ellipse stored as the starting territory of T1.MAP (3500 tiles, bounds

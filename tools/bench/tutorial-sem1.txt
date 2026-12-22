@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 4500s
+timeout 5200s
 wait 2f
 wait 350ms
 screenshot menu
@@ -965,6 +965,60 @@ wait 150ms
 mouse_up 579 209
 wait 900ms
 screenshot barrackplaced2
+# Retry the same dot with the Barracks slot selected again: a click on
+# a passing carrier cancels the building mode, so the first try can
+# miss. If it already placed the building, the same tile is now
+# occupied and the click cannot place another.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 800ms
+move 38 340
+wait 300ms
+mouse_down 38 340
+wait 150ms
+mouse_up 38 340
+wait 800ms
+move 579 209
+wait 300ms
+mouse_down 579 209
+wait 150ms
+mouse_up 579 209
+wait 900ms
+screenshot barrackplaced3
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 800ms
+move 38 340
+wait 300ms
+mouse_down 38 340
+wait 150ms
+mouse_up 38 340
+wait 800ms
+move 579 209
+wait 300ms
+mouse_down 579 209
+wait 150ms
+mouse_up 579 209
+wait 900ms
+screenshot barrackplaced4
 wait 2s
 screenshot msg48try
 move 109 118
@@ -973,6 +1027,16 @@ mouse_down 109 118
 wait 150ms
 mouse_up 109 118
 wait 1600ms
+screenshot msg48view
+# State 0x1f9 waits for the sum of the residences 0x1b+0x1a+0x1c over 2:
+# any residence counts (the Small Residence is 0x1a). The Medium
+# Residence slot sometimes shows no valid spot in this view, and a click
+# on a passing settler cancels the building mode and selects the
+# settler, so select the Small Residence slot again before every try.
+# Two known valid spots in the residence view (109,118) are (185,215)
+# and (210,245). Re-select the slot before each try; if the first try
+# placed the residence the next click hits the building and places
+# nothing.
 move 26 163
 wait 300ms
 mouse_down 26 163
@@ -985,64 +1049,6 @@ mouse_down 108 199
 wait 150ms
 mouse_up 108 199
 wait 800ms
-move 100 235
-wait 300ms
-mouse_down 100 235
-wait 150ms
-mouse_up 100 235
-wait 800ms
-screenshot mediumdots_res4
-move 171 245
-wait 300ms
-mouse_down 171 245
-wait 150ms
-mouse_up 171 245
-wait 900ms
-screenshot mediumplaced3
-# In the run of 22:27 the slot was selected (the ghost footprint of the
-# residence shows at the left of the view) but the click at (171, 245)
-# did not place it. Try the other points around the ghost; the first
-# valid one places the building, the clicks after it hit the map.
-move 160 262
-wait 300ms
-mouse_down 160 262
-wait 150ms
-mouse_up 160 262
-wait 800ms
-screenshot medtry2
-move 168 232
-wait 300ms
-mouse_down 168 232
-wait 150ms
-mouse_up 168 232
-wait 800ms
-screenshot medtry3
-move 150 245
-wait 300ms
-mouse_down 150 245
-wait 150ms
-mouse_up 150 245
-wait 800ms
-screenshot medtry4
-move 176 275
-wait 300ms
-mouse_down 176 275
-wait 150ms
-mouse_up 176 275
-wait 800ms
-screenshot medtry5
-move 147 177
-wait 300ms
-mouse_down 147 177
-wait 150ms
-mouse_up 147 177
-wait 800ms
-screenshot medtry6
-# Fallback: state 0x1f9 waits for the sum of the residences 0x1b+0x1a+0x1c
-# over 2: any residence counts (the Small Residence is 0x1a). The Medium
-# Residence slot sometimes shows no valid spot in this view (run of
-# 12:56): select the Small Residence slot (40,235) and click a set of
-# grass points of the view (109,118).
 move 40 235
 wait 300ms
 mouse_down 40 235
@@ -1050,90 +1056,256 @@ wait 150ms
 mouse_up 40 235
 wait 800ms
 screenshot smallsel
-move 150 220
-wait 300ms
-mouse_down 150 220
-wait 150ms
-mouse_up 150 220
-wait 800ms
-screenshot smalltry1
-move 165 240
-wait 300ms
-mouse_down 165 240
-wait 150ms
-mouse_up 165 240
-wait 800ms
-screenshot smalltry2
-move 180 260
-wait 300ms
-mouse_down 180 260
-wait 150ms
-mouse_up 180 260
-wait 800ms
-screenshot smalltry3
-move 200 280
-wait 300ms
-mouse_down 200 280
-wait 150ms
-mouse_up 200 280
-wait 800ms
-screenshot smalltry4
-move 155 270
-wait 300ms
-mouse_down 155 270
-wait 150ms
-mouse_up 155 270
-wait 800ms
-screenshot smalltry5
-move 170 290
-wait 300ms
-mouse_down 170 290
-wait 150ms
-mouse_up 170 290
-wait 800ms
-screenshot smalltry6
 move 185 215
 wait 300ms
 mouse_down 185 215
 wait 150ms
 mouse_up 185 215
+wait 1500ms
+screenshot smalltry1
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
 wait 800ms
-screenshot smalltry7
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+screenshot smallsel2
+move 185 215
+wait 300ms
+mouse_down 185 215
+wait 150ms
+mouse_up 185 215
+wait 1500ms
+screenshot smalltry2
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+screenshot smallsel3
 move 210 245
 wait 300ms
 mouse_down 210 245
 wait 150ms
 mouse_up 210 245
+wait 1500ms
+screenshot smalltry3
+# Small Residence candidate spots on the open grass in the same view.
+# Saplings planted by the forester can block (185,215) and passing
+# settlers cancel the placement mode, so reselect the slot for each try.
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
 wait 800ms
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 235 245
+wait 300ms
+mouse_down 235 245
+wait 150ms
+mouse_up 235 245
+wait 1500ms
+screenshot smalltry4
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 250 250
+wait 300ms
+mouse_down 250 250
+wait 150ms
+mouse_up 250 250
+wait 1500ms
+screenshot smalltry5
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 225 265
+wait 300ms
+mouse_down 225 265
+wait 150ms
+mouse_up 225 265
+wait 1500ms
+screenshot smalltry6
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 800ms
+move 108 199
+wait 300ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 800ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 800ms
+move 245 268
+wait 300ms
+mouse_down 245 268
+wait 150ms
+mouse_up 245 268
+wait 1500ms
+screenshot smalltry7
+# The south view may have no free flat residence tile left once a
+# forester has planted saplings. The east farm view has many flat green
+# dots; select Small Residence there and click a few of them.
+move 120 100
+wait 200ms
+mouse_down 120 100
+wait 150ms
+mouse_up 120 100
+wait 1600ms
+move 26 163
+wait 250ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 350ms
+move 108 199
+wait 250ms
+mouse_down 108 199
+wait 150ms
+mouse_up 108 199
+wait 350ms
+move 40 235
+wait 250ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 500ms
+move 292 134
+wait 160ms
+mouse_down 292 134
+wait 100ms
+mouse_up 292 134
+wait 240ms
+move 308 138
+wait 160ms
+mouse_down 308 138
+wait 100ms
+mouse_up 308 138
+wait 240ms
+move 324 133
+wait 160ms
+mouse_down 324 133
+wait 100ms
+mouse_up 324 133
+wait 240ms
+move 332 121
+wait 160ms
+mouse_down 332 121
+wait 100ms
+mouse_up 332 121
+wait 240ms
+move 339 153
+wait 160ms
+mouse_down 339 153
+wait 100ms
+mouse_up 339 153
+wait 240ms
+move 355 153
+wait 160ms
+mouse_down 355 153
+wait 100ms
+mouse_up 355 153
+wait 240ms
+move 596 174
+wait 160ms
+mouse_down 596 174
+wait 100ms
+mouse_up 596 174
+wait 300ms
+move 324 237
+wait 160ms
+mouse_down 324 237
+wait 100ms
+mouse_up 324 237
+wait 300ms
+move 628 174
+wait 160ms
+mouse_down 628 174
+wait 100ms
+mouse_up 628 174
+wait 300ms
+move 316 248
+wait 160ms
+mouse_down 316 248
+wait 100ms
+mouse_up 316 248
+wait 300ms
 screenshot smalltry8
-move 225 270
-wait 300ms
-mouse_down 225 270
-wait 150ms
-mouse_up 225 270
-wait 800ms
-screenshot smalltry9
-move 240 295
-wait 300ms
-mouse_down 240 295
-wait 150ms
-mouse_up 240 295
-wait 800ms
-screenshot smalltry10
-move 200 240
-wait 300ms
-mouse_down 200 240
-wait 150ms
-mouse_up 200 240
-wait 800ms
-screenshot smalltry11
-move 220 215
-wait 300ms
-mouse_down 220 215
-wait 150ms
-mouse_up 220 215
-wait 800ms
-screenshot smalltry12
 wait 2s
 screenshot msg49try2
 move 149 462
@@ -1217,82 +1389,117 @@ screenshot msg55b
 # Tower stamps an elliptical footprint of 3500 tiles (the same shape as
 # the player's starting territory in T1.MAP, rotated 45 degrees: long
 # radius 43.9, short radius 25.4), centred at its building record x,y.
-# Three towers:
-#   T1 at tile (150,192): minimap (96,108), then Buildings tab (26,163),
-#      Military Buildings (82,199), Guard Tower (40,235), click (387,185).
-#      It claims the west strip to x=116; wait for it to be occupied.
-#   T2 at tile (129,177): minimap (88,99), reselect Guard Tower, click
-#      (444,202). It claims to x=95; wait for it to be occupied.
-#   T3 at tile (96,163): minimap (75,99), reselect Guard Tower, click
-#      the green dot at (444,87). Its centre (97,163) covers 7 of the
-#      11 gold piles (score 172 >= 0xaa). Wait for the tower and score.
-move 96 108
+# The forced-state probe used tiles (150,192), (129,177) and (96,163), but
+# the real tutorial has already built its town and trees over the first
+# spot: clicking (387,185) leaves the tower slot selected and places
+# nothing. Click a cluster of clear owned grass around each ideal tile
+# instead: an invalid click keeps the slot selected, the first valid tile
+# places the tower, and the nearby points are then occupied.
+# T1 near tile (154,193) in the town view (102,115).
+move 102 115
 wait 200ms
-mouse_down 96 108
+mouse_down 102 115
 wait 150ms
-mouse_up 96 108
-wait 1000ms
+mouse_up 102 115
+wait 1600ms
 move 26 163
-wait 300ms
+wait 250ms
 mouse_down 26 163
 wait 150ms
 mouse_up 26 163
-wait 600ms
+wait 350ms
 move 82 199
-wait 300ms
+wait 250ms
 mouse_down 82 199
 wait 150ms
 mouse_up 82 199
-wait 600ms
+wait 350ms
 move 40 235
-wait 300ms
+wait 250ms
 mouse_down 40 235
 wait 150ms
 mouse_up 40 235
-wait 800ms
-move 387 185
-wait 400ms
-mouse_down 387 185
-wait 200ms
-mouse_up 387 185
-wait 1500ms
-screenshot t1p
+wait 500ms
+move 220 145
+wait 180ms
+mouse_down 220 145
+wait 120ms
+mouse_up 220 145
+wait 300ms
+move 196 142
+wait 180ms
+mouse_down 196 142
+wait 120ms
+mouse_up 196 142
+wait 300ms
+move 228 157
+wait 180ms
+mouse_down 228 157
+wait 120ms
+mouse_up 228 157
+wait 300ms
+move 236 171
+wait 180ms
+mouse_down 236 171
+wait 120ms
+mouse_up 236 171
+wait 300ms
+screenshot t1scan
 wait 270s
 screenshot t1done
+# T2 view (88,99), clear grass near the mercenary clearing.
 move 88 99
 wait 200ms
 mouse_down 88 99
 wait 150ms
 mouse_up 88 99
-wait 1000ms
+wait 1500ms
 move 26 163
-wait 300ms
+wait 250ms
 mouse_down 26 163
 wait 150ms
 mouse_up 26 163
-wait 600ms
+wait 350ms
 move 82 199
-wait 300ms
+wait 250ms
 mouse_down 82 199
 wait 150ms
 mouse_up 82 199
-wait 600ms
+wait 350ms
 move 40 235
-wait 300ms
+wait 250ms
 mouse_down 40 235
 wait 150ms
 mouse_up 40 235
-wait 1200ms
-screenshot t2sel
-move 444 202
-wait 400ms
-mouse_down 444 202
-wait 200ms
-mouse_up 444 202
-wait 1500ms
-screenshot t2p
-wait 310s
+wait 500ms
+move 268 274
+wait 180ms
+mouse_down 268 274
+wait 120ms
+mouse_up 268 274
+wait 300ms
+move 260 278
+wait 180ms
+mouse_down 260 278
+wait 120ms
+mouse_up 260 278
+wait 300ms
+move 244 303
+wait 180ms
+mouse_down 244 303
+wait 120ms
+mouse_up 244 303
+wait 300ms
+move 236 307
+wait 180ms
+mouse_down 236 307
+wait 120ms
+mouse_up 236 307
+wait 300ms
+screenshot t2scan
+wait 450s
 screenshot t2done
+# T3 view (75,99), the clear tile west of the gold cache.
 move 75 99
 wait 200ms
 mouse_down 75 99
@@ -1300,30 +1507,144 @@ wait 150ms
 mouse_up 75 99
 wait 1500ms
 move 26 163
-wait 300ms
+wait 250ms
 mouse_down 26 163
 wait 150ms
 mouse_up 26 163
-wait 600ms
+wait 350ms
 move 82 199
-wait 300ms
+wait 250ms
 mouse_down 82 199
 wait 150ms
 mouse_up 82 199
-wait 600ms
+wait 350ms
 move 40 235
-wait 300ms
+wait 250ms
 mouse_down 40 235
 wait 150ms
 mouse_up 40 235
-wait 1200ms
-screenshot t3sel
-move 444 87
 wait 500ms
+move 444 87
+wait 180ms
 mouse_down 444 87
-wait 200ms
+wait 120ms
 mouse_up 444 87
-wait 1500ms
-screenshot t3p
+wait 300ms
+move 451 77
+wait 180ms
+mouse_down 451 77
+wait 120ms
+mouse_up 451 77
+wait 300ms
+move 459 86
+wait 180ms
+mouse_down 459 86
+wait 120ms
+mouse_up 459 86
+wait 300ms
+move 467 95
+wait 180ms
+mouse_down 467 95
+wait 120ms
+mouse_up 467 95
+wait 300ms
+screenshot t3scan
 wait 600s
 screenshot msg56
+# Message 56 (state 0x244) after the score reaches 170: the arrow goes to
+# message 57 (state 0x24e), which waits for the tutorial mission flag
+# DAT_00730f64 = 1: the enemy player 1 must have no towers and player 0
+# at least one (FUN_00511c50 case 0x63).
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 2s
+screenshot msg57
+# Gather the army at the town (camera centre (170,210)), then send it to
+# the enemy tower at tile (100,43) (view centre (100,44)). A quick drag
+# sends the button down before a frame has read the moved cursor, so move
+# first, wait, then hold the left button and move slowly to draw the
+# selection rectangle around the soldiers; move back to the centre after
+# the release so the cursor does not scroll the map from the edge.
+move 102 115
+wait 200ms
+mouse_down 102 115
+wait 150ms
+mouse_up 102 115
+wait 1600ms
+screenshot town57
+move 190 150
+wait 300ms
+mouse_down
+wait 200ms
+move 300 200
+wait 120ms
+move 420 270
+wait 120ms
+move 520 340
+wait 120ms
+move 610 420
+wait 120ms
+screenshot dragmid
+move 610 420
+wait 100ms
+mouse_up
+move 320 240
+wait 800ms
+screenshot armyselected
+move 108 32
+wait 200ms
+mouse_down 108 32
+wait 150ms
+mouse_up 108 32
+wait 1500ms
+screenshot northview
+click 396 207 right
+wait 5s
+screenshot attack1
+wait 25s
+click 396 207 right
+screenshot attack2
+wait 30s
+click 396 207 right
+screenshot attack3
+wait 30s
+click 396 207 right
+screenshot attack4
+wait 45s
+click 396 207 right
+screenshot attack5
+wait 45s
+click 396 207 right
+screenshot attack6
+wait 60s
+click 396 207 right
+screenshot attack7
+wait 60s
+screenshot attack8
+wait 60s
+screenshot attack9
+wait 60s
+screenshot attack10
+wait 60s
+screenshot attack11
+wait 60s
+screenshot attack12
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 2s
+screenshot msg58
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 2s
+screenshot msg59
+wait 10s
+screenshot final

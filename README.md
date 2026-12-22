@@ -12,6 +12,8 @@ Rust on the player's machine and runs without Wine and without an emulator.
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 </p>
 
+<p align="center">Also listed on <a href="https://recomp.fyi/">recomp.fyi</a>.</p>
+
 <p align="center">
 <a href="https://github.com/pietrondo/trivarda/releases/latest"></a>
 <img alt="Platform: Windows 10 and 11" src="https://img.shields.io/badge/platform-Windows%2010%2F11-FBC433?labelColor=341804">
@@ -23,16 +25,12 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 55 (where a diagnostic run reaches the required score of 170), and loads the Beginner I scenario map. No first objective has been completed yet.
+Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), and loads the Beginner I scenario map. No first objective has been completed yet.
 
 **What remains before release**
 
-1. Complete a first objective in a single-player scenario.
-2. Finish the tutorial (the diagnostic run at message 55 reaches score 172
-   against the required 170; the official tutorial script now carries the
-   three-tower chain and the full run to message 56 is still to verify) and
-   the campaigns, with saving, loading, controls and graphics against the
-   original.
+1. Win the tutorial's battle at the enemy Guard Tower and verify its end sequence.
+2. Complete a first objective in a single-player scenario and the campaigns, with saving, loading, controls and graphics against the original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
 
 There is no reliable release ETA until scenarios and campaigns can be tested end to end.
@@ -60,15 +58,14 @@ recompiler, 123 runtime unit tests and one integration test.
   runtime,
 - the Game Setup dialog opens and the single-player list shows the
   maps of the copy, with Beginner I, II and III at the top,
-- the tutorial map loads and the scripted tutorial runs to message 55
-  ("Expand to the west and find the gold"): the town is drawn with its
-  settlers, its roads and its buildings, and the game asks to expand
-  the territory west until the borders enclose the gold cache. The state
-  waits for the player's score to reach 170; a diagnostic forced-state
-  run places three Guard Towers west (at tiles (150,192), (129,177) and
-  (96,163)); the third covers 7 gold piles and the score reaches 172.
-  The official tutorial script now carries that chain; its full run to
-  message 56 is still to be verified,
+- the tutorial map loads and the scripted tutorial reaches message 57
+  ("Are you in enemy territory yet? Then get ready for battle! Make sure
+  your entire army has arrived (archers move slower) and all soldiers are
+  selected. Click the RMB on the enemy guard tower and enjoy the battle.").
+  Message 48 places a Small Residence on a green dot of the east view, and
+  messages 55 and 56 reach score 172 with three Guard Towers placed on the
+  green dots of the real tutorial state; the battle at the enemy Guard
+  Tower is the next step,
 - the single-player scenario starts: the briefing of Beginner I is drawn
   with the preview of the island, and its OK button at (731,564) loads
   the map of Beginner I (the Cancel button at (610,565) returns to the
@@ -106,8 +103,8 @@ program of the game is built, so it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
 800×600 menu, the list of the single-player maps opens, and the scripted
-tutorial reaches message 55, the score gate before the westward expansion
-to the gold cache. None of that is a played scenario: opening Credits,
+tutorial reaches message 57, the battle instructions at the enemy Guard
+Tower. None of that is a finished scenario: winning the tutorial battle,
 starting a scenario, playing an objective and saving a game are still
 unverified. See the [menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
