@@ -2,6 +2,20 @@
 
 ## Not released yet
 
+- The bench gains the `dot` command: it finds the leftmost small group
+  of pixels of a colour inside a rectangle and clicks it, for the green
+  and yellow placement dots of the building modes (tested in
+  `crates/s3-runtime/src/bench_dots.rs`). `tools/bench/tutorial-sem1.txt`
+  uses it for the Barracks, Small Residence and three Guard Towers, and
+  selects the army with Shift-clicks on a grid over the town square
+  because the town layout varies between runs. Waits after the towers
+  are 420/600/800 s so each finished, occupied tower claims its
+  territory before the next view. `tools/bench/scenario-play.txt` was
+  added to select the HQ, a soldier and order a move in Beginner I (not
+  run yet). The last finished run (v10) reached message 57 and runs v16
+  to v18 are debugging the battle; victory and the end sequence are
+  still to be verified. Tests: 157 (15 launcher, 17 recompiler, 124
+  runtime unit and 1 integration).
 - The official tutorial script reaches message 57 (run in
   `target/bench/out/tutorial-sem1-v10`, 3893.29 s, 116714 frames, script
   complete): message 48 places a Small Residence on a green dot of the

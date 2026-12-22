@@ -2204,6 +2204,36 @@ translated C library find the `catch`.
     `.recomp.json` validates against schema v1. No runtime or
     recompiler code changed.
 
+84. The bench automation for the tutorial battle was extended after
+    runs v11..v18 showed that fixed screen coordinates for placement
+    dots and the army depend on the town layout of each run. The bench
+    has a new `dot x0 y0 x1 y1 r g b [tolerance]` command
+    (`crates/s3-runtime/src/bench_dots.rs` and `bench.rs`, included in
+    the launcher runtime list): it scans the primary surface, picks the
+    leftmost cluster of 2..80 pixels of the colour in the rectangle and
+    clicks its centre, doing nothing when absent. The tutorial script
+    uses it for the Barracks (248,224,120 within 480..638,230..360),
+    the Small Residence in the east view (56,252,136 within
+    150..638,130..320) and the three Guard Towers (T1/T2 within
+    200..638,0..330; T3 within 430..560,40..170). Dots under the message
+    box are excluded by the upper y bound because message clicks do not
+    reach the map; the town's layout and tree growth vary between runs.
+    Army selection now Shift-clicks a grid of 8 px steps over
+    240..616 by 240..408 with `click`, because Shift-clicking grass or
+    buildings does not clear selected soldiers, and the drag rectangle
+    selected buildings in some layouts. Waits after T1/T2/T3 are
+    420/600/800 s; the script timeout is 5200 s. `tools/bench/
+    scenario-play.txt` was written for a basic Beginner I smoke test
+    (HQ, one soldier, move order: not run yet). `cargo test --workspace
+    --offline` passes: 157 tests (15 launcher, 17 recompiler, 124
+    runtime unit and 1 integration); `cargo build --release -p
+    s3-launcher` passes; the secret scan is clean. The latest finished
+    official run v10 still reached message 57; runs v16/v17 stopped
+    after the automatic tower placement showed the dot/territory timing
+    issues, and v18 was stopped for handoff before its message 57. The
+    battle victory, the end sequence and a scenario objective remain to
+    be verified; no release is tagged.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

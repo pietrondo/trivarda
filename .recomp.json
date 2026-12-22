@@ -49,5 +49,5 @@
     "Windows and Linux testing",
     "Rust and recompiler work"
   ],
-  "notes": "The launcher finds the player's copy, translates the x86 code to Rust and builds it on their machine. No game file is shipped. The window speaks English and Italian. The menu and single-player setup open, the official tutorial script runs to message 57 (the battle instructions at the enemy Guard Tower), and the Beginner I scenario map loads; the battle and first objective are still to be verified."
+  "notes": "The launcher finds the player's copy, translates the x86 code to Rust and builds it on their machine. No game file is shipped. The window speaks English and Italian. The menu and single-player setup open, the official tutorial script runs to message 57 (the battle instructions at the enemy Guard Tower), and the Beginner I scenario map loads. The battle automation and first scenario objective are still being verified; the game starts and the tutorial is not yet finished end to end."
 }

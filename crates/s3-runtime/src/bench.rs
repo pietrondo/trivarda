@@ -17,6 +17,9 @@ use std::time::Instant;
 
 use crate::Cpu;
 
+#[path = "bench_dots.rs"]
+mod dots;
+
 /// The bench completed its script or its timeout.
 pub const EXIT_OK: i32 = 0;
 /// The runtime stopped the game, for example on an instruction it does
@@ -51,6 +54,7 @@ enum Op {
     Button { button: u32, down: bool },
     Wheel { delta: i32 },
     Key { code: u32, down: bool },
+    Dot { region: [i32; 4], rgb: [u8; 3], tolerance: i16 },
     Screenshot { name: String },
     Quit,
     Pass,
@@ -337,6 +341,17 @@ fn execute_op(cpu: &mut Cpu, bench: &mut Bench, op: &Op) {
         Op::Button { button, down } => cpu.window.button(*button, *down),
         Op::Wheel { delta } => cpu.window.wheel(*delta),
         Op::Key { code, down } => cpu.window.key_event(*code, *down),
+        Op::Dot { region, rgb, tolerance } => {
+            if let Some((width, height, pixels)) = crate::ddraw::primary_picture(cpu) {
+                if let Some((x, y)) =
+                    dots::find(width, height, &pixels, *region, *rgb, *tolerance)
+                {
+                    cpu.window.move_mouse(x, y);
+                    cpu.window.button(1, true);
+                    cpu.window.button(1, false);
+                }
+            }
+        }
         Op::Screenshot { name } => {
             let path = bench.out_dir.join(format!("{name}.png"));
             let note = save_capture(Some(&*cpu), bench, &path);
@@ -651,6 +666,32 @@ fn parse(text: &str) -> Result<Script, String> {
                 )
                 .map_err(|error| fail(&error))?;
                 push(&mut steps, &mut pending, Op::Wheel { delta });
+            }
+            "dot" => {
+                if !(8..=9).contains(&words.len()) {
+                    return Err(fail("dot takes x0 y0 x1 y1 r g b [tolerance]"));
+                }
+                let number = |at: usize| -> Result<i32, String> {
+                    parse_i32(words[at]).map_err(|error| fail(&error))
+                };
+                let region = [number(1)?, number(2)?, number(3)?, number(4)?];
+                let channel = |at: usize| -> Result<u8, String> {
+                    u8::try_from(number(at)?).map_err(|_| fail("a colour channel is 0..255"))
+                };
+                let rgb = [channel(5)?, channel(6)?, channel(7)?];
+                let tolerance = if words.len() == 9 {
+                    i16::try_from(number(8)?).map_err(|_| fail("tolerance is 0..255"))?
+                } else {
+                    14
+                };
+                if tolerance < 0 || tolerance > 255 {
+                    return Err(fail("tolerance is 0..255"));
+                }
+                push(
+                    &mut steps,
+                    &mut pending,
+                    Op::Dot { region, rgb, tolerance },
+                );
             }
             "key" | "key_down" | "key_up" => {
                 let token = words.get(1).ok_or_else(|| fail("key needs a key code or a name"))?;

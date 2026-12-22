@@ -16,6 +16,7 @@ use s3_recomp::codegen::Part;
 const RUNTIME_FILES: &[(&str, &str)] = &[
     ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
     ("bench.rs", include_str!("../../s3-runtime/src/bench.rs")),
+    ("bench_dots.rs", include_str!("../../s3-runtime/src/bench_dots.rs")),
     ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
     ("window.rs", include_str!("../../s3-runtime/src/window.rs")),
     ("ddraw.rs", include_str!("../../s3-runtime/src/ddraw.rs")),

@@ -49,8 +49,8 @@ The whole game is translated: 30036 functions, 161046 basic blocks and
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
-run. The workspace has 156 tests: 15 of the launcher, 17 of the
-recompiler, 123 runtime unit tests and one integration test.
+run. The workspace has 157 tests: 15 of the launcher, 17 of the
+recompiler, 124 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 

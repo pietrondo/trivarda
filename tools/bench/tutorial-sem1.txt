@@ -958,67 +958,11 @@ wait 150ms
 mouse_up 38 340
 wait 800ms
 screenshot barrackdots_w1c
-move 579 209
-wait 300ms
-mouse_down 579 209
-wait 150ms
-mouse_up 579 209
+dot 480 230 638 360 248 224 120 24
 wait 900ms
 screenshot barrackplaced2
-# Retry the same dot with the Barracks slot selected again: a click on
-# a passing carrier cancels the building mode, so the first try can
-# miss. If it already placed the building, the same tile is now
-# occupied and the click cannot place another.
-move 26 163
-wait 300ms
-mouse_down 26 163
-wait 150ms
-mouse_up 26 163
-wait 800ms
-move 82 199
-wait 300ms
-mouse_down 82 199
-wait 150ms
-mouse_up 82 199
-wait 800ms
-move 38 340
-wait 300ms
-mouse_down 38 340
-wait 150ms
-mouse_up 38 340
-wait 800ms
-move 579 209
-wait 300ms
-mouse_down 579 209
-wait 150ms
-mouse_up 579 209
-wait 900ms
+wait 1500ms
 screenshot barrackplaced3
-move 26 163
-wait 300ms
-mouse_down 26 163
-wait 150ms
-mouse_up 26 163
-wait 800ms
-move 82 199
-wait 300ms
-mouse_down 82 199
-wait 150ms
-mouse_up 82 199
-wait 800ms
-move 38 340
-wait 300ms
-mouse_down 38 340
-wait 150ms
-mouse_up 38 340
-wait 800ms
-move 579 209
-wait 300ms
-mouse_down 579 209
-wait 150ms
-mouse_up 579 209
-wait 900ms
-screenshot barrackplaced4
 wait 2s
 screenshot msg48try
 move 109 118
@@ -1245,66 +1189,8 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-move 292 134
-wait 160ms
-mouse_down 292 134
-wait 100ms
-mouse_up 292 134
-wait 240ms
-move 308 138
-wait 160ms
-mouse_down 308 138
-wait 100ms
-mouse_up 308 138
-wait 240ms
-move 324 133
-wait 160ms
-mouse_down 324 133
-wait 100ms
-mouse_up 324 133
-wait 240ms
-move 332 121
-wait 160ms
-mouse_down 332 121
-wait 100ms
-mouse_up 332 121
-wait 240ms
-move 339 153
-wait 160ms
-mouse_down 339 153
-wait 100ms
-mouse_up 339 153
-wait 240ms
-move 355 153
-wait 160ms
-mouse_down 355 153
-wait 100ms
-mouse_up 355 153
-wait 240ms
-move 596 174
-wait 160ms
-mouse_down 596 174
-wait 100ms
-mouse_up 596 174
-wait 300ms
-move 324 237
-wait 160ms
-mouse_down 324 237
-wait 100ms
-mouse_up 324 237
-wait 300ms
-move 628 174
-wait 160ms
-mouse_down 628 174
-wait 100ms
-mouse_up 628 174
-wait 300ms
-move 316 248
-wait 160ms
-mouse_down 316 248
-wait 100ms
-mouse_up 316 248
-wait 300ms
+dot 150 130 638 320 56 252 136 40
+wait 900ms
 screenshot smalltry8
 wait 2s
 screenshot msg49try2
@@ -1389,13 +1275,13 @@ screenshot msg55b
 # Tower stamps an elliptical footprint of 3500 tiles (the same shape as
 # the player's starting territory in T1.MAP, rotated 45 degrees: long
 # radius 43.9, short radius 25.4), centred at its building record x,y.
-# The forced-state probe used tiles (150,192), (129,177) and (96,163), but
-# the real tutorial has already built its town and trees over the first
-# spot: clicking (387,185) leaves the tower slot selected and places
-# nothing. Click a cluster of clear owned grass around each ideal tile
-# instead: an invalid click keeps the slot selected, the first valid tile
-# places the tower, and the nearby points are then occupied.
-# T1 near tile (154,193) in the town view (102,115).
+# The forced-state probe used tiles (150,192), (129,177) and (96,163),
+# but the real tutorial has already built its town and trees over those
+# spots. The building mode shows a green dot at every valid placement
+# tile of the real state; click those dots: T1 (220,145) in the town
+# view (102,115), T2 (268,274) in view (88,99) after the first tower,
+# T3 (444,87) in view (75,99) after the second tower. An invalid click
+# keeps the slot selected; the first valid dot places the tower.
 move 102 115
 wait 200ms
 mouse_down 102 115
@@ -1420,32 +1306,10 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-move 220 145
-wait 180ms
-mouse_down 220 145
-wait 120ms
-mouse_up 220 145
-wait 300ms
-move 196 142
-wait 180ms
-mouse_down 196 142
-wait 120ms
-mouse_up 196 142
-wait 300ms
-move 228 157
-wait 180ms
-mouse_down 228 157
-wait 120ms
-mouse_up 228 157
-wait 300ms
-move 236 171
-wait 180ms
-mouse_down 236 171
-wait 120ms
-mouse_up 236 171
-wait 300ms
+dot 200 0 638 330 56 252 136 40
+wait 900ms
 screenshot t1scan
-wait 270s
+wait 420s
 screenshot t1done
 # T2 view (88,99), clear grass near the mercenary clearing.
 move 88 99
@@ -1472,32 +1336,10 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-move 268 274
-wait 180ms
-mouse_down 268 274
-wait 120ms
-mouse_up 268 274
-wait 300ms
-move 260 278
-wait 180ms
-mouse_down 260 278
-wait 120ms
-mouse_up 260 278
-wait 300ms
-move 244 303
-wait 180ms
-mouse_down 244 303
-wait 120ms
-mouse_up 244 303
-wait 300ms
-move 236 307
-wait 180ms
-mouse_down 236 307
-wait 120ms
-mouse_up 236 307
-wait 300ms
+dot 200 0 638 330 56 252 136 40
+wait 900ms
 screenshot t2scan
-wait 450s
+wait 600s
 screenshot t2done
 # T3 view (75,99), the clear tile west of the gold cache.
 move 75 99
@@ -1524,32 +1366,10 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-move 444 87
-wait 180ms
-mouse_down 444 87
-wait 120ms
-mouse_up 444 87
-wait 300ms
-move 451 77
-wait 180ms
-mouse_down 451 77
-wait 120ms
-mouse_up 451 77
-wait 300ms
-move 459 86
-wait 180ms
-mouse_down 459 86
-wait 120ms
-mouse_up 459 86
-wait 300ms
-move 467 95
-wait 180ms
-mouse_down 467 95
-wait 120ms
-mouse_up 467 95
-wait 300ms
+dot 430 40 560 170 56 252 136 40
+wait 900ms
 screenshot t3scan
-wait 600s
+wait 800s
 screenshot msg56
 # Message 56 (state 0x244) after the score reaches 170: the arrow goes to
 # message 57 (state 0x24e), which waits for the tutorial mission flag
@@ -1563,11 +1383,12 @@ mouse_up 149 462
 wait 2s
 screenshot msg57
 # Gather the army at the town (camera centre (170,210)), then send it to
-# the enemy tower at tile (100,43) (view centre (100,44)). A quick drag
-# sends the button down before a frame has read the moved cursor, so move
-# first, wait, then hold the left button and move slowly to draw the
-# selection rectangle around the soldiers; move back to the centre after
-# the release so the cursor does not scroll the map from the edge.
+# the enemy tower at tile (100,43) (view centre (100,44)). The town
+# layout and the soldiers' spots vary between runs, so select the army
+# by Shift-clicking a grid over the whole town square: a left click on
+# a soldier selects it, SHIFT adds another soldier and clicks on grass
+# or buildings do not clear the group. The grid covers the soldiers
+# wherever the houses were placed.
 move 102 115
 wait 200ms
 mouse_down 102 115
@@ -1575,24 +1396,2125 @@ wait 150ms
 mouse_up 102 115
 wait 1600ms
 screenshot town57
-move 190 150
-wait 300ms
-mouse_down
-wait 200ms
-move 300 200
-wait 120ms
-move 420 270
-wait 120ms
-move 520 340
-wait 120ms
-move 610 420
-wait 120ms
-screenshot dragmid
-move 610 420
-wait 100ms
-mouse_up
-move 320 240
-wait 800ms
+move 404 329
+wait 150ms
+click 404 329
+wait 150ms
+key_down SHIFT
+click 240 240
+wait 35ms
+click 248 240
+wait 35ms
+click 256 240
+wait 35ms
+click 264 240
+wait 35ms
+click 272 240
+wait 35ms
+click 280 240
+wait 35ms
+click 288 240
+wait 35ms
+click 296 240
+wait 35ms
+click 304 240
+wait 35ms
+click 312 240
+wait 35ms
+click 320 240
+wait 35ms
+click 328 240
+wait 35ms
+click 336 240
+wait 35ms
+click 344 240
+wait 35ms
+click 352 240
+wait 35ms
+click 360 240
+wait 35ms
+click 368 240
+wait 35ms
+click 376 240
+wait 35ms
+click 384 240
+wait 35ms
+click 392 240
+wait 35ms
+click 400 240
+wait 35ms
+click 408 240
+wait 35ms
+click 416 240
+wait 35ms
+click 424 240
+wait 35ms
+click 432 240
+wait 35ms
+click 440 240
+wait 35ms
+click 448 240
+wait 35ms
+click 456 240
+wait 35ms
+click 464 240
+wait 35ms
+click 472 240
+wait 35ms
+click 480 240
+wait 35ms
+click 488 240
+wait 35ms
+click 496 240
+wait 35ms
+click 504 240
+wait 35ms
+click 512 240
+wait 35ms
+click 520 240
+wait 35ms
+click 528 240
+wait 35ms
+click 536 240
+wait 35ms
+click 544 240
+wait 35ms
+click 552 240
+wait 35ms
+click 560 240
+wait 35ms
+click 568 240
+wait 35ms
+click 576 240
+wait 35ms
+click 584 240
+wait 35ms
+click 592 240
+wait 35ms
+click 600 240
+wait 35ms
+click 608 240
+wait 35ms
+click 616 240
+wait 35ms
+click 240 248
+wait 35ms
+click 248 248
+wait 35ms
+click 256 248
+wait 35ms
+click 264 248
+wait 35ms
+click 272 248
+wait 35ms
+click 280 248
+wait 35ms
+click 288 248
+wait 35ms
+click 296 248
+wait 35ms
+click 304 248
+wait 35ms
+click 312 248
+wait 35ms
+click 320 248
+wait 35ms
+click 328 248
+wait 35ms
+click 336 248
+wait 35ms
+click 344 248
+wait 35ms
+click 352 248
+wait 35ms
+click 360 248
+wait 35ms
+click 368 248
+wait 35ms
+click 376 248
+wait 35ms
+click 384 248
+wait 35ms
+click 392 248
+wait 35ms
+click 400 248
+wait 35ms
+click 408 248
+wait 35ms
+click 416 248
+wait 35ms
+click 424 248
+wait 35ms
+click 432 248
+wait 35ms
+click 440 248
+wait 35ms
+click 448 248
+wait 35ms
+click 456 248
+wait 35ms
+click 464 248
+wait 35ms
+click 472 248
+wait 35ms
+click 480 248
+wait 35ms
+click 488 248
+wait 35ms
+click 496 248
+wait 35ms
+click 504 248
+wait 35ms
+click 512 248
+wait 35ms
+click 520 248
+wait 35ms
+click 528 248
+wait 35ms
+click 536 248
+wait 35ms
+click 544 248
+wait 35ms
+click 552 248
+wait 35ms
+click 560 248
+wait 35ms
+click 568 248
+wait 35ms
+click 576 248
+wait 35ms
+click 584 248
+wait 35ms
+click 592 248
+wait 35ms
+click 600 248
+wait 35ms
+click 608 248
+wait 35ms
+click 616 248
+wait 35ms
+click 240 256
+wait 35ms
+click 248 256
+wait 35ms
+click 256 256
+wait 35ms
+click 264 256
+wait 35ms
+click 272 256
+wait 35ms
+click 280 256
+wait 35ms
+click 288 256
+wait 35ms
+click 296 256
+wait 35ms
+click 304 256
+wait 35ms
+click 312 256
+wait 35ms
+click 320 256
+wait 35ms
+click 328 256
+wait 35ms
+click 336 256
+wait 35ms
+click 344 256
+wait 35ms
+click 352 256
+wait 35ms
+click 360 256
+wait 35ms
+click 368 256
+wait 35ms
+click 376 256
+wait 35ms
+click 384 256
+wait 35ms
+click 392 256
+wait 35ms
+click 400 256
+wait 35ms
+click 408 256
+wait 35ms
+click 416 256
+wait 35ms
+click 424 256
+wait 35ms
+click 432 256
+wait 35ms
+click 440 256
+wait 35ms
+click 448 256
+wait 35ms
+click 456 256
+wait 35ms
+click 464 256
+wait 35ms
+click 472 256
+wait 35ms
+click 480 256
+wait 35ms
+click 488 256
+wait 35ms
+click 496 256
+wait 35ms
+click 504 256
+wait 35ms
+click 512 256
+wait 35ms
+click 520 256
+wait 35ms
+click 528 256
+wait 35ms
+click 536 256
+wait 35ms
+click 544 256
+wait 35ms
+click 552 256
+wait 35ms
+click 560 256
+wait 35ms
+click 568 256
+wait 35ms
+click 576 256
+wait 35ms
+click 584 256
+wait 35ms
+click 592 256
+wait 35ms
+click 600 256
+wait 35ms
+click 608 256
+wait 35ms
+click 616 256
+wait 35ms
+click 240 264
+wait 35ms
+click 248 264
+wait 35ms
+click 256 264
+wait 35ms
+click 264 264
+wait 35ms
+click 272 264
+wait 35ms
+click 280 264
+wait 35ms
+click 288 264
+wait 35ms
+click 296 264
+wait 35ms
+click 304 264
+wait 35ms
+click 312 264
+wait 35ms
+click 320 264
+wait 35ms
+click 328 264
+wait 35ms
+click 336 264
+wait 35ms
+click 344 264
+wait 35ms
+click 352 264
+wait 35ms
+click 360 264
+wait 35ms
+click 368 264
+wait 35ms
+click 376 264
+wait 35ms
+click 384 264
+wait 35ms
+click 392 264
+wait 35ms
+click 400 264
+wait 35ms
+click 408 264
+wait 35ms
+click 416 264
+wait 35ms
+click 424 264
+wait 35ms
+click 432 264
+wait 35ms
+click 440 264
+wait 35ms
+click 448 264
+wait 35ms
+click 456 264
+wait 35ms
+click 464 264
+wait 35ms
+click 472 264
+wait 35ms
+click 480 264
+wait 35ms
+click 488 264
+wait 35ms
+click 496 264
+wait 35ms
+click 504 264
+wait 35ms
+click 512 264
+wait 35ms
+click 520 264
+wait 35ms
+click 528 264
+wait 35ms
+click 536 264
+wait 35ms
+click 544 264
+wait 35ms
+click 552 264
+wait 35ms
+click 560 264
+wait 35ms
+click 568 264
+wait 35ms
+click 576 264
+wait 35ms
+click 584 264
+wait 35ms
+click 592 264
+wait 35ms
+click 600 264
+wait 35ms
+click 608 264
+wait 35ms
+click 616 264
+wait 35ms
+click 240 272
+wait 35ms
+click 248 272
+wait 35ms
+click 256 272
+wait 35ms
+click 264 272
+wait 35ms
+click 272 272
+wait 35ms
+click 280 272
+wait 35ms
+click 288 272
+wait 35ms
+click 296 272
+wait 35ms
+click 304 272
+wait 35ms
+click 312 272
+wait 35ms
+click 320 272
+wait 35ms
+click 328 272
+wait 35ms
+click 336 272
+wait 35ms
+click 344 272
+wait 35ms
+click 352 272
+wait 35ms
+click 360 272
+wait 35ms
+click 368 272
+wait 35ms
+click 376 272
+wait 35ms
+click 384 272
+wait 35ms
+click 392 272
+wait 35ms
+click 400 272
+wait 35ms
+click 408 272
+wait 35ms
+click 416 272
+wait 35ms
+click 424 272
+wait 35ms
+click 432 272
+wait 35ms
+click 440 272
+wait 35ms
+click 448 272
+wait 35ms
+click 456 272
+wait 35ms
+click 464 272
+wait 35ms
+click 472 272
+wait 35ms
+click 480 272
+wait 35ms
+click 488 272
+wait 35ms
+click 496 272
+wait 35ms
+click 504 272
+wait 35ms
+click 512 272
+wait 35ms
+click 520 272
+wait 35ms
+click 528 272
+wait 35ms
+click 536 272
+wait 35ms
+click 544 272
+wait 35ms
+click 552 272
+wait 35ms
+click 560 272
+wait 35ms
+click 568 272
+wait 35ms
+click 576 272
+wait 35ms
+click 584 272
+wait 35ms
+click 592 272
+wait 35ms
+click 600 272
+wait 35ms
+click 608 272
+wait 35ms
+click 616 272
+wait 35ms
+click 240 280
+wait 35ms
+click 248 280
+wait 35ms
+click 256 280
+wait 35ms
+click 264 280
+wait 35ms
+click 272 280
+wait 35ms
+click 280 280
+wait 35ms
+click 288 280
+wait 35ms
+click 296 280
+wait 35ms
+click 304 280
+wait 35ms
+click 312 280
+wait 35ms
+click 320 280
+wait 35ms
+click 328 280
+wait 35ms
+click 336 280
+wait 35ms
+click 344 280
+wait 35ms
+click 352 280
+wait 35ms
+click 360 280
+wait 35ms
+click 368 280
+wait 35ms
+click 376 280
+wait 35ms
+click 384 280
+wait 35ms
+click 392 280
+wait 35ms
+click 400 280
+wait 35ms
+click 408 280
+wait 35ms
+click 416 280
+wait 35ms
+click 424 280
+wait 35ms
+click 432 280
+wait 35ms
+click 440 280
+wait 35ms
+click 448 280
+wait 35ms
+click 456 280
+wait 35ms
+click 464 280
+wait 35ms
+click 472 280
+wait 35ms
+click 480 280
+wait 35ms
+click 488 280
+wait 35ms
+click 496 280
+wait 35ms
+click 504 280
+wait 35ms
+click 512 280
+wait 35ms
+click 520 280
+wait 35ms
+click 528 280
+wait 35ms
+click 536 280
+wait 35ms
+click 544 280
+wait 35ms
+click 552 280
+wait 35ms
+click 560 280
+wait 35ms
+click 568 280
+wait 35ms
+click 576 280
+wait 35ms
+click 584 280
+wait 35ms
+click 592 280
+wait 35ms
+click 600 280
+wait 35ms
+click 608 280
+wait 35ms
+click 616 280
+wait 35ms
+click 240 288
+wait 35ms
+click 248 288
+wait 35ms
+click 256 288
+wait 35ms
+click 264 288
+wait 35ms
+click 272 288
+wait 35ms
+click 280 288
+wait 35ms
+click 288 288
+wait 35ms
+click 296 288
+wait 35ms
+click 304 288
+wait 35ms
+click 312 288
+wait 35ms
+click 320 288
+wait 35ms
+click 328 288
+wait 35ms
+click 336 288
+wait 35ms
+click 344 288
+wait 35ms
+click 352 288
+wait 35ms
+click 360 288
+wait 35ms
+click 368 288
+wait 35ms
+click 376 288
+wait 35ms
+click 384 288
+wait 35ms
+click 392 288
+wait 35ms
+click 400 288
+wait 35ms
+click 408 288
+wait 35ms
+click 416 288
+wait 35ms
+click 424 288
+wait 35ms
+click 432 288
+wait 35ms
+click 440 288
+wait 35ms
+click 448 288
+wait 35ms
+click 456 288
+wait 35ms
+click 464 288
+wait 35ms
+click 472 288
+wait 35ms
+click 480 288
+wait 35ms
+click 488 288
+wait 35ms
+click 496 288
+wait 35ms
+click 504 288
+wait 35ms
+click 512 288
+wait 35ms
+click 520 288
+wait 35ms
+click 528 288
+wait 35ms
+click 536 288
+wait 35ms
+click 544 288
+wait 35ms
+click 552 288
+wait 35ms
+click 560 288
+wait 35ms
+click 568 288
+wait 35ms
+click 576 288
+wait 35ms
+click 584 288
+wait 35ms
+click 592 288
+wait 35ms
+click 600 288
+wait 35ms
+click 608 288
+wait 35ms
+click 616 288
+wait 35ms
+click 240 296
+wait 35ms
+click 248 296
+wait 35ms
+click 256 296
+wait 35ms
+click 264 296
+wait 35ms
+click 272 296
+wait 35ms
+click 280 296
+wait 35ms
+click 288 296
+wait 35ms
+click 296 296
+wait 35ms
+click 304 296
+wait 35ms
+click 312 296
+wait 35ms
+click 320 296
+wait 35ms
+click 328 296
+wait 35ms
+click 336 296
+wait 35ms
+click 344 296
+wait 35ms
+click 352 296
+wait 35ms
+click 360 296
+wait 35ms
+click 368 296
+wait 35ms
+click 376 296
+wait 35ms
+click 384 296
+wait 35ms
+click 392 296
+wait 35ms
+click 400 296
+wait 35ms
+click 408 296
+wait 35ms
+click 416 296
+wait 35ms
+click 424 296
+wait 35ms
+click 432 296
+wait 35ms
+click 440 296
+wait 35ms
+click 448 296
+wait 35ms
+click 456 296
+wait 35ms
+click 464 296
+wait 35ms
+click 472 296
+wait 35ms
+click 480 296
+wait 35ms
+click 488 296
+wait 35ms
+click 496 296
+wait 35ms
+click 504 296
+wait 35ms
+click 512 296
+wait 35ms
+click 520 296
+wait 35ms
+click 528 296
+wait 35ms
+click 536 296
+wait 35ms
+click 544 296
+wait 35ms
+click 552 296
+wait 35ms
+click 560 296
+wait 35ms
+click 568 296
+wait 35ms
+click 576 296
+wait 35ms
+click 584 296
+wait 35ms
+click 592 296
+wait 35ms
+click 600 296
+wait 35ms
+click 608 296
+wait 35ms
+click 616 296
+wait 35ms
+click 240 304
+wait 35ms
+click 248 304
+wait 35ms
+click 256 304
+wait 35ms
+click 264 304
+wait 35ms
+click 272 304
+wait 35ms
+click 280 304
+wait 35ms
+click 288 304
+wait 35ms
+click 296 304
+wait 35ms
+click 304 304
+wait 35ms
+click 312 304
+wait 35ms
+click 320 304
+wait 35ms
+click 328 304
+wait 35ms
+click 336 304
+wait 35ms
+click 344 304
+wait 35ms
+click 352 304
+wait 35ms
+click 360 304
+wait 35ms
+click 368 304
+wait 35ms
+click 376 304
+wait 35ms
+click 384 304
+wait 35ms
+click 392 304
+wait 35ms
+click 400 304
+wait 35ms
+click 408 304
+wait 35ms
+click 416 304
+wait 35ms
+click 424 304
+wait 35ms
+click 432 304
+wait 35ms
+click 440 304
+wait 35ms
+click 448 304
+wait 35ms
+click 456 304
+wait 35ms
+click 464 304
+wait 35ms
+click 472 304
+wait 35ms
+click 480 304
+wait 35ms
+click 488 304
+wait 35ms
+click 496 304
+wait 35ms
+click 504 304
+wait 35ms
+click 512 304
+wait 35ms
+click 520 304
+wait 35ms
+click 528 304
+wait 35ms
+click 536 304
+wait 35ms
+click 544 304
+wait 35ms
+click 552 304
+wait 35ms
+click 560 304
+wait 35ms
+click 568 304
+wait 35ms
+click 576 304
+wait 35ms
+click 584 304
+wait 35ms
+click 592 304
+wait 35ms
+click 600 304
+wait 35ms
+click 608 304
+wait 35ms
+click 616 304
+wait 35ms
+click 240 312
+wait 35ms
+click 248 312
+wait 35ms
+click 256 312
+wait 35ms
+click 264 312
+wait 35ms
+click 272 312
+wait 35ms
+click 280 312
+wait 35ms
+click 288 312
+wait 35ms
+click 296 312
+wait 35ms
+click 304 312
+wait 35ms
+click 312 312
+wait 35ms
+click 320 312
+wait 35ms
+click 328 312
+wait 35ms
+click 336 312
+wait 35ms
+click 344 312
+wait 35ms
+click 352 312
+wait 35ms
+click 360 312
+wait 35ms
+click 368 312
+wait 35ms
+click 376 312
+wait 35ms
+click 384 312
+wait 35ms
+click 392 312
+wait 35ms
+click 400 312
+wait 35ms
+click 408 312
+wait 35ms
+click 416 312
+wait 35ms
+click 424 312
+wait 35ms
+click 432 312
+wait 35ms
+click 440 312
+wait 35ms
+click 448 312
+wait 35ms
+click 456 312
+wait 35ms
+click 464 312
+wait 35ms
+click 472 312
+wait 35ms
+click 480 312
+wait 35ms
+click 488 312
+wait 35ms
+click 496 312
+wait 35ms
+click 504 312
+wait 35ms
+click 512 312
+wait 35ms
+click 520 312
+wait 35ms
+click 528 312
+wait 35ms
+click 536 312
+wait 35ms
+click 544 312
+wait 35ms
+click 552 312
+wait 35ms
+click 560 312
+wait 35ms
+click 568 312
+wait 35ms
+click 576 312
+wait 35ms
+click 584 312
+wait 35ms
+click 592 312
+wait 35ms
+click 600 312
+wait 35ms
+click 608 312
+wait 35ms
+click 616 312
+wait 35ms
+click 240 320
+wait 35ms
+click 248 320
+wait 35ms
+click 256 320
+wait 35ms
+click 264 320
+wait 35ms
+click 272 320
+wait 35ms
+click 280 320
+wait 35ms
+click 288 320
+wait 35ms
+click 296 320
+wait 35ms
+click 304 320
+wait 35ms
+click 312 320
+wait 35ms
+click 320 320
+wait 35ms
+click 328 320
+wait 35ms
+click 336 320
+wait 35ms
+click 344 320
+wait 35ms
+click 352 320
+wait 35ms
+click 360 320
+wait 35ms
+click 368 320
+wait 35ms
+click 376 320
+wait 35ms
+click 384 320
+wait 35ms
+click 392 320
+wait 35ms
+click 400 320
+wait 35ms
+click 408 320
+wait 35ms
+click 416 320
+wait 35ms
+click 424 320
+wait 35ms
+click 432 320
+wait 35ms
+click 440 320
+wait 35ms
+click 448 320
+wait 35ms
+click 456 320
+wait 35ms
+click 464 320
+wait 35ms
+click 472 320
+wait 35ms
+click 480 320
+wait 35ms
+click 488 320
+wait 35ms
+click 496 320
+wait 35ms
+click 504 320
+wait 35ms
+click 512 320
+wait 35ms
+click 520 320
+wait 35ms
+click 528 320
+wait 35ms
+click 536 320
+wait 35ms
+click 544 320
+wait 35ms
+click 552 320
+wait 35ms
+click 560 320
+wait 35ms
+click 568 320
+wait 35ms
+click 576 320
+wait 35ms
+click 584 320
+wait 35ms
+click 592 320
+wait 35ms
+click 600 320
+wait 35ms
+click 608 320
+wait 35ms
+click 616 320
+wait 35ms
+click 240 328
+wait 35ms
+click 248 328
+wait 35ms
+click 256 328
+wait 35ms
+click 264 328
+wait 35ms
+click 272 328
+wait 35ms
+click 280 328
+wait 35ms
+click 288 328
+wait 35ms
+click 296 328
+wait 35ms
+click 304 328
+wait 35ms
+click 312 328
+wait 35ms
+click 320 328
+wait 35ms
+click 328 328
+wait 35ms
+click 336 328
+wait 35ms
+click 344 328
+wait 35ms
+click 352 328
+wait 35ms
+click 360 328
+wait 35ms
+click 368 328
+wait 35ms
+click 376 328
+wait 35ms
+click 384 328
+wait 35ms
+click 392 328
+wait 35ms
+click 400 328
+wait 35ms
+click 408 328
+wait 35ms
+click 416 328
+wait 35ms
+click 424 328
+wait 35ms
+click 432 328
+wait 35ms
+click 440 328
+wait 35ms
+click 448 328
+wait 35ms
+click 456 328
+wait 35ms
+click 464 328
+wait 35ms
+click 472 328
+wait 35ms
+click 480 328
+wait 35ms
+click 488 328
+wait 35ms
+click 496 328
+wait 35ms
+click 504 328
+wait 35ms
+click 512 328
+wait 35ms
+click 520 328
+wait 35ms
+click 528 328
+wait 35ms
+click 536 328
+wait 35ms
+click 544 328
+wait 35ms
+click 552 328
+wait 35ms
+click 560 328
+wait 35ms
+click 568 328
+wait 35ms
+click 576 328
+wait 35ms
+click 584 328
+wait 35ms
+click 592 328
+wait 35ms
+click 600 328
+wait 35ms
+click 608 328
+wait 35ms
+click 616 328
+wait 35ms
+click 240 336
+wait 35ms
+click 248 336
+wait 35ms
+click 256 336
+wait 35ms
+click 264 336
+wait 35ms
+click 272 336
+wait 35ms
+click 280 336
+wait 35ms
+click 288 336
+wait 35ms
+click 296 336
+wait 35ms
+click 304 336
+wait 35ms
+click 312 336
+wait 35ms
+click 320 336
+wait 35ms
+click 328 336
+wait 35ms
+click 336 336
+wait 35ms
+click 344 336
+wait 35ms
+click 352 336
+wait 35ms
+click 360 336
+wait 35ms
+click 368 336
+wait 35ms
+click 376 336
+wait 35ms
+click 384 336
+wait 35ms
+click 392 336
+wait 35ms
+click 400 336
+wait 35ms
+click 408 336
+wait 35ms
+click 416 336
+wait 35ms
+click 424 336
+wait 35ms
+click 432 336
+wait 35ms
+click 440 336
+wait 35ms
+click 448 336
+wait 35ms
+click 456 336
+wait 35ms
+click 464 336
+wait 35ms
+click 472 336
+wait 35ms
+click 480 336
+wait 35ms
+click 488 336
+wait 35ms
+click 496 336
+wait 35ms
+click 504 336
+wait 35ms
+click 512 336
+wait 35ms
+click 520 336
+wait 35ms
+click 528 336
+wait 35ms
+click 536 336
+wait 35ms
+click 544 336
+wait 35ms
+click 552 336
+wait 35ms
+click 560 336
+wait 35ms
+click 568 336
+wait 35ms
+click 576 336
+wait 35ms
+click 584 336
+wait 35ms
+click 592 336
+wait 35ms
+click 600 336
+wait 35ms
+click 608 336
+wait 35ms
+click 616 336
+wait 35ms
+click 240 344
+wait 35ms
+click 248 344
+wait 35ms
+click 256 344
+wait 35ms
+click 264 344
+wait 35ms
+click 272 344
+wait 35ms
+click 280 344
+wait 35ms
+click 288 344
+wait 35ms
+click 296 344
+wait 35ms
+click 304 344
+wait 35ms
+click 312 344
+wait 35ms
+click 320 344
+wait 35ms
+click 328 344
+wait 35ms
+click 336 344
+wait 35ms
+click 344 344
+wait 35ms
+click 352 344
+wait 35ms
+click 360 344
+wait 35ms
+click 368 344
+wait 35ms
+click 376 344
+wait 35ms
+click 384 344
+wait 35ms
+click 392 344
+wait 35ms
+click 400 344
+wait 35ms
+click 408 344
+wait 35ms
+click 416 344
+wait 35ms
+click 424 344
+wait 35ms
+click 432 344
+wait 35ms
+click 440 344
+wait 35ms
+click 448 344
+wait 35ms
+click 456 344
+wait 35ms
+click 464 344
+wait 35ms
+click 472 344
+wait 35ms
+click 480 344
+wait 35ms
+click 488 344
+wait 35ms
+click 496 344
+wait 35ms
+click 504 344
+wait 35ms
+click 512 344
+wait 35ms
+click 520 344
+wait 35ms
+click 528 344
+wait 35ms
+click 536 344
+wait 35ms
+click 544 344
+wait 35ms
+click 552 344
+wait 35ms
+click 560 344
+wait 35ms
+click 568 344
+wait 35ms
+click 576 344
+wait 35ms
+click 584 344
+wait 35ms
+click 592 344
+wait 35ms
+click 600 344
+wait 35ms
+click 608 344
+wait 35ms
+click 616 344
+wait 35ms
+click 240 352
+wait 35ms
+click 248 352
+wait 35ms
+click 256 352
+wait 35ms
+click 264 352
+wait 35ms
+click 272 352
+wait 35ms
+click 280 352
+wait 35ms
+click 288 352
+wait 35ms
+click 296 352
+wait 35ms
+click 304 352
+wait 35ms
+click 312 352
+wait 35ms
+click 320 352
+wait 35ms
+click 328 352
+wait 35ms
+click 336 352
+wait 35ms
+click 344 352
+wait 35ms
+click 352 352
+wait 35ms
+click 360 352
+wait 35ms
+click 368 352
+wait 35ms
+click 376 352
+wait 35ms
+click 384 352
+wait 35ms
+click 392 352
+wait 35ms
+click 400 352
+wait 35ms
+click 408 352
+wait 35ms
+click 416 352
+wait 35ms
+click 424 352
+wait 35ms
+click 432 352
+wait 35ms
+click 440 352
+wait 35ms
+click 448 352
+wait 35ms
+click 456 352
+wait 35ms
+click 464 352
+wait 35ms
+click 472 352
+wait 35ms
+click 480 352
+wait 35ms
+click 488 352
+wait 35ms
+click 496 352
+wait 35ms
+click 504 352
+wait 35ms
+click 512 352
+wait 35ms
+click 520 352
+wait 35ms
+click 528 352
+wait 35ms
+click 536 352
+wait 35ms
+click 544 352
+wait 35ms
+click 552 352
+wait 35ms
+click 560 352
+wait 35ms
+click 568 352
+wait 35ms
+click 576 352
+wait 35ms
+click 584 352
+wait 35ms
+click 592 352
+wait 35ms
+click 600 352
+wait 35ms
+click 608 352
+wait 35ms
+click 616 352
+wait 35ms
+click 240 360
+wait 35ms
+click 248 360
+wait 35ms
+click 256 360
+wait 35ms
+click 264 360
+wait 35ms
+click 272 360
+wait 35ms
+click 280 360
+wait 35ms
+click 288 360
+wait 35ms
+click 296 360
+wait 35ms
+click 304 360
+wait 35ms
+click 312 360
+wait 35ms
+click 320 360
+wait 35ms
+click 328 360
+wait 35ms
+click 336 360
+wait 35ms
+click 344 360
+wait 35ms
+click 352 360
+wait 35ms
+click 360 360
+wait 35ms
+click 368 360
+wait 35ms
+click 376 360
+wait 35ms
+click 384 360
+wait 35ms
+click 392 360
+wait 35ms
+click 400 360
+wait 35ms
+click 408 360
+wait 35ms
+click 416 360
+wait 35ms
+click 424 360
+wait 35ms
+click 432 360
+wait 35ms
+click 440 360
+wait 35ms
+click 448 360
+wait 35ms
+click 456 360
+wait 35ms
+click 464 360
+wait 35ms
+click 472 360
+wait 35ms
+click 480 360
+wait 35ms
+click 488 360
+wait 35ms
+click 496 360
+wait 35ms
+click 504 360
+wait 35ms
+click 512 360
+wait 35ms
+click 520 360
+wait 35ms
+click 528 360
+wait 35ms
+click 536 360
+wait 35ms
+click 544 360
+wait 35ms
+click 552 360
+wait 35ms
+click 560 360
+wait 35ms
+click 568 360
+wait 35ms
+click 576 360
+wait 35ms
+click 584 360
+wait 35ms
+click 592 360
+wait 35ms
+click 600 360
+wait 35ms
+click 608 360
+wait 35ms
+click 616 360
+wait 35ms
+click 240 368
+wait 35ms
+click 248 368
+wait 35ms
+click 256 368
+wait 35ms
+click 264 368
+wait 35ms
+click 272 368
+wait 35ms
+click 280 368
+wait 35ms
+click 288 368
+wait 35ms
+click 296 368
+wait 35ms
+click 304 368
+wait 35ms
+click 312 368
+wait 35ms
+click 320 368
+wait 35ms
+click 328 368
+wait 35ms
+click 336 368
+wait 35ms
+click 344 368
+wait 35ms
+click 352 368
+wait 35ms
+click 360 368
+wait 35ms
+click 368 368
+wait 35ms
+click 376 368
+wait 35ms
+click 384 368
+wait 35ms
+click 392 368
+wait 35ms
+click 400 368
+wait 35ms
+click 408 368
+wait 35ms
+click 416 368
+wait 35ms
+click 424 368
+wait 35ms
+click 432 368
+wait 35ms
+click 440 368
+wait 35ms
+click 448 368
+wait 35ms
+click 456 368
+wait 35ms
+click 464 368
+wait 35ms
+click 472 368
+wait 35ms
+click 480 368
+wait 35ms
+click 488 368
+wait 35ms
+click 496 368
+wait 35ms
+click 504 368
+wait 35ms
+click 512 368
+wait 35ms
+click 520 368
+wait 35ms
+click 528 368
+wait 35ms
+click 536 368
+wait 35ms
+click 544 368
+wait 35ms
+click 552 368
+wait 35ms
+click 560 368
+wait 35ms
+click 568 368
+wait 35ms
+click 576 368
+wait 35ms
+click 584 368
+wait 35ms
+click 592 368
+wait 35ms
+click 600 368
+wait 35ms
+click 608 368
+wait 35ms
+click 616 368
+wait 35ms
+click 240 376
+wait 35ms
+click 248 376
+wait 35ms
+click 256 376
+wait 35ms
+click 264 376
+wait 35ms
+click 272 376
+wait 35ms
+click 280 376
+wait 35ms
+click 288 376
+wait 35ms
+click 296 376
+wait 35ms
+click 304 376
+wait 35ms
+click 312 376
+wait 35ms
+click 320 376
+wait 35ms
+click 328 376
+wait 35ms
+click 336 376
+wait 35ms
+click 344 376
+wait 35ms
+click 352 376
+wait 35ms
+click 360 376
+wait 35ms
+click 368 376
+wait 35ms
+click 376 376
+wait 35ms
+click 384 376
+wait 35ms
+click 392 376
+wait 35ms
+click 400 376
+wait 35ms
+click 408 376
+wait 35ms
+click 416 376
+wait 35ms
+click 424 376
+wait 35ms
+click 432 376
+wait 35ms
+click 440 376
+wait 35ms
+click 448 376
+wait 35ms
+click 456 376
+wait 35ms
+click 464 376
+wait 35ms
+click 472 376
+wait 35ms
+click 480 376
+wait 35ms
+click 488 376
+wait 35ms
+click 496 376
+wait 35ms
+click 504 376
+wait 35ms
+click 512 376
+wait 35ms
+click 520 376
+wait 35ms
+click 528 376
+wait 35ms
+click 536 376
+wait 35ms
+click 544 376
+wait 35ms
+click 552 376
+wait 35ms
+click 560 376
+wait 35ms
+click 568 376
+wait 35ms
+click 576 376
+wait 35ms
+click 584 376
+wait 35ms
+click 592 376
+wait 35ms
+click 600 376
+wait 35ms
+click 608 376
+wait 35ms
+click 616 376
+wait 35ms
+click 240 384
+wait 35ms
+click 248 384
+wait 35ms
+click 256 384
+wait 35ms
+click 264 384
+wait 35ms
+click 272 384
+wait 35ms
+click 280 384
+wait 35ms
+click 288 384
+wait 35ms
+click 296 384
+wait 35ms
+click 304 384
+wait 35ms
+click 312 384
+wait 35ms
+click 320 384
+wait 35ms
+click 328 384
+wait 35ms
+click 336 384
+wait 35ms
+click 344 384
+wait 35ms
+click 352 384
+wait 35ms
+click 360 384
+wait 35ms
+click 368 384
+wait 35ms
+click 376 384
+wait 35ms
+click 384 384
+wait 35ms
+click 392 384
+wait 35ms
+click 400 384
+wait 35ms
+click 408 384
+wait 35ms
+click 416 384
+wait 35ms
+click 424 384
+wait 35ms
+click 432 384
+wait 35ms
+click 440 384
+wait 35ms
+click 448 384
+wait 35ms
+click 456 384
+wait 35ms
+click 464 384
+wait 35ms
+click 472 384
+wait 35ms
+click 480 384
+wait 35ms
+click 488 384
+wait 35ms
+click 496 384
+wait 35ms
+click 504 384
+wait 35ms
+click 512 384
+wait 35ms
+click 520 384
+wait 35ms
+click 528 384
+wait 35ms
+click 536 384
+wait 35ms
+click 544 384
+wait 35ms
+click 552 384
+wait 35ms
+click 560 384
+wait 35ms
+click 568 384
+wait 35ms
+click 576 384
+wait 35ms
+click 584 384
+wait 35ms
+click 592 384
+wait 35ms
+click 600 384
+wait 35ms
+click 608 384
+wait 35ms
+click 616 384
+wait 35ms
+click 240 392
+wait 35ms
+click 248 392
+wait 35ms
+click 256 392
+wait 35ms
+click 264 392
+wait 35ms
+click 272 392
+wait 35ms
+click 280 392
+wait 35ms
+click 288 392
+wait 35ms
+click 296 392
+wait 35ms
+click 304 392
+wait 35ms
+click 312 392
+wait 35ms
+click 320 392
+wait 35ms
+click 328 392
+wait 35ms
+click 336 392
+wait 35ms
+click 344 392
+wait 35ms
+click 352 392
+wait 35ms
+click 360 392
+wait 35ms
+click 368 392
+wait 35ms
+click 376 392
+wait 35ms
+click 384 392
+wait 35ms
+click 392 392
+wait 35ms
+click 400 392
+wait 35ms
+click 408 392
+wait 35ms
+click 416 392
+wait 35ms
+click 424 392
+wait 35ms
+click 432 392
+wait 35ms
+click 440 392
+wait 35ms
+click 448 392
+wait 35ms
+click 456 392
+wait 35ms
+click 464 392
+wait 35ms
+click 472 392
+wait 35ms
+click 480 392
+wait 35ms
+click 488 392
+wait 35ms
+click 496 392
+wait 35ms
+click 504 392
+wait 35ms
+click 512 392
+wait 35ms
+click 520 392
+wait 35ms
+click 528 392
+wait 35ms
+click 536 392
+wait 35ms
+click 544 392
+wait 35ms
+click 552 392
+wait 35ms
+click 560 392
+wait 35ms
+click 568 392
+wait 35ms
+click 576 392
+wait 35ms
+click 584 392
+wait 35ms
+click 592 392
+wait 35ms
+click 600 392
+wait 35ms
+click 608 392
+wait 35ms
+click 616 392
+wait 35ms
+click 240 400
+wait 35ms
+click 248 400
+wait 35ms
+click 256 400
+wait 35ms
+click 264 400
+wait 35ms
+click 272 400
+wait 35ms
+click 280 400
+wait 35ms
+click 288 400
+wait 35ms
+click 296 400
+wait 35ms
+click 304 400
+wait 35ms
+click 312 400
+wait 35ms
+click 320 400
+wait 35ms
+click 328 400
+wait 35ms
+click 336 400
+wait 35ms
+click 344 400
+wait 35ms
+click 352 400
+wait 35ms
+click 360 400
+wait 35ms
+click 368 400
+wait 35ms
+click 376 400
+wait 35ms
+click 384 400
+wait 35ms
+click 392 400
+wait 35ms
+click 400 400
+wait 35ms
+click 408 400
+wait 35ms
+click 416 400
+wait 35ms
+click 424 400
+wait 35ms
+click 432 400
+wait 35ms
+click 440 400
+wait 35ms
+click 448 400
+wait 35ms
+click 456 400
+wait 35ms
+click 464 400
+wait 35ms
+click 472 400
+wait 35ms
+click 480 400
+wait 35ms
+click 488 400
+wait 35ms
+click 496 400
+wait 35ms
+click 504 400
+wait 35ms
+click 512 400
+wait 35ms
+click 520 400
+wait 35ms
+click 528 400
+wait 35ms
+click 536 400
+wait 35ms
+click 544 400
+wait 35ms
+click 552 400
+wait 35ms
+click 560 400
+wait 35ms
+click 568 400
+wait 35ms
+click 576 400
+wait 35ms
+click 584 400
+wait 35ms
+click 592 400
+wait 35ms
+click 600 400
+wait 35ms
+click 608 400
+wait 35ms
+click 616 400
+wait 35ms
+click 240 408
+wait 35ms
+click 248 408
+wait 35ms
+click 256 408
+wait 35ms
+click 264 408
+wait 35ms
+click 272 408
+wait 35ms
+click 280 408
+wait 35ms
+click 288 408
+wait 35ms
+click 296 408
+wait 35ms
+click 304 408
+wait 35ms
+click 312 408
+wait 35ms
+click 320 408
+wait 35ms
+click 328 408
+wait 35ms
+click 336 408
+wait 35ms
+click 344 408
+wait 35ms
+click 352 408
+wait 35ms
+click 360 408
+wait 35ms
+click 368 408
+wait 35ms
+click 376 408
+wait 35ms
+click 384 408
+wait 35ms
+click 392 408
+wait 35ms
+click 400 408
+wait 35ms
+click 408 408
+wait 35ms
+click 416 408
+wait 35ms
+click 424 408
+wait 35ms
+click 432 408
+wait 35ms
+click 440 408
+wait 35ms
+click 448 408
+wait 35ms
+click 456 408
+wait 35ms
+click 464 408
+wait 35ms
+click 472 408
+wait 35ms
+click 480 408
+wait 35ms
+click 488 408
+wait 35ms
+click 496 408
+wait 35ms
+click 504 408
+wait 35ms
+click 512 408
+wait 35ms
+click 520 408
+wait 35ms
+click 528 408
+wait 35ms
+click 536 408
+wait 35ms
+click 544 408
+wait 35ms
+click 552 408
+wait 35ms
+click 560 408
+wait 35ms
+click 568 408
+wait 35ms
+click 576 408
+wait 35ms
+click 584 408
+wait 35ms
+click 592 408
+wait 35ms
+click 600 408
+wait 35ms
+click 608 408
+wait 35ms
+click 616 408
+wait 35ms
+key_up SHIFT
+wait 500ms
 screenshot armyselected
 move 108 32
 wait 200ms

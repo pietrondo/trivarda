@@ -1,0 +1,86 @@
+# Start the Beginner I single-player scenario and check basic play:
+# select the headquarters building, then select a soldier and order him
+# to walk to the grass beside the army.
+timeout 220s
+wait 2f
+wait 350ms
+move 166 232
+wait 400ms
+mouse_down 166 232
+wait 250ms
+mouse_up 166 232
+wait 2s
+move 179 154
+wait 250ms
+mouse_down 179 154
+wait 180ms
+mouse_up 179 154
+wait 3s
+screenshot map-list
+move 145 275
+wait 250ms
+mouse_down 145 275
+wait 200ms
+mouse_up 145 275
+wait 2s
+screenshot beginner-selected
+move 626 466
+wait 240ms
+mouse_down 626 466
+wait 200ms
+mouse_up 626 466
+wait 2s
+screenshot setup-confirmed
+move 731 564
+wait 240ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 4s
+screenshot after-start
+move 731 564
+wait 300ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 2s
+screenshot lobby-plus-2s
+wait 8s
+screenshot lobby-plus-10s
+wait 17s
+screenshot briefing
+move 731 564
+wait 300ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 5s
+screenshot world-plus-5s
+wait 15s
+screenshot world-plus-20s
+wait 30s
+screenshot world-plus-50s
+# Select the headquarters in the middle of the camp.
+move 370 160
+wait 300ms
+mouse_down 370 160
+wait 180ms
+mouse_up 370 160
+wait 700ms
+screenshot hq-selected
+# Select one soldier of the lower group.
+move 355 335
+wait 300ms
+mouse_down 355 335
+wait 180ms
+mouse_up 355 335
+wait 500ms
+screenshot soldier-selected
+# Order him to the open grass to the right; he walks there.
+move 486 330
+wait 300ms
+click 486 330 right
+wait 3s
+screenshot soldier-moved
+wait 3s
+screenshot soldier-moved2
