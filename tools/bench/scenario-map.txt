@@ -52,12 +52,12 @@ screenshot lobby-plus-10s
 wait 17s
 screenshot briefing
 # The briefing of the scenario: the preview of the island and the texts.
-# The OK button is at (626, 566).
-move 626 566
+# The Cancel button is at (610, 565) and the OK button at (731, 564).
+move 731 564
 wait 300ms
-mouse_down 626 566
+mouse_down 731 564
 wait 200ms
-mouse_up 626 566
+mouse_up 731 564
 wait 5s
 screenshot world-plus-5s
 wait 15s

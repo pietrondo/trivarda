@@ -31,6 +31,9 @@ Wine. Start with `docs/README.md`.
 - **The work is tracked with beads.** `bd list` for the open work, `bd
   create` for a new one, `bd close` when it is done.
 - **Commit only when the owner asks.** One line, no body, no trailers.
+- **Keep `.recomp.json` current after every progress.** Update its status,
+  targets, launcher, links, help and notes to match the repository, and
+  check it against `https://recomp.fyi/schema/v1.json`.
 
 ## The language
 

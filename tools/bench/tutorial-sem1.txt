@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 3000s
+timeout 4500s
 wait 2f
 wait 350ms
 screenshot menu
@@ -1213,86 +1213,117 @@ screenshot msg55try
 wait 2s
 screenshot msg55b
 # Message 55 (state 0x23a) waits for [world+0x119445c] >= 0xaa: expand
-# the territory to the west. Back to the west view (minimap 95,115);
-# Buildings tab (26,163), Military Buildings (82,199), Guard Tower row
-# 1 left (40,235); its ghost footprints in this view are around
-# (437..529, 175..300) and (453..526, 289..374).
-move 95 115
+# the territory to the west until the gold cache is inside. A Guard
+# Tower stamps an elliptical footprint of 3500 tiles (the same shape as
+# the player's starting territory in T1.MAP, rotated 45 degrees: long
+# radius 43.9, short radius 25.4), centred at its building record x,y.
+# Three towers:
+#   T1 at tile (150,192): minimap (96,108), then Buildings tab (26,163),
+#      Military Buildings (82,199), Guard Tower (40,235), click (387,185).
+#      It claims the west strip to x=116; wait for it to be occupied.
+#   T2 at tile (129,177): minimap (88,99), reselect Guard Tower, click
+#      (444,202). It claims to x=95; wait for it to be occupied.
+#   T3 at tile (96,163): minimap (75,99), reselect Guard Tower, click
+#      the green dot at (444,87). Its centre (97,163) covers 7 of the
+#      11 gold piles (score 172 >= 0xaa). Wait for the tower and score.
+move 96 108
 wait 200ms
-mouse_down 95 115
+mouse_down 96 108
 wait 150ms
-mouse_up 95 115
-wait 1600ms
-screenshot west55
+mouse_up 96 108
+wait 1000ms
 move 26 163
 wait 300ms
 mouse_down 26 163
 wait 150ms
 mouse_up 26 163
-wait 800ms
+wait 600ms
 move 82 199
 wait 300ms
 mouse_down 82 199
 wait 150ms
 mouse_up 82 199
-wait 800ms
+wait 600ms
 move 40 235
 wait 300ms
 mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 800ms
-screenshot gtowerdots
-# The ghost footprints of the Guard Tower slot in this view (diff of
-# west55.png and gtowerdots.png): x437..529 y175..300 (centre 481,236)
-# and x453..526 y289..374 (centre 487,325). Click on the ghosts.
-move 481 236
-wait 300ms
-mouse_down 481 236
+move 387 185
+wait 400ms
+mouse_down 387 185
+wait 200ms
+mouse_up 387 185
+wait 1500ms
+screenshot t1p
+wait 270s
+screenshot t1done
+move 88 99
+wait 200ms
+mouse_down 88 99
 wait 150ms
-mouse_up 481 236
-wait 900ms
-screenshot gtowerplaced
-# Wait for the tower to be finished and garrisoned (msg18: when the
-# towers are finished a swordsman garrisons them and the territory
-# expands).
-wait 120s
-screenshot msg56a
+mouse_up 88 99
+wait 1000ms
+move 26 163
+wait 300ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 600ms
+move 82 199
+wait 300ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 600ms
 move 40 235
 wait 300ms
 mouse_down 40 235
 wait 150ms
 mouse_up 40 235
-wait 800ms
-move 487 325
-wait 300ms
-mouse_down 487 325
+wait 1200ms
+screenshot t2sel
+move 444 202
+wait 400ms
+mouse_down 444 202
+wait 200ms
+mouse_up 444 202
+wait 1500ms
+screenshot t2p
+wait 310s
+screenshot t2done
+move 75 99
+wait 200ms
+mouse_down 75 99
 wait 150ms
-mouse_up 487 325
-wait 900ms
-screenshot gtowerplaced2
-wait 120s
-screenshot msg56b
-wait 60s
-screenshot msg56c
-# Open the new tower panel (click the tower at (481,236)) and try the
-# garrison button "+ sword" of towerpanel2.png (second column, first
-# row, about (52,382)); then wait for the swordsman.
-move 481 236
+mouse_up 75 99
+wait 1500ms
+move 26 163
 wait 300ms
-mouse_down 481 236
+mouse_down 26 163
 wait 150ms
-mouse_up 481 236
-wait 900ms
-screenshot towerpanel3
-move 52 382
+mouse_up 26 163
+wait 600ms
+move 82 199
 wait 300ms
-mouse_down 52 382
+mouse_down 82 199
 wait 150ms
-mouse_up 52 382
-wait 900ms
-screenshot swordadd
-wait 20s
-screenshot msg56d
-wait 60s
-screenshot msg56e
+mouse_up 82 199
+wait 600ms
+move 40 235
+wait 300ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 1200ms
+screenshot t3sel
+move 444 87
+wait 500ms
+mouse_down 444 87
+wait 200ms
+mouse_up 444 87
+wait 1500ms
+screenshot t3p
+wait 600s
+screenshot msg56

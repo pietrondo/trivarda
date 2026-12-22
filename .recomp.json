@@ -1,13 +1,13 @@
 {
   "$schema": "https://recomp.fyi/schema/v1.json",
   "game": "The Settlers 3 - Ultimate Collection",
-  "system": "Windows",
+  "system": "PC (Windows)",
   "type": "recomp",
   "original": {
     "serial": "1207659185",
     "revision": "1.6"
   },
-  "project": "The Settlers 3 Recomp",
+  "project": "Trivarda",
   "status": "in-progress",
   "targets": [
     "Windows",
@@ -18,13 +18,14 @@
   "started": "2026-12-11",
   "maintainers": [
     {
-      "name": "Pietro Capriata"
+      "name": "pietrondo",
+      "link": "https://github.com/pietrondo"
     }
   ],
   "links": [
     {
       "label": "Repository",
-      "url": "https://github.com/pietrondo/the-settlers-3-recomp"
+      "url": "https://github.com/pietrondo/trivarda"
     }
   ],
   "launchers": [
@@ -39,5 +40,10 @@
     "gog",
     "directdraw"
   ],
-  "notes": "The launcher finds the copy of the player, translates it and builds it. No file of the game is shipped. The window speaks English and Italian."
+  "help": [
+    "Tutorial and scenario testing",
+    "Windows and Linux testing",
+    "Rust and recompiler work"
+  ],
+  "notes": "The launcher finds the player's copy, translates the x86 code to Rust and builds it on their machine. No game file is shipped. The window speaks English and Italian. The menu and single-player setup open, the tutorial runs to message 55 (a diagnostic run reaches the required score with three Guard Towers), and the Beginner I scenario map loads; no objective has been completed yet."
 }

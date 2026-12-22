@@ -11,6 +11,7 @@ settings.toml
 *.log
 logs/
 saves/
+/Multi/
 
 # Private issue-tracker data: never commit local exports or the database.
 /.beads/issues.jsonl
@@ -29,10 +30,12 @@ saves/
 .codex/
 .agents/
 .atl/
+.worktrees/
 
 # Game files. They belong to the player and are never committed.
 orig*/
 game/
+GFX/
 S3.EXE
 S3_multi.EXE
 *.DAT
@@ -48,6 +51,8 @@ S3_multi.EXE
 .DS_Store
 Thumbs.db
 *.swp
+.idea/
+.vscode/
 
 # Local indexes, developer-only reports and credentials
 .codegraph/

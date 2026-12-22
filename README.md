@@ -23,14 +23,15 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 55; no single-player scenario map has been played yet.
+Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 55 (where a diagnostic run reaches the required score of 170), and loads the Beginner I scenario map. No first objective has been completed yet.
 
 **What remains before release**
 
-1. Start a single-player scenario and play through a first objective.
-2. Finish the tutorial (it stops at message 55, "Expand to the west and find
-   the gold", where the score is still 128 against the required 170) and the
-   campaigns, with saving, loading, controls and graphics against the
+1. Complete a first objective in a single-player scenario.
+2. Finish the tutorial (the diagnostic run at message 55 reaches score 172
+   against the required 170; the official tutorial script now carries the
+   three-tower chain and the full run to message 56 is still to verify) and
+   the campaigns, with saving, loading, controls and graphics against the
    original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
 
@@ -63,13 +64,17 @@ recompiler, 123 runtime unit tests and one integration test.
   ("Expand to the west and find the gold"): the town is drawn with its
   settlers, its roads and its buildings, and the game asks to expand
   the territory west until the borders enclose the gold cache. The state
-  waits for the player's score to reach 170; the Guard Tower built by the
-  bench stands inside the existing territory, so the score stays at 128,
-- the scenario does not start: the briefing of Beginner I is drawn with
-  the preview of the island, but its OK gives the main menu back, not the
-  map,
-- no single-player scenario map has been loaded, no objective has been
-  completed, and nothing has been saved or reloaded.
+  waits for the player's score to reach 170; a diagnostic forced-state
+  run places three Guard Towers west (at tiles (150,192), (129,177) and
+  (96,163)); the third covers 7 gold piles and the score reaches 172.
+  The official tutorial script now carries that chain; its full run to
+  message 56 is still to be verified,
+- the single-player scenario starts: the briefing of Beginner I is drawn
+  with the preview of the island, and its OK button at (731,564) loads
+  the map of Beginner I (the Cancel button at (610,565) returns to the
+  main menu),
+- no first objective of a scenario or the tutorial has been completed,
+  and nothing has been saved or reloaded.
 
 The runtime answers the calls of Windows as Windows does:
 

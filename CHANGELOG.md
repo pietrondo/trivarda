@@ -2,6 +2,32 @@
 
 ## Not released yet
 
+- Tutorial at message 55 reaches the required score in a diagnostic
+  forced-state run: the Guard Tower influence footprint is the rotated
+  ellipse stored as the starting territory of T1.MAP (3500 tiles, bounds
+  146..216 by 169..239, semi-axes 43.94/25.36 at 45 degrees), stamped at
+  building record fields a2,a4. Three towers at tiles (150,192),
+  (129,177) and (96,163) give centres (151,192), (130,176) and (97,163);
+  the third covers 7 of the 11 gold piles and score rises from 128 to
+  172 >= 170 (territory 8628 tiles, minx 62). The T3 dot is at (444,87)
+  in camera (2164,1561). tools/bench/tutorial-sem1.txt now carries this
+  chain; its full run to message 56 is still to be verified. Added the
+  AGENTS.md rule to keep `.recomp.json` current, updated it and validated
+  it against schema v1; untracked `.beads/issues.jsonl` (it carried a
+  personal email) and extended `.gitignore` with `.worktrees/`, `/Multi/`,
+  `GFX/`, `.idea/` and `.vscode/`.
+- The single-player scenario starts. `tools/bench/scenario-map.txt`
+  clicked (626,566) on the briefing of Beginner I, which lies on the
+  Cancel button (the 800x600 dialog has Cancel at about (610,565) and
+  OK at about (731,564)), so the game returned to the main menu. The
+  corrected script clicks OK at (731,564): `scenario-map` completes in
+  95.6 s and loads Beginner I at 640x480 (world-plus-5s is the loading
+  screen, world-plus-20s/50s the starting town). The tutorial's
+  projection in item 80 of docs/roadmap.md had stale constants; the
+  measured one is x=(2X-Y)*8-wx+2376, y=9Y-h(X,Y)-wy+176 (+3 for the
+  ghost-dot centre). Added `.recomp.json` fields confirmed from the
+  repository and the maintainer; schema v1 validates.
+
 - The tutorial counter of message 55 (world+0x119445c) is the player's
   score from map piles of ware art 10 and 28 kept in the buildings (nodes
   at world+0x123885c, W1[art] lists of the object records at

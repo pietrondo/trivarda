@@ -2139,6 +2139,52 @@ translated C library find the `catch`.
     --offline`: 15 launcher, 17 recompiler, 123 runtime unit and one
     integration (156).
 
+82. Tutorial at message 55 reaches the required score. The influence
+    footprint of a Guard Tower (kind 15, 3500 offsets) is the rotated
+    ellipse stored as the starting territory of T1.MAP (part 6 owner 0):
+    bounds x 146..216, y 169..239, count 3500, covariance semi-axes
+    43.94 and 25.36 rotated 45 degrees. It is stamped at the building
+    record fields a2,a4 and equals the translated map's owner-0 shape:
+    unions at centres HQ (181,204), T1 (151,192), T2 (130,176) and T3
+    (101,166) gave 3500, 5320, 6661 and 8438, matching DIAGTERR. The 11
+    gold pile nodes are art 10, amount 8 at (70,166), (75,168), (68,168),
+    (71,169), (71,171), (68,171), (75,171), (71,173), (74,174), (76,174)
+    and (73,176). Score at world+0x119445c: from building chains +0x1e
+    (node amount byte +1), human score = clamped(256 + local_a0*4) >> 1;
+    n=4 piles gives 160, n=7 gives 172, n=11 gives 188. T3 at tile
+    (100,166) (centre (101,166)) covered 4 piles, score 160, minx 66
+    (diag-t7). The guard tower placement ghost dots need an owned,
+    2x2-clear tile that is revealed (the map shroud hides the rest);
+    the dot at tile (96,163) is at screen (444,87) in camera
+    (2164,1561). A forced-state probe (diag-t9: T1 at (150,192) wait
+    270 s, T2 at (129,177) while clicking the dot at (444,202), wait
+    310 s, pan to minimap (75,99), select Guard Tower, click (444,87),
+    wait 500 s) places T3 with record centre (97,163); it covers 7 gold
+    piles (indices 0,1,3,4,6,8,9), count 8628, minx 62, and score 172
+    (>= 0xaa). tools/bench/tutorial-sem1.txt now uses this three-tower
+    chain (timeout 4500 s); the full bench run to message 56 is still to
+    be done. `cargo test --workspace --offline`: 15 launcher, 17
+    recompiler, 123 runtime unit and one integration (156); the secret
+    scan is clean. `.recomp.json` was brought current and validated
+    against schema v1; AGENTS.md asks to keep it current after every
+    progress, and `.gitignore` no longer tracks `.beads/issues.jsonl`
+    and ignores `.worktrees/`, `/Multi/`, `GFX/`, `.idea/`, `.vscode/`.
+
+81. The scenario starts; the button was the wrong one. Item 75 and
+    tools/bench/scenario-map.txt clicked (626,566) on the briefing of
+    Beginner I, which is inside the Cancel button (x 560..660, centre
+    about (610,565) on the 800x600 screenshot), not OK: the Cancel
+    button returns to the main menu. The OK button is at (731,564)
+    (x 680..780). Clicking (731,564) loads the map: world-plus-5s is the
+    loading screen (B2E322383AF8), world-plus-20s (5DD94CB3C487) and
+    world-plus-50s (9FD60A46D0FD, the static picture stop.png) show the
+    starting town of Beginner I at 640x480. The bench scenario-map with
+    the corrected script completes in 95.6s (412 frames, last address
+    0x0062293A). The projection of item 80 also had the wrong constants:
+    the calibrated screen projection is x=(2X-Y)*8-wx+2376,
+    y=9Y-h(X,Y)-wy+176 (the +3 for the ghost dots centre), verified on
+    the placement markers of the diagnostic screenshots.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
