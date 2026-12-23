@@ -23,9 +23,9 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 30,036 Candidate function starts, 161,046 Discovered basic blocks, 409 Untranslated entries](assets/progress.svg)
+![Trivarda: 29,838 Candidate function starts, 160,763 Discovered basic blocks, 0 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **30,036 candidate function starts**, **161,046 discovered basic blocks**, **11,434,150 decoder visits**, and **409 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), and loads the Beginner I scenario map. No first objective has been completed yet.
+Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. No first objective has been completed yet.
 
 **What remains before release**
 
@@ -44,13 +44,12 @@ There is no reliable release ETA until scenarios and campaigns can be tested end
 
 The current release is 0.1.2; see [CHANGELOG.md](CHANGELOG.md).
 
-The whole game is translated: 30036 functions, 161046 basic blocks and
-11434150 instructions, in the build measured on 17 December 2026. The
+The whole game is translated: 29838 functions, 160763 basic blocks and
+11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
-last run is in `build/report.md`. 409 instructions are still not
-translated, and they are mostly the data of the program, which is never
-run. The workspace has 193 tests: 19 of the launcher, 18 of the
-recompiler, 155 runtime unit tests and one integration test.
+last run is in `build/report.md`. 0 instructions are untranslated. The
+workspace has 201 tests: 19 of the launcher, 21 of the recompiler, 160
+runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 

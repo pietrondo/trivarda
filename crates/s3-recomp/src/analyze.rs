@@ -58,14 +58,83 @@ fn kept_address(insn: &Insn) -> Option<u32> {
     }
 }
 
+/// Returns true for instructions that cannot appear in 1998 32-bit Win32
+/// user-mode code (privileged, real-mode/16-bit, far control, BCD, or
+/// misaligned data bytes decoded as instructions).
+fn is_impossible_win32_user_insn(insn: &Insn) -> bool {
+    let m = insn.mnemonic.as_str();
+    if matches!(
+        m,
+        "in" | "out"
+            | "insb"
+            | "insw"
+            | "insd"
+            | "outsb"
+            | "outsw"
+            | "outsd"
+            | "cli"
+            | "sti"
+            | "hlt"
+            | "iretd"
+            | "iret"
+            | "arpl"
+            | "int1"
+            | "into"
+            | "int"
+            | "ljmp"
+            | "lcall"
+            | "retf"
+            | "les"
+            | "lds"
+            | "bound"
+            | "aaa"
+            | "aas"
+            | "daa"
+            | "das"
+            | "aam"
+            | "aad"
+            | "fisttp"
+            | "orps"
+    ) || m.starts_with("bnd ")
+    {
+        return true;
+    }
+    for op in &insn.ops {
+        match &op.kind {
+            OpKind::Reg(name) => {
+                if matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "es" | "cs" | "ss" | "ds" | "fs" | "gs"
+                ) {
+                    return true;
+                }
+            }
+            OpKind::Mem { base, index, .. } => {
+                let is_16 = |r: &Option<String>| {
+                    r.as_deref().is_some_and(|n| {
+                        matches!(n.to_ascii_lowercase().as_str(), "bx" | "bp" | "si" | "di")
+                    })
+                };
+                if is_16(base) || is_16(index) {
+                    return true;
+                }
+            }
+            OpKind::Imm(_) => {}
+        }
+    }
+    false
+}
+
 struct Analyzer<'a> {
     pe: &'a Pe,
     data: &'a [u8],
     cache: HashMap<u32, Insn>,
     functions: Vec<Function>,
-    starts: HashSet<u32>,
+    definite_starts: HashSet<u32>,
+    rejected_speculative: HashSet<u32>,
     blocks: HashSet<u32>,
-    queue: Vec<u32>,
+    definite_queue: Vec<u32>,
+    speculative_queue: Vec<u32>,
     unsupported: Vec<Unsupported>,
     instructions: usize,
 }
@@ -159,11 +228,13 @@ impl<'a> Analyzer<'a> {
         targets
     }
 
-    fn walk(&mut self, start: u32) -> Option<Function> {
+    fn walk(&mut self, start: u32, speculative: bool) -> Option<Function> {
         let mut leaders = vec![start];
-        self.blocks.insert(start);
         let mut seen: HashSet<u32> = HashSet::new();
         let mut blocks: Vec<Block> = Vec::new();
+        let mut pending: Vec<(u32, bool)> = Vec::new();
+        let mut local_unsupported: Vec<Unsupported> = Vec::new();
+        let mut local_instructions = 0usize;
         while let Some(leader) = leaders.pop() {
             if !seen.insert(leader) {
                 continue;
@@ -173,6 +244,7 @@ impl<'a> Analyzer<'a> {
             // The address that was pushed just before, to know if it is
             // the handler of an exception.
             let mut pushed: Option<u32> = None;
+            let mut invalid_block = false;
             loop {
                 let Some(insn) = self.decode_at(current) else {
                     // The bytes that follow the code are not
@@ -180,7 +252,17 @@ impl<'a> Analyzer<'a> {
                     // function is not lost.
                     break;
                 };
-                self.instructions += 1;
+                if is_impossible_win32_user_insn(&insn) {
+                    if speculative {
+                        return None;
+                    }
+                    // Trailing non-code bytes (such as jump tables after a
+                    // noreturn call) inside a definite function: drop only
+                    // this invalid block and keep the rest of the function.
+                    invalid_block = true;
+                    break;
+                }
+                local_instructions += 1;
                 let next = current + insn.len as u32;
                 let mnemonic = insn.mnemonic.clone();
                 let mnemonic = mnemonic.as_str();
@@ -203,7 +285,7 @@ impl<'a> Analyzer<'a> {
                                 Some(targets) if !targets.is_empty() => {
                                     leaders.extend(targets);
                                 }
-                                _ => self.unsupported.push(Unsupported {
+                                _ => local_unsupported.push(Unsupported {
                                     addr: current,
                                     text: format!("jmp {}", insns[insns.len() - 1].op_str),
                                 }),
@@ -216,7 +298,7 @@ impl<'a> Analyzer<'a> {
                     insns.push(insn);
                     match direct_target(&insns[insns.len() - 1]) {
                         Some(target) => leaders.push(target),
-                        None => self.unsupported.push(Unsupported {
+                        None => local_unsupported.push(Unsupported {
                             addr: current,
                             text: format!("{mnemonic} {}", insns[insns.len() - 1].op_str),
                         }),
@@ -237,10 +319,10 @@ impl<'a> Analyzer<'a> {
                     if let Some(target) = direct_target(&insn) {
                         pushed = Some(target);
                         if self.in_code(target)
-                            && !self.starts.contains(&target)
+                            && !self.definite_starts.contains(&target)
                             && !self.blocks.contains(&target)
                         {
-                            self.queue.push(target);
+                            pending.push((target, true));
                         }
                     }
                 } else {
@@ -251,11 +333,8 @@ impl<'a> Analyzer<'a> {
                         // is a function of the game, and it does not
                         // always start on a word.
                         if let Some(target) = pushed {
-                            if self.in_code(target)
-                                && !self.starts.contains(&target)
-                                && !self.blocks.contains(&target)
-                            {
-                                self.queue.push(target);
+                            if self.in_code(target) && !self.definite_starts.contains(&target) {
+                                pending.push((target, false));
                             }
                         }
                     }
@@ -269,10 +348,10 @@ impl<'a> Analyzer<'a> {
                     // followed like the ones that are pushed.
                     if let Some(target) = kept_address(&insn) {
                         if self.in_code(target)
-                            && !self.starts.contains(&target)
+                            && !self.definite_starts.contains(&target)
                             && !self.blocks.contains(&target)
                         {
-                            self.queue.push(target);
+                            pending.push((target, true));
                         }
                     }
                 }
@@ -284,8 +363,8 @@ impl<'a> Analyzer<'a> {
                     // game goes on there in a block of its own.
                     leaders.push(next);
                     if let Some(target) = direct_target(&last) {
-                        if self.in_code(target) && !self.starts.contains(&target) {
-                            self.queue.push(target);
+                        if self.in_code(target) && !self.definite_starts.contains(&target) {
+                            pending.push((target, false));
                         }
                     }
                     break;
@@ -296,11 +375,28 @@ impl<'a> Analyzer<'a> {
                     break;
                 }
             }
-            self.blocks.insert(leader);
+            if invalid_block {
+                continue;
+            }
             // A block that holds no instruction is the data a jump
             // points to: it is not code, and it is not emitted.
             if !insns.is_empty() {
                 blocks.push(Block { addr: leader, insns });
+            }
+        }
+        if blocks.is_empty() {
+            return None;
+        }
+        self.instructions += local_instructions;
+        self.unsupported.extend(local_unsupported);
+        for block in &blocks {
+            self.blocks.insert(block.addr);
+        }
+        for (target, is_speculative) in pending {
+            if is_speculative {
+                self.speculative_queue.push(target);
+            } else {
+                self.definite_queue.push(target);
             }
         }
         blocks.sort_by_key(|block| block.addr);
@@ -397,33 +493,49 @@ fn data_pointers(pe: &Pe, data: &[u8]) -> Vec<u32> {
 
 /// Walks the game from its entry point.
 pub fn analyze(pe: &Pe, data: &[u8], max_functions: usize) -> Analysis {
+    let mut definite_queue = exception_prologues(pe, data);
+    definite_queue.push(pe.entry_address());
     let mut analyzer = Analyzer {
         pe,
         data,
         cache: HashMap::new(),
         functions: Vec::new(),
-        starts: HashSet::new(),
+        definite_starts: HashSet::new(),
+        rejected_speculative: HashSet::new(),
         blocks: HashSet::new(),
-        // The functions the data points to are walked last: the ones
-        // the game reaches by name come first.
-        queue: {
-            let mut queue = data_pointers(pe, data);
-            queue.extend(exception_prologues(pe, data));
-            queue.push(pe.entry_address());
-            queue
-        },
+        definite_queue,
+        // The functions the data points to are walked after definite
+        // code starts (entry point, direct calls, exception handlers).
+        speculative_queue: data_pointers(pe, data),
         unsupported: Vec::new(),
         instructions: 0,
     };
-    while let Some(start) = analyzer.queue.pop() {
-        if analyzer.functions.len() >= max_functions {
+    let mut seen_speculative: HashSet<u32> = HashSet::new();
+    while analyzer.functions.len() < max_functions {
+        let (start, speculative) = if let Some(start) = analyzer.definite_queue.pop() {
+            if !analyzer.definite_starts.insert(start) {
+                continue;
+            }
+            (start, false)
+        } else if let Some(start) = analyzer.speculative_queue.pop() {
+            if analyzer.definite_starts.contains(&start)
+                || analyzer.rejected_speculative.contains(&start)
+                || !seen_speculative.insert(start)
+            {
+                continue;
+            }
+            (start, true)
+        } else {
             break;
-        }
-        if !analyzer.starts.insert(start) {
-            continue;
-        }
-        if let Some(function) = analyzer.walk(start) {
-            analyzer.functions.push(function);
+        };
+        match analyzer.walk(start, speculative) {
+            Some(function) => {
+                analyzer.functions.push(function);
+            }
+            None if speculative => {
+                analyzer.rejected_speculative.insert(start);
+            }
+            None => {}
         }
     }
     analyzer.functions.sort_by_key(|function| function.start);
@@ -556,9 +668,11 @@ mod tests {
             data,
             cache: HashMap::new(),
             functions: Vec::new(),
-            starts: HashSet::new(),
+            definite_starts: HashSet::new(),
+            rejected_speculative: HashSet::new(),
             blocks: HashSet::new(),
-            queue: Vec::new(),
+            definite_queue: Vec::new(),
+            speculative_queue: Vec::new(),
             unsupported: Vec::new(),
             instructions: 0,
         }
@@ -687,5 +801,40 @@ mod tests {
         assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
         let source: String = parts.iter().map(|part| part.source.clone()).collect();
         assert!(source.contains("bb_00401004"));
+    }
+
+    #[test]
+    fn speculative_data_pointers_with_privileged_opcodes_are_rejected() {
+        // Entry point returns cleanly; .rdata points to valid ret (0x401001)
+        // and to bogus bytes `cli ; ret` (0x401002).
+        let (mut pe, mut data) = module_with(&[0xC3, 0xC3, 0xFA, 0xC3]);
+        pe.sections.push(Section {
+            name: ".rdata".into(),
+            virtual_address: 0x2000,
+            virtual_size: 8,
+            raw_offset: 0x400,
+            raw_size: 8,
+            characteristics: 0x4000_0040,
+        });
+        data.extend_from_slice(&0x0040_1001u32.to_le_bytes());
+        data.extend_from_slice(&0x0040_1002u32.to_le_bytes());
+        let analysis = analyze(&pe, &data, 16);
+        assert!(analysis.functions.iter().any(|f| f.start == 0x0040_1001));
+        assert!(!analysis.functions.iter().any(|f| f.start == 0x0040_1002));
+    }
+
+    #[test]
+    fn definite_function_keeps_valid_block_and_drops_trailing_data_block() {
+        // call 0x00401008 ; cli ; ret  (at 0x401005 is trailing data block)
+        let code = vec![0xE8, 0x03, 0x00, 0x00, 0x00, 0xFA, 0xC3, 0x90, 0xC3];
+        let (pe, data) = module_with(&code);
+        let analysis = analyze(&pe, &data, 16);
+        let entry = analysis
+            .functions
+            .iter()
+            .find(|f| f.start == 0x0040_1000)
+            .expect("entry function missing");
+        assert!(entry.blocks.iter().any(|b| b.addr == 0x0040_1000));
+        assert!(!entry.blocks.iter().any(|b| b.addr == 0x0040_1005));
     }
 }

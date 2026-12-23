@@ -2480,6 +2480,33 @@ translated C library find the `catch`.
     (19 launcher, 18 recompiler, 155 runtime unit and one
     integration).
 
+97. Eliminated all 409 untranslated report entries (`crates/s3-runtime/src/lib.rs`,
+    `fpu.rs`, `crates/s3-recomp/src/codegen.rs`, `analyze.rs`).
+    Implemented the missing Win32 user-mode instructions cleanly:
+    `pop [mem]` (popping before computing destination address),
+    `shld` (16- and 32-bit with zero-count guard), `pushal`/`popal`,
+    `lodsb`/`lodsw`/`lodsd` (plain and `rep`, preserving `ECX` when
+    unrepeated), `fldpi`, `fyl2x`, `f2xm1`, `fscale`, `fnop`, 108-byte
+    protected-mode `fnsave`/`frstor` with IEEE 754 80-bit extended
+    float conversion (`f64_to_f80`/`f80_to_f64`), `emms`, and MMX
+    `pcmpgtd` (`Cpu::mmx`). In `analyze.rs`, definite code starts
+    (entry point, direct `call` targets, exception prologues, SEH
+    handlers) are now separated from speculative candidates
+    (`data_pointers`, plain `push`/`mov` immediates); speculative
+    candidates decoding impossible 32-bit Win32 user-mode opcodes
+    (ring-0, 16-bit addressing, far control, BCD, segment register
+    operands, `fisttp`, `orps`, `bnd`) are rejected, while definite
+    functions drop only trailing invalid data blocks. Re-translating
+    `S3.EXE` now reports `functions: 29838`, `blocks: 160763`,
+    `instructions: 11220937`, `not translated: 0` (`nothing`).
+    Regressions passed with zero runtime stops: `fps-probe-zero`
+    (`status: completed`, 367 frames, 19.53s), `save-game-zero`
+    (`status: completed`, 588 frames, checksum `0xa35b4172`, GOG
+    `Save` empty), and `load-game-zero` (`status: completed`, 243
+    frames, 28.89s). `cargo test --workspace --offline`: 201 tests
+    (19 launcher, 21 recompiler, 160 runtime unit and one
+    integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

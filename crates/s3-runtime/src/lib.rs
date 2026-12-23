@@ -471,6 +471,8 @@ pub struct Cpu {
     pub window: window::Window,
     /// The stack of the coprocessor of the numbers.
     pub fpu: fpu::Fpu,
+    /// The eight 64-bit MMX registers.
+    pub mmx: [u64; 8],
     /// The registry of the guest, with the settings of the game.
     pub registry: registry::Registry,
     /// The path of the program of the game: it asks where it is.
@@ -529,6 +531,7 @@ impl Cpu {
         dplay: dplay::Dplay::new(),
             window: window::Window::new(),
             fpu: fpu::Fpu::new(),
+            mmx: [0u64; 8],
             registry: registry::Registry::new(),
             game_path: String::new(),
             finds: Vec::new(),
@@ -906,6 +909,87 @@ impl Cpu {
         self.flags.pf = parity(result);
         self.flags.of = (result & sign != 0) != carry;
         result
+    }
+
+    /// Double precision shift left (SHLD): shifts `dest` left by `count`,
+    /// pulling upper bits of `src` into the low end.
+    pub fn alu_shld(&mut self, dest: u32, src: u32, count: u32, size: u8) -> u32 {
+        let count = count & 31;
+        let m = mask(size);
+        let dest = dest & m;
+        if count == 0 {
+            return dest;
+        }
+        let sign = sign_bit(size);
+        let (result, carry) = if size == 2 {
+            let bits = 16u32;
+            let src = src & 0xffff;
+            if count <= bits {
+                let carry = ((dest >> (bits - count)) & 1) != 0;
+                let value = (((dest as u64) << count) | ((src as u64) >> (bits - count))) as u32;
+                (value & m, carry)
+            } else {
+                let shift = count - bits;
+                let carry = ((src >> (bits - shift)) & 1) != 0;
+                let value = (src << shift) & m;
+                (value, carry)
+            }
+        } else {
+            let carry = ((dest >> (32 - count)) & 1) != 0;
+            let value = dest.wrapping_shl(count) | src.wrapping_shr(32 - count);
+            (value, carry)
+        };
+        self.flags.cf = carry;
+        self.flags.zf = result == 0;
+        self.flags.sf = result & sign != 0;
+        self.flags.pf = parity(result);
+        self.flags.of = (result & sign != 0) != (dest & sign != 0);
+        result
+    }
+
+    /// Loads from ESI into AL/AX/EAX and steps ESI (LODSB/LODSW/LODSD).
+    /// Updates ECX only when `repeated` is true.
+    pub fn string_load(&mut self, size: u8, count: u32, repeated: bool) {
+        let step = size as u32;
+        let direction = if self.flags.df { -1i64 } else { 1 };
+        let iters = if repeated { count } else { 1 };
+        for _ in 0..iters {
+            let source = self.r(Reg::Esi);
+            match size {
+                1 => {
+                    let byte = self.mem.read_u8(source);
+                    self.sr8(Reg::Eax, byte);
+                }
+                2 => {
+                    let half = self.mem.read_u16(source);
+                    self.sr16(Reg::Eax, half);
+                }
+                _ => {
+                    let word = self.mem.read_u32(source);
+                    self.sr(Reg::Eax, word);
+                }
+            }
+            self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
+        }
+        if repeated {
+            self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(count));
+        }
+    }
+
+    /// MMX signed 32-bit packed greater-than comparison (PCMPGTD).
+    pub fn mmx_pcmpgtd(&mut self, dst: usize, rhs: u64) {
+        let lhs = self.mmx[dst % 8];
+        let lo = if (lhs as u32 as i32) > (rhs as u32 as i32) {
+            0xffff_ffffu64
+        } else {
+            0u64
+        };
+        let hi = if ((lhs >> 32) as u32 as i32) > ((rhs >> 32) as u32 as i32) {
+            0xffff_ffffu64
+        } else {
+            0u64
+        };
+        self.mmx[dst % 8] = lo | (hi << 32);
     }
 
     pub fn alu_shr(&mut self, a: u32, count: u32, size: u8) -> u32 {
@@ -1978,6 +2062,47 @@ mod tests {
         let mut cpu = cpu();
         let result = cpu.alu_shl(1, 33, 4);
         assert_eq!(result, 2);
+    }
+
+    #[test]
+    fn shld_shifts_across_operands_and_respects_zero_count() {
+        let mut cpu = cpu();
+        let value = cpu.alu_shld(0x1234_5678, 0xABCD_EF01, 11, 4);
+        assert_eq!(value, (0x1234_5678u32 << 11) | (0xABCD_EF01u32 >> 21));
+        assert!(cpu.flags.cf);
+        let unchanged = cpu.alu_shld(0xDEAD_BEEF, 0xFFFF_FFFF, 32, 4);
+        assert_eq!(unchanged, 0xDEAD_BEEF);
+        let half = cpu.alu_shld(0x1234, 0xF000, 4, 2);
+        assert_eq!(half, 0x234F);
+        assert!(cpu.flags.cf);
+    }
+
+    #[test]
+    fn string_load_handles_plain_and_df_backward() {
+        let mut cpu = cpu();
+        cpu.mem.write_u32(0x0050_1000, 0x1122_3344);
+        cpu.mem.write_u32(0x0050_1004, 0x5566_7788);
+        cpu.sr(Reg::Esi, 0x0050_1000);
+        cpu.sr(Reg::Ecx, 99);
+        cpu.string_load(4, 1, false);
+        assert_eq!(cpu.r(Reg::Eax), 0x1122_3344);
+        assert_eq!(cpu.r(Reg::Esi), 0x0050_1004);
+        assert_eq!(cpu.r(Reg::Ecx), 99);
+
+        cpu.flags.df = true;
+        cpu.string_load(4, 1, false);
+        assert_eq!(cpu.r(Reg::Eax), 0x5566_7788);
+        assert_eq!(cpu.r(Reg::Esi), 0x0050_1000);
+        assert_eq!(cpu.r(Reg::Ecx), 99);
+    }
+
+    #[test]
+    fn mmx_pcmpgtd_compares_signed_dwords() {
+        let mut cpu = cpu();
+        cpu.mmx[3] = ((-1i32 as u32) as u64) | ((5u64) << 32);
+        let rhs = ((0i32 as u32) as u64) | (((-2i32 as u32) as u64) << 32);
+        cpu.mmx_pcmpgtd(3, rhs);
+        assert_eq!(cpu.mmx[3], 0xffff_ffff_0000_0000);
     }
 
     #[test]

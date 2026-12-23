@@ -575,6 +575,13 @@ fn fpu_reversed(name: &str) -> bool {
             "frndint" => code.push("cpu.fpu.set(0, cpu.fpu.st(0).round());".to_string()),
             "fldz" => code.push("cpu.fpu.push(0.0);".to_string()),
             "fld1" => code.push("cpu.fpu.push(1.0);".to_string()),
+            "fldpi" => code.push("cpu.fpu.push(std::f64::consts::PI);".to_string()),
+            "fyl2x" => code.push("cpu.fpu.fyl2x();".to_string()),
+            "f2xm1" => code.push("cpu.fpu.f2xm1();".to_string()),
+            "fscale" => code.push("cpu.fpu.fscale();".to_string()),
+            "fnsave" => code.push(format!("cpu.fpu_save({address});")),
+            "frstor" => code.push(format!("cpu.fpu_restore({address});")),
+            "fnop" => {}
             "fxch" => {
                 let index = stack_index.ok_or("fxch without a place")?;
                 code.push(format!("cpu.fpu.exchange({index});"));
@@ -615,8 +622,8 @@ fn fpu_reversed(name: &str) -> bool {
         }
         if matches!(
             mnemonic,
-            "movsb" | "movsw" | "movsd" | "stosb" | "stosw" | "stosd" | "scasb" | "scasw"
-                | "scasd" | "cmpsb" | "cmpsw" | "cmpsd"
+            "movsb" | "movsw" | "movsd" | "stosb" | "stosw" | "stosd" | "lodsb" | "lodsw"
+                | "lodsd" | "scasb" | "scasw" | "scasd" | "cmpsb" | "cmpsw" | "cmpsd"
         ) {
             return self.emit_string(mnemonic, ops, 0);
         }
@@ -668,7 +675,65 @@ fn fpu_reversed(name: &str) -> bool {
             "xlatb" => Ok(Stmt::Code(vec![
                 "let __a = cpu.r8(Reg::Eax) as u32; let __v = cpu.mem.read_u8(cpu.r(Reg::Ebx).wrapping_add(__a)); cpu.sr8(Reg::Eax, __v);".to_string(),
             ])),
-            "fnclex" => Ok(Stmt::Code(vec![])),
+            "fnclex" | "emms" => Ok(Stmt::Code(vec![])),
+            "pcmpgtd" => {
+                let dst_name = match ops.first() {
+                    Some(Op {
+                        kind: OpKind::Reg(name),
+                        ..
+                    }) => name.to_ascii_lowercase(),
+                    _ => return Err("pcmpgtd without mmx destination".into()),
+                };
+                let dst = dst_name
+                    .strip_prefix("mm")
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .filter(|&i| i < 8)
+                    .ok_or_else(|| format!("pcmpgtd bad register {dst_name}"))?;
+                let rhs = match ops.get(1) {
+                    Some(Op {
+                        kind: OpKind::Reg(name),
+                        ..
+                    }) => {
+                        let lower = name.to_ascii_lowercase();
+                        let idx = lower
+                            .strip_prefix("mm")
+                            .and_then(|s| s.parse::<usize>().ok())
+                            .filter(|&i| i < 8)
+                            .ok_or_else(|| format!("pcmpgtd bad register {name}"))?;
+                        format!("cpu.mmx[{idx}]")
+                    }
+                    Some(op @ Op {
+                        kind: OpKind::Mem { .. },
+                        ..
+                    }) => {
+                        let addr = self.mem_ref(op)?.address();
+                        format!("cpu.mem.read_u64({addr})")
+                    }
+                    _ => return Err("pcmpgtd without source".into()),
+                };
+                Ok(Stmt::Code(vec![format!("cpu.mmx_pcmpgtd({dst}, {rhs});")]))
+            }
+            "pushal" => Ok(Stmt::Code(vec![
+                "let __esp = cpu.r(Reg::Esp);".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Eax));".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Ecx));".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Edx));".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Ebx));".to_string(),
+                "cpu.push_u32(__esp);".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Ebp));".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Esi));".to_string(),
+                "cpu.push_u32(cpu.r(Reg::Edi));".to_string(),
+            ])),
+            "popal" => Ok(Stmt::Code(vec![
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Edi, __v);".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Esi, __v);".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Ebp, __v);".to_string(),
+                "let _ = cpu.pop_u32();".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Ebx, __v);".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Edx, __v);".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Ecx, __v);".to_string(),
+                "let __v = cpu.pop_u32(); cpu.sr(Reg::Eax, __v);".to_string(),
+            ])),
             // The flags that go in and out of the byte of the flags.
             "sahf" => Ok(Stmt::Code(vec![
                 "cpu.flags_from_ah(cpu.r8h(Reg::Eax));".to_string(),
@@ -752,7 +817,12 @@ fn fpu_reversed(name: &str) -> bool {
                         2 => format!("let __v = cpu.pop_u32() as u16;\ncpu.sr16({reg}, __v);"),
                         _ => format!("let __v = cpu.pop_u32();\ncpu.sr({reg}, __v);"),
                     },
-                    Dest::Mem(..) => return Err("pop into memory".into()),
+                    Dest::Mem(mem, size) => {
+                        // Pop before computing the destination address so `pop [esp+...]`
+                        // observes the post-incremented stack pointer per Intel semantics.
+                        let store = mem.store(*size, "__v");
+                        format!("let __v = cpu.pop_u32();\n{store}")
+                    }
                 };
                 Ok(Stmt::Code(vec![value]))
             }
@@ -807,6 +877,20 @@ fn fpu_reversed(name: &str) -> bool {
                 } else {
                     Ok(Stmt::Code(vec![statement, self.write_dest(&dest, "__v")]))
                 }
+            }
+            "shld" => {
+                let dest = self.dest(&ops[0])?;
+                let size = match &dest {
+                    Dest::Reg(_, width, _) => *width,
+                    Dest::Mem(_, size) => *size,
+                };
+                let src = self.read_expr(ops.get(1).ok_or("shld without a source")?)?;
+                let count = self.read_expr(ops.get(2).ok_or("shld without a count")?)?;
+                let current = self.read_dest(&dest);
+                Ok(Stmt::Code(vec![
+                    format!("let __v = cpu.alu_shld({current}, {src}, {count}, {size});"),
+                    self.write_dest(&dest, "__v"),
+                ]))
             }
             "shl" | "sal" | "shr" | "sar" | "rol" | "ror" | "rcr" | "rcl" => {
                 let dest = self.dest(&ops[0])?;
@@ -1002,6 +1086,12 @@ fn fpu_reversed(name: &str) -> bool {
                         "cpu.string_store({size}, {count}, {value});"
                     )]))
                 }
+            }
+            "lods" => {
+                let repeated = if mode != 0 { "true" } else { "false" };
+                Ok(Stmt::Code(vec![format!(
+                    "cpu.string_load({size}, {count}, {repeated});"
+                )]))
             }
             "scas" => {
                 let value = accumulator(size);
@@ -1716,5 +1806,120 @@ mod tests {
             Stmt::Code(lines) => assert_eq!(lines, vec!["cpu.string_move(1, cpu.r(Reg::Ecx));"]),
             _ => panic!("expected Code stmt for rep movsb"),
         }
+    }
+
+    #[test]
+    fn emits_newly_supported_user_mode_instructions() {
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: Vec::new(),
+            imports: Vec::new(),
+        };
+        let mut emitter = Emitter {
+            pe: &pe,
+            imports: HashMap::new(),
+            unsupported: Vec::new(),
+        };
+        let emit = |emitter: &mut Emitter, mnemonic: &str, ops: Vec<Op>| -> Vec<String> {
+            match emitter
+                .emit_insn(&Insn {
+                    addr: 0x0040_1000,
+                    len: 1,
+                    mnemonic: mnemonic.into(),
+                    op_str: String::new(),
+                    ops,
+                })
+                .unwrap_or_else(|e| panic!("{mnemonic} failed: {e}"))
+            {
+                Stmt::Code(lines) => lines,
+                _ => panic!("expected Code stmt for {mnemonic}"),
+            }
+        };
+
+        let pop_fs0 = emit(
+            &mut emitter,
+            "pop",
+            vec![Op {
+                kind: OpKind::Mem {
+                    base: None,
+                    index: None,
+                    scale: 1,
+                    disp: 0,
+                    segment: Some("fs".into()),
+                },
+                size: 4,
+            }],
+        );
+        assert!(pop_fs0[0].starts_with("let __v = cpu.pop_u32();"));
+        assert!(pop_fs0[0].contains("cpu.store_at(cpu.tib()"));
+
+        let shld = emit(
+            &mut emitter,
+            "shld",
+            vec![
+                Op { kind: OpKind::Reg("eax".into()), size: 4 },
+                Op { kind: OpKind::Reg("ecx".into()), size: 4 },
+                Op { kind: OpKind::Imm(0xb), size: 1 },
+            ],
+        );
+        assert_eq!(shld[0], "let __v = cpu.alu_shld(cpu.r(Reg::Eax), cpu.r(Reg::Ecx), 11u32, 4);");
+
+        assert_eq!(emit(&mut emitter, "fldpi", vec![]), vec!["cpu.fpu.push(std::f64::consts::PI);"]);
+        assert_eq!(emit(&mut emitter, "fyl2x", vec![]), vec!["cpu.fpu.fyl2x();"]);
+        assert_eq!(emit(&mut emitter, "f2xm1", vec![]), vec!["cpu.fpu.f2xm1();"]);
+        assert_eq!(emit(&mut emitter, "fscale", vec![]), vec!["cpu.fpu.fscale();"]);
+        assert!(emit(&mut emitter, "fnop", vec![]).is_empty());
+        assert!(emit(&mut emitter, "emms", vec![]).is_empty());
+
+        let mem_op = vec![Op {
+            kind: OpKind::Mem {
+                base: Some("ecx".into()),
+                index: None,
+                scale: 1,
+                disp: 8,
+                segment: None,
+            },
+            size: 4,
+        }];
+        assert_eq!(
+            emit(&mut emitter, "fnsave", mem_op.clone()),
+            vec!["cpu.fpu_save(cpu.addr(Some(Reg::Ecx), None, 1, 8i64));"]
+        );
+        assert_eq!(
+            emit(&mut emitter, "frstor", mem_op),
+            vec!["cpu.fpu_restore(cpu.addr(Some(Reg::Ecx), None, 1, 8i64));"]
+        );
+
+        let pcmpgtd = emit(
+            &mut emitter,
+            "pcmpgtd",
+            vec![
+                Op { kind: OpKind::Reg("mm3".into()), size: 8 },
+                Op {
+                    kind: OpKind::Mem {
+                        base: Some("eax".into()),
+                        index: None,
+                        scale: 1,
+                        disp: -0x15,
+                        segment: None,
+                    },
+                    size: 8,
+                },
+            ],
+        );
+        assert_eq!(
+            pcmpgtd,
+            vec!["cpu.mmx_pcmpgtd(3, cpu.mem.read_u64(cpu.addr(Some(Reg::Eax), None, 1, -21i64)));"]
+        );
+
+        assert_eq!(
+            emit(&mut emitter, "lodsd", vec![]),
+            vec!["cpu.string_load(4, 1u32, false);"]
+        );
+        assert_eq!(emit(&mut emitter, "pushal", vec![]).len(), 9);
+        assert_eq!(emit(&mut emitter, "popal", vec![]).len(), 8);
     }
 }

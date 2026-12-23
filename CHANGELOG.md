@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Eliminated all 409 untranslated report entries (`not translated: 0`,
+  `29,838` candidate starts, `160,763` basic blocks, `11,220,937`
+  decoder visits; `docs/roadmap.md` entry 97): implemented `pop [mem]`,
+  `shld`, `pushal`/`popal`, `lodsb`/`lodsw`/`lodsd`, `fldpi`, `fyl2x`,
+  `f2xm1`, `fscale`, `fnop`, 108-byte `fnsave`/`frstor` with 80-bit
+  extended float conversion, `emms`, and MMX `pcmpgtd`, and filtered
+  speculative non-code data candidates containing impossible 32-bit
+  Win32 user-mode opcodes. Regressions (`fps-probe`, `save-game`,
+  `load-game`) all completed cleanly.
+
 - Save and load now work end-to-end inside `{data}/saves` without
   writing to the GOG install folder (`crates/s3-runtime/src/win32.rs`,
   `lib.rs`, `crates/s3-recomp/src/codegen.rs`, `docs/roadmap.md` entry
@@ -45,8 +55,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 18 recompiler, 155 runtime unit and one
-  integration (193).
+- Tests: 19 launcher, 21 recompiler, 160 runtime unit and one
+  integration (201).
 
 ## 0.1.2, 23 December 2026
 
