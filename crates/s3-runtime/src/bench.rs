@@ -248,13 +248,19 @@ pub fn tick(cpu: &mut Cpu) {
     if let Some(reason) = timeout_reason(bench, now, frames) {
         finish_expected(Some(&*cpu), bench, &reason);
     }
+    if advance_steps(cpu, bench, now, frames) {
+        finish_expected(Some(&*cpu), bench, "script complete");
+    }
+}
+
+fn advance_steps(cpu: &mut Cpu, bench: &mut Bench, now: Instant, frames: u64) -> bool {
     loop {
         if bench.next >= bench.script.steps.len() {
-            finish_expected(Some(&*cpu), bench, "script complete");
+            return true;
         }
         let wait = bench.script.steps[bench.next].wait.clone();
         if !wait_ready(&wait, now, frames, bench.anchor_time, bench.anchor_frame) {
-            break;
+            return false;
         }
         let op = bench.script.steps[bench.next].op.clone();
         bench.anchor_time = now;
@@ -616,8 +622,8 @@ fn parse(text: &str) -> Result<Script, String> {
                 let (x, y) = parse_point(&words, 1).map_err(|error| fail(&error))?;
                 let button = parse_button(words.get(3).copied()).map_err(|error| fail(&error))?;
                 push(&mut steps, &mut pending, Op::Move { x, y });
-                push(&mut steps, &mut pending, Op::Button { button, down: true });
-                push(&mut steps, &mut pending, Op::Button { button, down: false });
+                push_next_frame(&mut steps, Op::Button { button, down: true });
+                push_next_frame(&mut steps, Op::Button { button, down: false });
             }
             "mouse_down" | "mouse_up" => {
                 let down = words[0] == "mouse_down";
@@ -643,20 +649,14 @@ fn parse(text: &str) -> Result<Script, String> {
                 let y2 = parse_i32(words[4]).map_err(|error| fail(&error))?;
                 let (button, count) = parse_drag_tail(&words[5..]).map_err(|error| fail(&error))?;
                 push(&mut steps, &mut pending, Op::Move { x: x1, y: y1 });
-                push(&mut steps, &mut pending, Op::Button { button, down: true });
+                push_next_frame(&mut steps, Op::Button { button, down: true });
                 for step in 1..=count {
                     let fraction = step as f64 / count as f64;
                     let x = x1 + ((x2 - x1) as f64 * fraction).round() as i32;
                     let y = y1 + ((y2 - y1) as f64 * fraction).round() as i32;
-                    steps.push(Step {
-                        wait: Wait {
-                            seconds: 0.0,
-                            frames: 1,
-                        },
-                        op: Op::Move { x, y },
-                    });
+                    push_next_frame(&mut steps, Op::Move { x, y });
                 }
-                push(&mut steps, &mut pending, Op::Button { button, down: false });
+                push_next_frame(&mut steps, Op::Button { button, down: false });
             }
             "wheel" => {
                 let delta = parse_i32(
@@ -741,6 +741,16 @@ fn parse(text: &str) -> Result<Script, String> {
 fn push(steps: &mut Vec<Step>, pending: &mut Wait, op: Op) {
     steps.push(Step {
         wait: std::mem::take(pending),
+        op,
+    });
+}
+
+fn push_next_frame(steps: &mut Vec<Step>, op: Op) {
+    steps.push(Step {
+        wait: Wait {
+            seconds: 0.0,
+            frames: 1,
+        },
         op,
     });
 }
@@ -894,7 +904,15 @@ mod tests {
     fn a_click_moves_and_presses_the_button() {
         let script = parse("click 320 240 right").unwrap();
         assert_eq!(script.steps.len(), 3);
+        assert_eq!(script.steps[0].wait, Wait::default());
         assert_eq!(script.steps[0].op, Op::Move { x: 320, y: 240 });
+        assert_eq!(
+            script.steps[1].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
         assert_eq!(
             script.steps[1].op,
             Op::Button {
@@ -903,10 +921,40 @@ mod tests {
             }
         );
         assert_eq!(
+            script.steps[2].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
+        assert_eq!(
             script.steps[2].op,
             Op::Button {
                 button: 2,
                 down: false
+            }
+        );
+        let waited = parse("wait 200ms\nclick 10 20").unwrap();
+        assert_eq!(waited.steps.len(), 3);
+        assert_eq!(
+            waited.steps[0].wait,
+            Wait {
+                seconds: 0.2,
+                frames: 0
+            }
+        );
+        assert_eq!(
+            waited.steps[1].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
+        assert_eq!(
+            waited.steps[2].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
             }
         );
     }
@@ -937,9 +985,17 @@ key ENTER").unwrap();
     #[test]
     fn a_drag_walks_a_frame_at_a_time() {
         let script = parse("drag 0 0 10 20 left 2").unwrap();
+        assert_eq!(script.steps[0].wait, Wait::default());
         assert_eq!(
             script.steps[0].op,
             Op::Move { x: 0, y: 0 }
+        );
+        assert_eq!(
+            script.steps[1].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
         );
         assert_eq!(
             script.steps[1].op,
@@ -948,10 +1004,29 @@ key ENTER").unwrap();
                 down: true
             }
         );
-        assert_eq!(script.steps[2].wait.frames, 1);
+        assert_eq!(
+            script.steps[2].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
         assert_eq!(script.steps[2].op, Op::Move { x: 5, y: 10 });
-        assert_eq!(script.steps[3].wait.frames, 1);
+        assert_eq!(
+            script.steps[3].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
         assert_eq!(script.steps[3].op, Op::Move { x: 10, y: 20 });
+        assert_eq!(
+            script.steps[4].wait,
+            Wait {
+                seconds: 0.0,
+                frames: 1
+            }
+        );
         assert_eq!(
             script.steps[4].op,
             Op::Button {
@@ -1064,6 +1139,118 @@ timeout 2s").unwrap_err().contains("line 2"));
                 (0x0204, 0x02),
                 (0x0205, 0),
             ]
+        );
+    }
+
+    #[test]
+    fn click_interleaves_move_and_button_across_frames() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.window.register_class("game".to_string(), 0x0040_1000);
+        assert_ne!(cpu.window.create_window("game"), 0);
+        let now = Instant::now();
+        let mut bench = Bench {
+            out_dir: std::env::temp_dir(),
+            script: parse("click 100 50 left").unwrap(),
+            next: 0,
+            started: now,
+            anchor_time: now,
+            anchor_frame: 0,
+            mode: (640, 480),
+            syscalls: HashMap::new(),
+            total_calls: 0,
+            screenshots: Vec::new(),
+            last_frame: None,
+            done: false,
+        };
+        let drain = |cpu: &mut Cpu| {
+            let mut messages = Vec::new();
+            while let Some(message) = cpu.window.take() {
+                messages.push((message.message, message.wparam, message.lparam));
+            }
+            messages
+        };
+        let place = (50u32 << 16) | 100;
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 0));
+        assert_eq!(drain(&mut cpu), [(0x0200, 0, place)]);
+        assert_eq!((cpu.window.mouse_x, cpu.window.mouse_y), (100, 50));
+
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 1));
+        assert_eq!(drain(&mut cpu), [(0x0201, 1, place)]);
+
+        assert!(advance_steps(&mut cpu, &mut bench, now, 2));
+        assert_eq!(drain(&mut cpu), [(0x0202, 0, place)]);
+    }
+
+    #[test]
+    fn drag_interleaves_move_press_steps_and_release_across_frames() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.window.register_class("game".to_string(), 0x0040_1000);
+        assert_ne!(cpu.window.create_window("game"), 0);
+        let now = Instant::now();
+        let mut bench = Bench {
+            out_dir: std::env::temp_dir(),
+            script: parse("drag 10 20 30 40 left 2").unwrap(),
+            next: 0,
+            started: now,
+            anchor_time: now,
+            anchor_frame: 0,
+            mode: (640, 480),
+            syscalls: HashMap::new(),
+            total_calls: 0,
+            screenshots: Vec::new(),
+            last_frame: None,
+            done: false,
+        };
+        let drain = |cpu: &mut Cpu| {
+            let mut messages = Vec::new();
+            while let Some(message) = cpu.window.take() {
+                messages.push((message.message, message.wparam, message.lparam));
+            }
+            messages
+        };
+        let p0 = (20u32 << 16) | 10;
+        let p1 = (30u32 << 16) | 20;
+        let p2 = (40u32 << 16) | 30;
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 0));
+        assert_eq!(drain(&mut cpu), [(0x0200, 0, p0)]);
+
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 1));
+        assert_eq!(drain(&mut cpu), [(0x0201, 1, p0)]);
+
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 2));
+        assert_eq!(drain(&mut cpu), [(0x0200, 1, p1)]);
+
+        assert!(!advance_steps(&mut cpu, &mut bench, now, 3));
+        assert_eq!(drain(&mut cpu), [(0x0200, 1, p2)]);
+
+        assert!(advance_steps(&mut cpu, &mut bench, now, 4));
+        assert_eq!(drain(&mut cpu), [(0x0202, 0, p2)]);
+    }
+
+    #[test]
+    fn dot_and_dotnear_keep_single_step() {
+        let dot = parse("dot 10 20 30 40 56 252 136").unwrap();
+        assert_eq!(dot.steps.len(), 1);
+        assert_eq!(
+            dot.steps[0].op,
+            Op::Dot {
+                region: [10, 20, 30, 40],
+                rgb: [56, 252, 136],
+                tolerance: 14,
+                near: None,
+            }
+        );
+
+        let near = parse("dotnear 15 25 10 20 30 40 56 252 136 10").unwrap();
+        assert_eq!(near.steps.len(), 1);
+        assert_eq!(
+            near.steps[0].op,
+            Op::Dot {
+                region: [10, 20, 30, 40],
+                rgb: [56, 252, 136],
+                tolerance: 10,
+                near: Some((15, 25)),
+            }
         );
     }
 

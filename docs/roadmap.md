@@ -2363,6 +2363,19 @@ translated C library find the `catch`.
     `BltFast` copies and `Lock`/`Unlock` direct writes, so the runtime
     renders the original pixels of that mode.
 
+92. Bench `click` and `drag` now interleave frames between mouse moves
+    and button events (`crates/s3-runtime/src/bench.rs`,
+    `push_next_frame`, `advance_steps`): `click` moves on one frame,
+    presses on the next, and releases on the following frame; `drag`
+    moves to `(x1, y1)` on one frame, presses on the next, walks the
+    drag steps one frame apart, and releases on the frame after the
+    final move. This prevents the game from reading a button press or
+    release with the previous cursor position (entries 83 and 84).
+    `dot`, `dotnear`, `mouse_down` and `mouse_up` keep their existing
+    single-step behaviour. `cargo test --workspace --offline` passes:
+    173 tests (18 launcher, 17 recompiler, 137 runtime unit and one
+    integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

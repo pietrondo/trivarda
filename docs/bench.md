@@ -132,9 +132,9 @@ before it.
 | `timeout 20s`, `timeout 300f` | the hard limit of the whole run; when it passes the bench leaves with code 0 and says why |
 | `move x y` | moves the mouse |
 | `mouse_down x y`, `mouse_up x y` | presses or releases the left button, moving first; the coordinates can be omitted to stay where the mouse is |
-| `click x y [left\|right\|middle]` | moves and clicks, left by default |
+| `click x y [left\|right\|middle]` | moves the mouse on one frame, presses the button on the next frame, and releases it on the following frame (left by default) |
 | `dot x0 y0 x1 y1 r g b [tolerance]` | clicks the leftmost small group of pixels of that colour inside the rectangle (the placement dots of a building mode); nothing when none is there or in a blank frame |
-| `drag x1 y1 x2 y2 [left\|right\|middle] [steps]` | presses at the first point, moves in `steps` steps one frame apart (8 by default) and releases at the second |
+| `drag x1 y1 x2 y2 [left\|right\|middle] [steps]` | moves to the first point on one frame, presses on the next frame, moves in `steps` steps one frame apart (8 by default), and releases on the frame after the final move |
 | `wheel delta` | turns the wheel: one notch is 120, positive away from the player, negative towards them |
 | `key NAME`, `key_down NAME`, `key_up NAME` | presses a key, or only its down or up event |
 | `screenshot name` | writes `name.png` in the output folder at that point of the script |
