@@ -106,6 +106,17 @@ the community and the other recomps do are in
       write the pixels of the offscreen surface and `BltFast` copies them
       on the primary, which shows the menu and its labels (480000 pixels,
       479871 not black, 5837 colours).
+- [x] The game window in borderless fullscreen: Play enters fullscreen,
+      the launcher scales the frame to fit while preserving the aspect
+      ratio, F11 toggles fullscreen/windowed, and Stop, Back and Options
+      stay reachable. `screen_scale` defaults to `fit`; fullscreen always
+      uses fit.
+- [x] The fonts and text layout: Windows renders the game's requested
+      GDI fonts (LOGFONT height, weight, italic, charset, face) through
+      the host GDI, with matching metrics and extents; `DrawTextA` wraps,
+      aligns and clips to its rectangle on the colour surface and the
+      one-bit tutorial DIB, and Windows-1252 accents decode to Unicode.
+      Other builds keep the bitmap fallback.
 - [ ] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window.
 - [ ] The modes of the game: 640x480, 800x600 and 1024x768.
@@ -2233,6 +2244,53 @@ translated C library find the `catch`.
     issues, and v18 was stopped for handoff before its message 57. The
     battle victory, the end sequence and a scenario objective remain to
     be verified; no release is tagged.
+
+85. The launcher opens the game in borderless fullscreen on Play and for
+    the `play` command, fits the frame with its aspect ratio (centred),
+    restores the window on Stop/Back/exit, toggles fullscreen with F11 and
+    keeps Stop/Back/Options in a floating fullscreen toolbar. `screen_scale`
+    defaults to `fit` and fullscreen ignores `original`. The runtime now
+    renders Windows text with the host GDI font requested by the game's
+    LOGFONT/CreateFontA (height, weight, italic, charset, face), measures
+    the selected font for metrics/advances, and implements DrawTextA
+    wrapping, alignment, DT_CALCRECT/DT_NOCLIP and rectangle clipping on
+    both the colour surface and the one-bit tutorial DIB; Windows-1252
+    accents decode to Unicode. `font_bitmap.rs` remains the fallback
+    outside Windows. Docs, README, `.recomp.json` and CHANGELOG updated.
+    `cargo test --workspace --offline` passes: 166 tests (17 launcher, 17
+    recompiler, 131 runtime and 1 integration).
+
+86. The hot path of the runtime is inlined and the translated game is
+    built with optimization. The bench probe `fps-probe` drove the
+    tutorial map and took screenshots 120 presented frames apart:
+    `a.png` to `d.png` holds 360 frames. Before the change the 360
+    frames took 29.53 s (12.2 fps active), in three intervals of
+    12.28 / 9.22 / 8.03 s. With `opt-level = 3`, thin LTO and
+    `codegen-units = 1` it took 16.43 s (21.9 fps, measured while the
+    v19 tutorial run still used a core). Adding `#[inline]` to the hot
+    `Memory` and `Cpu` methods (register reads and writes, memory
+    accesses, arithmetic and flags), splitting the memory bounds and
+    stack-pointer errors into `#[cold] #[inline(never)]` helpers
+    (`out_of_range`, `stack_jumped`) and setting `panic = "abort"` cut
+    it to 8.86-9.82 s for 360 frames (36.7-40.6 fps, a second run 37.1
+    fps; earlier pre-abort run 45.1 fps), about 3x the baseline. The
+    generated `s3-guest.exe` grew from 37.1 MB to 61.7 MB and the
+    first release build takes about 10-11 minutes (rustc peaks around
+    5 GB). `crates/s3-runtime/src/lib.rs` keeps the same behavior; two
+    tests check the cold memory and stack panics. `cargo test
+    --workspace --offline` passes: 168 tests (17 launcher, 17
+    recompiler, 133 runtime unit and 1 integration). Docs, README,
+    CHANGELOG and `.recomp.json` updated.
+
+87. The tutorial script run `tutorial-sem1-v19` finished its script in
+    4655.48 s with 54205 presented frames (11.6 fps average), exit 0,
+    and the run is in `target/bench/out/tutorial-sem1-v19`. The final
+    captures `msg58.png`, `msg59.png` and `final.png` still show
+    message 22 ("Build another woodcutter's hut northwest of the
+    forester's hut..."), so the later scripted clicks landed on an
+    unchanged tutorial state and this run did not verify the battle,
+    victory or the end sequence. The battle at the enemy Guard Tower
+    and the end sequence remain unverified; no release is tagged.
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

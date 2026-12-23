@@ -49,8 +49,8 @@ The whole game is translated: 30036 functions, 161046 basic blocks and
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
-run. The workspace has 157 tests: 15 of the launcher, 17 of the
-recompiler, 124 runtime unit tests and one integration test.
+run. The workspace has 168 tests: 17 of the launcher, 17 of the
+recompiler, 133 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 
@@ -91,7 +91,10 @@ throwing.
 DirectDraw is in the runtime too: the tables of the methods of the
 version 1.0, the surfaces, the blit and the flip. The picture the game
 draws is written in the data folder and the window of the launcher
-shows it; the mouse and the keys of the player go to the game.
+shows it; the mouse and the keys of the player go to the game. The
+translated game is built with release LTO and inlined hot runtime
+helpers; on the test machine the active tutorial probe rose from about
+12 to 37-41 frames per second (`docs/roadmap.md` entry 86).
 
 DirectSound is in the runtime as well: the object of DirectSound, the
 tables of its methods, the buffers of sound and the place where the
@@ -205,9 +208,21 @@ install it, with rustup, from the official servers of the Rust project.
 Rust is MIT or Apache-2.0, nothing is bundled with the launcher and no
 right is asked. Nothing of the game leaves the machine.
 
-The launcher shows the original Trivarda artwork at startup and in the
-game toolbar without modifying the guest frame. Use **Play** to open your
-prepared build. Logs and local paths are under **Details**.
+The launcher shows the original Trivarda artwork at startup and without
+modifying the guest frame. Use **Play** to open your prepared build: the
+window switches to borderless fullscreen and scales the picture to fill the
+screen while keeping its aspect ratio. **F11** toggles fullscreen and
+windowed mode; **Stop the game**, **Back to the launcher** and **Options**
+stay reachable from the floating controls in fullscreen. `screen_scale`
+defaults to `fit`, and fullscreen always fits the picture even when the
+windowed setting is `original`. Logs and local paths are under **Details**.
+
+On Windows the game's text is rendered with the system GDI fonts the game
+asks for (height, weight, italic, character set and face), so menus,
+labels and mission text are legible at their requested sizes. `DrawTextA`
+wraps words, aligns and clips text to its rectangle, including the
+tutorial's monochrome mask. No font file from the game is used; other
+builds fall back to the built-in bitmap face.
 
 ## Where the launcher writes
 

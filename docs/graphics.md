@@ -19,7 +19,7 @@ surface on the CPU, pixel by pixel. Nothing of it needs a graphics card.
 That is good news for a recomp: the picture is a rectangle of bytes we can
 take and show in any window, at any size.
 
-## Tutorial text
+## Tutorial text and fonts
 
 The tutorial draws its captions into a top-down monochrome DIB selected into
 a compatible GDI device context. The game composites that mask onto the
@@ -27,10 +27,36 @@ map itself. The runtime keeps the DIB alive across `DeleteDC`, draws the
 text into the selected bitmap, and returns the laid-out height from
 `DrawTextA`. `GdiFlush` succeeds because drawing is synchronous.
 
-The DirectDraw text path used by the menu is separate. A local Windows
-diagnostic run showed the English welcome caption and advanced once, to
-the F1 screen-mode instruction. Finishing the first in-game objective is
-not yet verified.
+The game creates its fonts with `CreateFontIndirectA` or `CreateFontA`.
+On Windows the runtime keeps each LOGFONT (height, weight, italic,
+underline, strike-out, character set, quality and face) and hands the
+selected face to the host GDI (`crates/s3-runtime/src/font_gdi.rs`).
+`GetTextMetricsA`, `GetTextExtentPoint32A` and `GetTextExtentExPointA`
+measure that selected font, and `TextOutA` and `DrawTextA` draw its
+antialiased glyphs. Text is decoded as Windows-1252 so accented letters
+reach GDI as Unicode.
+
+`DrawTextA` now honours the rectangle: `DT_WORDBREAK` wraps at words (and
+breaks a word longer than the line), newlines break lines, `DT_SINGLELINE`,
+`DT_CENTER`, `DT_RIGHT`, `DT_VCENTER`, `DT_BOTTOM`, `DT_CALCRECT`,
+`DT_NOCLIP`, `DT_NOPREFIX` and rectangle clipping are applied, and the
+laid-out height is returned. This works both on the DirectDraw surface and
+on the one-bit DIB. On builds without Windows GDI the runtime keeps the
+bitmap strike (`crates/s3-runtime/src/font_bitmap.rs`) as a fallback; no
+font file from the game is used.
+
+## Window, fullscreen and scaling
+
+The launcher shows the guest's `frame.raw` in its own window. Pressing
+**Play** (or running `s3-launcher play`) enters borderless fullscreen and
+scales the frame with the largest fit that preserves the 4:3 aspect ratio,
+centred in the screen. **F11** toggles fullscreen and windowed mode. In
+fullscreen the Stop, Back and Options controls float over the picture;
+options stay reachable in both modes. Windowed scaling defaults to `fit`;
+`original` still limits a window to 1:1 without scaling up, while
+fullscreen always fits. The frame is filtered sharp by default or smooth
+when chosen in Options. The game's own modes (F1/F2/F3) and widescreen
+layout are still separate runtime work.
 
 ## What the community did
 

@@ -28,6 +28,8 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("dinput.rs", include_str!("../../s3-runtime/src/dinput.rs")),
     ("dinput_table.rs", include_str!("../../s3-runtime/src/dinput_table.rs")),
     ("font.rs", include_str!("../../s3-runtime/src/font.rs")),
+    ("font_bitmap.rs", include_str!("../../s3-runtime/src/font_bitmap.rs")),
+    ("font_gdi.rs", include_str!("../../s3-runtime/src/font_gdi.rs")),
     ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
     ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
     ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
@@ -346,10 +348,10 @@ s3-runtime = {{ path = "runtime" }}
 s3-core = {{ path = "core" }}{}
 
 [profile.release]
-opt-level = 2
-
-[profile.release.package.s3-runtime]
 opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
 "#,
         members.join(", "),
         deps

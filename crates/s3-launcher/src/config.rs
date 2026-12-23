@@ -19,7 +19,7 @@ impl Settings {
             ui_language: "en".to_string(),
             game_language: "en".to_string(),
             game_folder: String::new(),
-            screen_scale: "original".into(),
+            screen_scale: "fit".into(),
             screen_filter: "sharp".into(),
         }
     }
@@ -130,6 +130,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
+        assert_eq!(Settings::default().screen_scale, "fit");
         let dir = std::env::temp_dir().join("s3-settings-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.toml");

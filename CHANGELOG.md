@@ -2,6 +2,39 @@
 
 ## Not released yet
 
+- The translated game is built with `opt-level = 3`, thin LTO, one
+  codegen unit and `panic = "abort"`, and the hot runtime helpers
+  (memory, registers, arithmetic and flags) are inlined with cold error
+  reporting kept out of line. On the test machine the active tutorial
+  probe rose from about 12 to 37-41 fps (360 frames: from 29.5 s to
+  8.9-9.8 s, about 3x); see `docs/roadmap.md` entry 86. Build time is
+  about 10 minutes on the test machine, and the binary is 61.7 MB
+  instead of 37.1 MB. Tests cover the cold memory and stack stops:
+  168 tests (17 launcher, 17 recompiler, 133 runtime unit and one
+  integration).
+- The launcher opens the game in borderless fullscreen when Play is
+  pressed (and for `play`), scales the frame to fit the screen while
+  preserving the aspect ratio, and returns to the windowed launcher on
+  Stop, Back or when the game exits. `F11` toggles fullscreen and
+  windowed mode; Stop, Back and Options remain reachable from the
+  floating controls in fullscreen. `screen_scale` now defaults to `fit`
+  and fullscreen always fits even if `original` was chosen. Tests cover
+  fit/aspect in fullscreen and windowed mode, F11, and scaled click
+  coordinates (`crates/s3-launcher/src/gui.rs`).
+- Text is rendered with the system GDI fonts the game requests on Windows
+  (`crates/s3-runtime/src/font_gdi.rs`): `CreateFontIndirectA` and
+  `CreateFontA` keep height, weight, italic, charset and face;
+  `SelectObject` tracks the font per device context;
+  `GetTextMetricsA`, `GetTextExtentPoint32A` and `GetTextExtentExPointA`
+  measure the selected font; `TextOutA` and `DrawTextA` draw antialiased
+  glyphs into the colour surface or the one-bit tutorial DIB. `DrawTextA`
+  now honours `DT_WORDBREAK`, newlines, `DT_SINGLELINE`, horizontal and
+  vertical alignment, `DT_CALCRECT`, `DT_NOCLIP`, `DT_NOPREFIX` and
+  rectangle clipping, and Windows-1252 accents decode to Unicode.
+  `crates/s3-runtime/src/font_bitmap.rs` remains the fallback on builds
+  without Windows GDI. Unit tests cover wrapping, alignment, metrics,
+  accents and clipping on the surface and the monochrome DIB. No font file
+  of the game is used.
 - The bench gains the `dot` command: it finds the leftmost small group
   of pixels of a colour inside a rectangle and clicks it, for the green
   and yellow placement dots of the building modes (tested in

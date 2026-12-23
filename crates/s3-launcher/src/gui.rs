@@ -113,6 +113,26 @@ fn mouse_command(pressed: bool, number: usize, pos: egui::Pos2, rect: egui::Rect
     format!("{action} {number} {x} {y}\n")
 }
 
+/// The rectangle of the game picture inside an area, keeping its aspect.
+/// Fullscreen always uses the largest fit, even when windowed `original` is set.
+fn game_rect(
+    area: egui::Rect,
+    size: (usize, usize),
+    mode: &str,
+    fullscreen: bool,
+) -> (egui::Rect, f32) {
+    if size.0 == 0 || size.1 == 0 || area.width() <= 0.0 || area.height() <= 0.0 {
+        return (area, 1.0);
+    }
+    let fit = (area.width() / size.0 as f32).min(area.height() / size.1 as f32);
+    let scale = if fullscreen || mode == "fit" { fit } else { fit.min(1.0) };
+    let rect = egui::Rect::from_center_size(
+        area.center(),
+        egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
+    );
+    (rect, scale.max(0.0001))
+}
+
 fn options_button_rect(game: egui::Rect) -> egui::Rect {
     let width = game.width().min(104.0);
     let height = game.height().min(28.0);
@@ -121,12 +141,22 @@ fn options_button_rect(game: egui::Rect) -> egui::Rect {
     egui::Rect::from_min_size(egui::pos2(right - width, top), egui::vec2(width, height))
 }
 
+#[cfg(test)]
 fn send_game_button(
     game: egui::Rect, options: egui::Rect, options_open: bool,
     position: egui::Pos2, pressed: bool, already_down: bool,
 ) -> bool {
+    send_game_button_in(game, &[options], options_open, position, pressed, already_down)
+}
+
+fn send_game_button_in(
+    game: egui::Rect, controls: &[egui::Rect], options_open: bool,
+    position: egui::Pos2, pressed: bool, already_down: bool,
+) -> bool {
     if pressed {
-        !options_open && game.contains(position) && !options.contains(position)
+        !options_open
+            && game.contains(position)
+            && !controls.iter().any(|control| control.contains(position))
     } else {
         already_down
     }
@@ -220,6 +250,7 @@ pub struct Launcher {
     /// The game that runs, when there is one.
     game: Option<Game>,
     game_options: bool,
+    fullscreen: bool,
     logo: Option<egui::TextureHandle>,
 }
 
@@ -404,6 +435,7 @@ impl Launcher {
             settings,
             game: None,
             game_options: false,
+            fullscreen: false,
             logo: None,
         }
     }
@@ -586,7 +618,7 @@ impl Launcher {
     }
 
     /// Starts the translated game and shows what it says.
-    fn play(&mut self) {
+    fn play(&mut self, ctx: &egui::Context) {
         let language = self.language.clone();
         let game = match copy::locate(self.folder()) {
             Ok(game) => game,
@@ -652,6 +684,20 @@ impl Launcher {
         let message = i18n::t(&language, "gui_starting").to_string();
         self.status = message.clone();
         self.log(message);
+        self.set_fullscreen(ctx, true);
+    }
+
+    /// Turns the borderless fullscreen of the game window on or off.
+    fn set_fullscreen(&mut self, ctx: &egui::Context, on: bool) {
+        if self.fullscreen == on {
+            return;
+        }
+        self.fullscreen = on;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(!on));
+        if !on {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(960.0, 680.0)));
+        }
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
@@ -706,6 +752,9 @@ impl Launcher {
     /// The window of the game: the picture it draws and what the player
     /// does with the mouse and with the keys.
     fn draw_game(&mut self, ctx: &egui::Context) {
+        if ctx.input(|input| input.key_pressed(egui::Key::F11)) {
+            self.set_fullscreen(ctx, !self.fullscreen);
+        }
         let language = self.language.clone();
         let tr = move |key: &str| i18n::t(&language, key).to_string();
         let stop_label = tr("gui_stop");
@@ -722,6 +771,9 @@ impl Launcher {
             .is_some();
         if finished {
             self.stop_game();
+            self.set_fullscreen(ctx, false);
+            ctx.request_repaint();
+            return;
         }
 
         // The picture of the screen of the game, when it is new.
@@ -739,24 +791,50 @@ impl Launcher {
             }
         }
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(DARKEST).inner_margin(egui::Margin::symmetric(8, 8)))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button(stop_label).clicked() {
-                        stop = true;
-                    }
-                    if ui.button(back_label).clicked() {
-                        back = true;
-                    }
-                    if let Some(logo) = &self.logo {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            show_logo(ui, logo, egui::vec2(74.0, 40.0));
-                        });
-                    }
+        // The toolbar is part of the window when windowed; in fullscreen the
+        // picture takes the whole screen and the controls float over it.
+        if !self.fullscreen {
+            egui::TopBottomPanel::top("game-toolbar")
+                .frame(
+                    egui::Frame::new()
+                        .fill(PANEL)
+                        .inner_margin(egui::Margin::symmetric(8, 4)),
+                )
+                .show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        if ui.button(stop_label.clone()).clicked() {
+                            stop = true;
+                        }
+                        if ui.button(back_label.clone()).clicked() {
+                            back = true;
+                        }
+                        if let Some(logo) = &self.logo {
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                show_logo(ui, logo, egui::vec2(74.0, 40.0));
+                            });
+                        }
+                    });
                 });
-                ui.add_space(4.0);
-                let available = ui.available_size();
+        }
+
+        let mut picture_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::ZERO);
+        let mut scale = 1.0f32;
+        let mut dimensions = (0usize, 0usize);
+        let mut painted = false;
+        let mut controls: Vec<egui::Rect> = Vec::new();
+
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(egui::Color32::BLACK)
+                    .inner_margin(if self.fullscreen {
+                        egui::Margin::same(0)
+                    } else {
+                        egui::Margin::symmetric(4, 4)
+                    }),
+            )
+            .show(ctx, |ui| {
+                let available = ui.available_rect_before_wrap();
                 if let Some(logo) = &self.logo {
                     let brand_time = self
                         .building_since
@@ -764,8 +842,15 @@ impl Launcher {
                     let waiting = self.game.as_ref().is_some_and(|game| game.texture.is_none());
                     if waiting || brand_time.is_some() {
                         ui.vertical_centered(|ui| {
-                            ui.add_space((available.y * 0.1).max(0.0));
-                            show_logo(ui, logo, egui::vec2(available.x.min(460.0), (available.y * 0.7).max(1.0)));
+                            ui.add_space((available.height() * 0.1).max(0.0));
+                            show_logo(
+                                ui,
+                                logo,
+                                egui::vec2(
+                                    available.width().min(460.0),
+                                    (available.height() * 0.7).max(1.0),
+                                ),
+                            );
                             if waiting {
                                 ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
                             }
@@ -783,64 +868,115 @@ impl Launcher {
                     ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
                     return;
                 }
-                let fit = (available.x / width as f32).min(available.y / height as f32);
-                let scale = if self.settings.screen_scale == "fit" { fit } else { fit.min(1.0) };
-                let size = egui::vec2(width as f32 * scale, height as f32 * scale);
-                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+                let (rect, game_scale) = game_rect(
+                    available,
+                    (width, height),
+                    &self.settings.screen_scale,
+                    self.fullscreen,
+                );
+                picture_rect = rect;
+                scale = game_scale;
+                dimensions = (width, height);
                 if let Some(game) = self.game.as_ref() {
                     if let Some(texture) = &game.texture {
-                        ui.painter()
-                            .image(
-                                texture.id(),
-                                rect,
-                                egui::Rect::from_min_max(
-                                    egui::pos2(0.0, 0.0),
-                                    egui::pos2(1.0, 1.0),
-                                ),
-                                egui::Color32::WHITE,
-                            );
+                        ui.painter().image(
+                            texture.id(),
+                            rect,
+                            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                            egui::Color32::WHITE,
+                        );
                     }
                 }
-                let control = options_button_rect(rect);
-                if ui.put(control, egui::Button::new(tr("game_options"))).clicked() {
-                    self.game_options = true;
-                    blocked = true;
-                }
-
-                // Where the mouse is, in the place of the game. The
-                // place is written only when it changes.
-                if let Some(pointer) = response.hover_pos().filter(|pos| !blocked && !control.contains(*pos)) {
-                    let x = ((pointer.x - rect.min.x) / scale).round() as i32;
-                    let y = ((pointer.y - rect.min.y) / scale).round() as i32;
-                    let x = x.clamp(0, width as i32 - 1);
-                    let y = y.clamp(0, height as i32 - 1);
-                    let changed = self.game.as_ref().map(|game| game.mouse != (x, y)).unwrap_or(true);
-                    if changed {
-                        if let Some(game) = self.game.as_mut() {
-                            game.mouse = (x, y);
-                        }
-                        self.write_input(&format!("m {x} {y}\n"));
+                if !self.fullscreen {
+                    let control = options_button_rect(rect);
+                    if ui.put(control, egui::Button::new(tr("game_options"))).clicked() {
+                        self.game_options = true;
+                        blocked = true;
                     }
+                    controls.push(control);
                 }
-                // The buttons of the mouse.
-                for event in ctx.input(|input| input.events.clone()) {
-                    if let egui::Event::PointerButton { pos, button, pressed, .. } = event {
-                        let number = match button {
-                            egui::PointerButton::Primary => 1,
-                            egui::PointerButton::Secondary => 2,
-                            egui::PointerButton::Middle => 3,
-                            _ => continue,
-                        };
-                        let Some(game) = self.game.as_mut() else { continue };
-                        let slot = &mut game.mouse_down[number - 1];
-                        if !send_game_button(rect, control, blocked, pos, pressed, *slot) {
-                            continue;
-                        }
-                        *slot = pressed;
-                        self.write_input(&mouse_command(pressed, number, pos, rect, (width, height)));
-                    }
-                }
+                painted = true;
             });
+
+        if self.fullscreen && painted {
+            let position = ctx.screen_rect().min + egui::vec2(8.0, 8.0);
+            egui::Area::new(egui::Id::new("trivarda-game-controls"))
+                .fixed_pos(position)
+                .order(egui::Order::Foreground)
+                .show(ctx, |ui| {
+                    egui::Frame::new()
+                        .fill(egui::Color32::from_black_alpha(184))
+                        .corner_radius(4.0)
+                        .inner_margin(egui::Margin::symmetric(6, 4))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                let stop_button = ui.button(stop_label.clone());
+                                controls.push(stop_button.rect);
+                                if stop_button.clicked() {
+                                    stop = true;
+                                }
+                                let back_button = ui.button(back_label.clone());
+                                controls.push(back_button.rect);
+                                if back_button.clicked() {
+                                    back = true;
+                                }
+                                let options_button = ui.button(tr("game_options"));
+                                controls.push(options_button.rect);
+                                if options_button.clicked() {
+                                    self.game_options = true;
+                                    blocked = true;
+                                }
+                            });
+                        });
+                });
+        }
+
+        if painted {
+            if let Some(pointer) = ctx
+                .input(|input| input.pointer.hover_pos())
+                .filter(|pos| {
+                    !blocked
+                        && picture_rect.contains(*pos)
+                        && !controls.iter().any(|control| control.contains(*pos))
+                })
+            {
+                let x = ((pointer.x - picture_rect.min.x) / scale).round() as i32;
+                let y = ((pointer.y - picture_rect.min.y) / scale).round() as i32;
+                let x = x.clamp(0, dimensions.0 as i32 - 1);
+                let y = y.clamp(0, dimensions.1 as i32 - 1);
+                let changed = self.game.as_ref().map(|game| game.mouse != (x, y)).unwrap_or(true);
+                if changed {
+                    if let Some(game) = self.game.as_mut() {
+                        game.mouse = (x, y);
+                    }
+                    self.write_input(&format!("m {x} {y}\n"));
+                }
+            }
+            // The buttons of the mouse.
+            for event in ctx.input(|input| input.events.clone()) {
+                if let egui::Event::PointerButton { pos, button, pressed, .. } = event {
+                    let number = match button {
+                        egui::PointerButton::Primary => 1,
+                        egui::PointerButton::Secondary => 2,
+                        egui::PointerButton::Middle => 3,
+                        _ => continue,
+                    };
+                    let Some(game) = self.game.as_mut() else { continue };
+                    let slot = &mut game.mouse_down[number - 1];
+                    if !send_game_button_in(picture_rect, &controls, blocked, pos, pressed, *slot) {
+                        continue;
+                    }
+                    *slot = pressed;
+                    self.write_input(&mouse_command(
+                        pressed,
+                        number,
+                        pos,
+                        picture_rect,
+                        dimensions,
+                    ));
+                }
+            }
+        }
 
         if self.game_options {
             let mut open = true;
@@ -858,6 +994,9 @@ impl Launcher {
         // before the options panel opened.
         for event in ctx.input(|input| input.events.clone()) {
             if let egui::Event::Key { key, pressed, .. } = event {
+                if key == egui::Key::F11 {
+                    continue;
+                }
                 let Some(code) = virtual_key(key) else { continue };
                 let Some(game) = self.game.as_mut() else { continue };
                 let slot = &mut game.keys_down[code as usize];
@@ -869,11 +1008,11 @@ impl Launcher {
             }
         }
 
-        if stop {
+        if stop || back {
             self.stop_game();
-        }
-        if back {
-            self.stop_game();
+            if self.fullscreen {
+                self.set_fullscreen(ctx, false);
+            }
         }
     }
 
@@ -992,7 +1131,7 @@ impl Launcher {
                 ui.add_enabled_ui(!self.busy, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         if play_button(ui, play_label).clicked() {
-                            self.play();
+                            self.play(ui.ctx());
                         }
                         if ui.button(check_label).clicked() {
                             self.check();
@@ -1155,16 +1294,21 @@ impl eframe::App for Launcher {
 
 /// Opens the window of the launcher.
 pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size([960.0, 680.0]);
+    if play {
+        viewport = viewport.with_fullscreen(true).with_decorations(false);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 680.0]),
+        viewport,
         ..Default::default()
     };
     let title = i18n::t(&settings.ui_language, "gui_title").to_string();
     eframe::run_native(&title, options, Box::new(move |cc| {
         let mut launcher = Launcher::new(settings, data_dir);
         launcher.logo = logo_texture(&cc.egui_ctx);
+        launcher.fullscreen = play;
         if play {
-            launcher.play();
+            launcher.play(&cc.egui_ctx);
         }
         Ok(Box::new(launcher))
     }))
@@ -1296,6 +1440,76 @@ mod tests {
         let rect = egui::Rect::from_min_size(egui::pos2(20.0, 60.0), egui::vec2(400.0, 300.0));
         assert_eq!(mouse_command(true, 1, egui::pos2(103.0, 77.0), rect, (800, 600)), "d 1 166 34\n");
         assert_eq!(mouse_command(false, 1, egui::pos2(421.0, 400.0), rect, (800, 600)), "u 1 799 599\n");
+    }
+
+    #[test]
+    fn fullscreen_and_fit_scale_the_picture_without_distorting_it() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
+        let (full, scale) = game_rect(screen, (640, 480), "original", true);
+        assert!(scale > 1.0, "fullscreen scales up even when original is configured");
+        assert!((full.width() / full.height() - 4.0 / 3.0).abs() < 0.001);
+        assert!((full.height() - 1080.0).abs() < 0.01);
+        assert!((full.center() - screen.center()).length() < 0.01);
+
+        let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0));
+        let (original, original_scale) = game_rect(window, (640, 480), "original", false);
+        assert!((original_scale - 1.0).abs() < 0.001, "original never scales up in a window");
+        assert!((original.width() - 640.0).abs() < 0.01);
+        let (fit, fit_scale) = game_rect(window, (640, 480), "fit", false);
+        assert!(fit_scale > 1.0);
+        assert!((fit.height() - 680.0).abs() < 0.01);
+        assert!((fit.width() / fit.height() - 4.0 / 3.0).abs() < 0.001);
+        assert!((fit.center() - window.center()).length() < 0.01);
+    }
+
+    #[test]
+    fn f11_toggles_the_game_fullscreen_state() {
+        let ctx = egui::Context::default();
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        #[cfg(windows)]
+        let child = Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        #[cfg(not(windows))]
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        launcher.game = Some(Game {
+            child,
+            texture: None,
+            size: (640, 480),
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::F11,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0))),
+                events: vec![key(true), key(false)],
+                ..Default::default()
+            },
+            |ctx| launcher.draw_game(ctx),
+        );
+        assert!(launcher.fullscreen);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0))),
+                events: vec![key(true), key(false)],
+                ..Default::default()
+            },
+            |ctx| launcher.draw_game(ctx),
+        );
+        assert!(!launcher.fullscreen);
+        launcher.stop_game();
     }
 
     #[test]

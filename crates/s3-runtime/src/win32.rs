@@ -1088,13 +1088,73 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         },
         // The drawing of the window.
         ("gdi32.dll", "CreateCompatibleDC") => cpu.ddraw.memory_dc(),
+        ("gdi32.dll", "CreateFontIndirectA") => {
+            let spec = if args[0] != 0 && cpu.mem.is_readable(args[0], 60) {
+                crate::font::Font::from_logfont(&cpu.mem.read_bytes(args[0], 60))
+            } else {
+                None
+            }
+            .unwrap_or_default();
+            if trace_wanted("gdi32.dll", "CreateFontIndirectA") {
+                eprintln!("font indirect {spec:?}");
+            }
+            cpu.ddraw.new_font(spec)
+        }
+        ("gdi32.dll", "CreateFontA") => {
+            let face = if args[13] != 0 {
+                let bytes = cstr_bytes(cpu, args[13], 32);
+                crate::font::decode_ansi(&bytes)
+            } else {
+                String::new()
+            };
+            let spec = crate::font::Font {
+                height: args[0] as i32,
+                width: args[1] as i32,
+                weight: args[4],
+                italic: args[5] != 0,
+                underline: args[6] != 0,
+                strike_out: args[7] != 0,
+                charset: args[8] as u8,
+                quality: args[11] as u8,
+                face: if face.trim().is_empty() {
+                    "Arial".to_string()
+                } else {
+                    face
+                },
+            };
+            if trace_wanted("gdi32.dll", "CreateFontA") {
+                eprintln!("font create {spec:?}");
+            }
+            cpu.ddraw.new_font(spec)
+        }
         ("gdi32.dll", "SelectObject") => {
             if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
                 if cpu.ddraw.dibs.contains_key(&args[1]) {
                     return dc.bitmap.replace(args[1]).unwrap_or(0x0000_4000);
                 }
+                if cpu.ddraw.fonts.contains_key(&args[1]) || args[1] == 0x0000_4000 {
+                    let selected = if args[1] == 0x0000_4000 {
+                        None
+                    } else {
+                        Some(args[1])
+                    };
+                    let previous = dc.font;
+                    dc.font = selected;
+                    return previous.unwrap_or(0x0000_4000);
+                }
+                return 0x0000_4000;
             }
-            // Font selection does not replace the bitmap.
+            // A font selected into a surface or window device context.
+            if cpu.ddraw.fonts.contains_key(&args[1]) || args[1] == 0x0000_4000 {
+                let selected = if args[1] == 0x0000_4000 {
+                    None
+                } else {
+                    Some(args[1])
+                };
+                let previous = cpu.ddraw.text_font;
+                cpu.ddraw.text_font = selected;
+                return previous.unwrap_or(0x0000_4000);
+            }
             0x0000_4000
         }
         ("gdi32.dll", "DeleteDC") => {
@@ -1103,11 +1163,22 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         }
         ("gdi32.dll", "DeleteObject") => {
             cpu.ddraw.dibs.remove(&args[0]);
+            cpu.ddraw.fonts.remove(&args[0]);
             1
         }
         ("gdi32.dll", "GetStockObject")
-        | ("gdi32.dll", "CreatePen") | ("gdi32.dll", "CreateFontIndirectA")
-        | ("gdi32.dll", "CreateFontA") | ("gdi32.dll", "CreateRectRgn") => 0x0000_4000,
+        | ("gdi32.dll", "CreatePen") | ("gdi32.dll", "CreateRectRgn") => 0x0000_4000,
+        ("gdi32.dll", "GetCurrentObject") => {
+            if args[1] == 6 {
+                if let Some(dc) = cpu.ddraw.memory_dcs.get(&args[0]) {
+                    dc.font.unwrap_or(0x0000_4000)
+                } else {
+                    cpu.ddraw.text_font.unwrap_or(0x0000_4000)
+                }
+            } else {
+                0x0000_4000
+            }
+        }
         ("gdi32.dll", "GetDeviceCaps") => match args[1] {
             0 => cpu.ddraw.width,
             1 => cpu.ddraw.height,
@@ -1119,12 +1190,38 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             _ => 0,
         },
         ("gdi32.dll", "GetTextMetricsA") => {
-            // The height of the font, the one the text is centred with in
-            // the boxes of the game.
+            // The metrics of the selected font, the one the game lays out
+            // and centres its text with.
             if args[1] != 0 {
-                cpu.mem.write_u32(args[1], crate::ddraw::FONT_LINE_HEIGHT);
-                cpu.mem.write_u32(args[1] + 4, crate::ddraw::FONT_LINE_HEIGHT);
-                cpu.mem.write_u32(args[1] + 8, 8);
+                let font = font_for_dc(cpu, args[0]);
+                let metrics = crate::font::metrics(&font);
+                for byte in 0..56u32 {
+                    cpu.mem.write_u8(args[1] + byte, 0);
+                }
+                let values = [
+                    metrics.height,
+                    metrics.ascent,
+                    metrics.descent,
+                    metrics.internal_leading,
+                    metrics.external_leading,
+                    metrics.ave_char_width,
+                    metrics.max_char_width,
+                    metrics.weight,
+                    0,
+                    96,
+                    96,
+                ];
+                for (index, value) in values.into_iter().enumerate() {
+                    cpu.mem.write_u32(args[1] + 4 * index as u32, value);
+                }
+                cpu.mem.write_u8(args[1] + 44, 32);
+                cpu.mem.write_u8(args[1] + 45, 255);
+                cpu.mem.write_u8(args[1] + 46, b'?');
+                cpu.mem.write_u8(args[1] + 47, b' ');
+                cpu.mem.write_u8(args[1] + 48, u8::from(metrics.italic));
+                cpu.mem.write_u8(args[1] + 49, u8::from(metrics.underline));
+                cpu.mem.write_u8(args[1] + 50, u8::from(metrics.strike_out));
+                cpu.mem.write_u8(args[1] + 52, metrics.charset);
             }
             1
         }
@@ -1136,8 +1233,10 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 } else {
                     String::new()
                 };
-                cpu.mem.write_u32(args[3], crate::font::text_width(menu_label(&text)));
-                cpu.mem.write_u32(args[3] + 4, 16);
+                let font = font_for_dc(cpu, args[0]);
+                let (width, height) = crate::font::extent(menu_label(&text), &font);
+                cpu.mem.write_u32(args[3], width);
+                cpu.mem.write_u32(args[3] + 4, height);
             }
             1
         }
@@ -1163,12 +1262,15 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             } else {
                 (limit as i32).max(0) as u32
             };
+            let font = font_for_dc(cpu, args[0]);
+            let mut prefix = String::new();
             let mut width = 0u32;
             let mut fitted = 0;
             if count > 0 {
                 for (index, byte) in cpu.mem.read_bytes(text, count as usize).into_iter().enumerate()
                 {
-                    width = width.saturating_add(crate::font::proportional(byte as char).2);
+                    prefix.push_str(&crate::font::decode_ansi(&[byte]));
+                    width = crate::font::text_width(&prefix, &font);
                     if width <= limit {
                         fitted += 1;
                         if advances != 0 {
@@ -1181,8 +1283,20 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                 cpu.mem.write_u32(fit, fitted);
             }
             cpu.mem.write_u32(size, width);
-            cpu.mem.write_u32(size + 4, 16);
+            cpu.mem.write_u32(size + 4, crate::font::metrics(&font).height);
             1
+        }
+        ("gdi32.dll", "SetBkMode") => {
+            if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
+                return std::mem::replace(&mut dc.bk_mode, args[1]);
+            }
+            std::mem::replace(&mut cpu.ddraw.bk_mode, args[1])
+        }
+        ("gdi32.dll", "SetBkColor") => {
+            if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
+                return std::mem::replace(&mut dc.bk_colour, args[1]);
+            }
+            std::mem::replace(&mut cpu.ddraw.bk_colour, args[1])
         }
         ("gdi32.dll", "SetTextColor") => {
             if let Some(dc) = cpu.ddraw.memory_dcs.get_mut(&args[0]) {
@@ -1206,25 +1320,51 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             let length = args[2] as i32;
             if args[1] != 0 && args[3] != 0 && length != 0 {
                 let bytes = if length < 0 {
-                    cpu.mem.read_cstr(args[1], 512).into_bytes()
+                    cstr_bytes(cpu, args[1], 512)
                 } else {
                     cpu.mem.read_bytes(args[1], length.min(1024) as usize)
                 };
                 let text = text_of(bytes);
-                let left = cpu.mem.read_u32(args[3]) as i32;
-                let top = cpu.mem.read_u32(args[3] + 4) as i32;
+                let rect = [
+                    cpu.mem.read_u32(args[3]) as i32,
+                    cpu.mem.read_u32(args[3] + 4) as i32,
+                    cpu.mem.read_u32(args[3] + 8) as i32,
+                    cpu.mem.read_u32(args[3] + 12) as i32,
+                ];
+                let flags = args[4];
                 if cpu.ddraw.memory_dcs.contains_key(&args[0]) {
-                    let right = cpu.mem.read_u32(args[3] + 8) as i32;
-                    let bottom = cpu.mem.read_u32(args[3] + 12) as i32;
-                    if let Some(height) = crate::ddraw::draw_mono_text(
-                        cpu, args[0], [left, top, right, bottom], &text, args[4],
-                    ) {
+                    if let Some((height, updated)) =
+                        crate::ddraw::draw_mono_text(cpu, args[0], rect, &text, flags)
+                    {
+                        if flags & crate::font::DT_CALCRECT != 0 {
+                            write_rect(
+                                cpu,
+                                args[3],
+                                updated[0] as u32,
+                                updated[1] as u32,
+                                updated[2] as u32,
+                                updated[3] as u32,
+                            );
+                        }
                         return height;
                     }
+                    crate::ddraw::draw_text(cpu, rect[0], rect[1], menu_label(&text));
+                    return 0;
                 }
-                crate::ddraw::draw_text(cpu, left, top, menu_label(&text));
+                let (height, updated) =
+                    crate::ddraw::draw_text_surface(cpu, rect, menu_label(&text), flags);
+                if flags & crate::font::DT_CALCRECT != 0 {
+                    write_rect(
+                        cpu,
+                        args[3],
+                        updated[0] as u32,
+                        updated[1] as u32,
+                        updated[2] as u32,
+                        updated[3] as u32,
+                    );
+                }
+                return height;
             }
-            // Nothing on the screen is moved by it.
             0
         }
         ("gdi32.dll", "CreateDIBSection") => {
@@ -1593,11 +1733,29 @@ fn menu_label(text: &str) -> &str {
 }
 
 fn text_of(bytes: Vec<u8>) -> String {
+    crate::font::decode_ansi(&bytes)
+}
+
+/// The font selected into a memory device context, or the surface one.
+fn font_for_dc(cpu: &Cpu, dc: u32) -> crate::font::Font {
+    if let Some(memory) = cpu.ddraw.memory_dcs.get(&dc) {
+        cpu.ddraw.font_of(memory.font)
+    } else {
+        cpu.ddraw.font_of(cpu.ddraw.text_font)
+    }
+}
+
+/// The bytes of a string of the game up to its terminator.
+fn cstr_bytes(cpu: &Cpu, pointer: u32, max: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for index in 0..max {
+        let byte = cpu.mem.read_u8(pointer + index as u32);
+        if byte == 0 {
+            break;
+        }
+        bytes.push(byte);
+    }
     bytes
-        .into_iter()
-        .take_while(|byte| *byte != 0)
-        .map(|byte| byte as char)
-        .collect()
 }
 
 /// Writes a rectangle: left, top, right and bottom.
@@ -3001,6 +3159,7 @@ mod tests {
         // device, the second is where the game reads the metrics.
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let metrics = 0x0050_2000;
+        let expected = crate::font::metrics(&crate::font::Font::default());
         assert_eq!(
             dispatch(
                 &mut cpu,
@@ -3011,9 +3170,23 @@ mod tests {
             ),
             1
         );
-        assert_eq!(cpu.mem.read_u32(metrics), 16);
-        assert_eq!(cpu.mem.read_u32(metrics + 4), 16);
-        assert_eq!(cpu.mem.read_u32(metrics + 8), 8);
+        assert_eq!(cpu.mem.read_u32(metrics), expected.height);
+        assert_eq!(cpu.mem.read_u32(metrics + 4), expected.ascent);
+        assert_eq!(cpu.mem.read_u32(metrics + 8), expected.descent);
+
+        // A larger font the game asks for gives larger metrics.
+        let logfont = cpu.mem.alloc(60);
+        cpu.mem.write_u32(logfont, (-28_i32) as u32);
+        cpu.mem.write_u32(logfont + 16, 700);
+        let bytes = b"Arial\0";
+        for (index, byte) in bytes.iter().enumerate() {
+            cpu.mem.write_u8(logfont + 28 + index as u32, *byte);
+        }
+        let font = dispatch(&mut cpu, "gdi32.dll", "CreateFontIndirectA", &[logfont], 0);
+        assert_ne!(font, 0);
+        dispatch(&mut cpu, "gdi32.dll", "SelectObject", &[0x0001_0001, font], 0);
+        dispatch(&mut cpu, "gdi32.dll", "GetTextMetricsA", &[0x0001_0001, metrics], 0);
+        assert!(cpu.mem.read_u32(metrics) > expected.height);
     }
 
     #[test]
@@ -3033,8 +3206,9 @@ mod tests {
             ),
             1
         );
-        assert_eq!(cpu.mem.read_u32(size), crate::font::text_width("Hello"));
-        assert_eq!(cpu.mem.read_u32(size + 4), 16);
+        let (width, height) = crate::font::extent("Hello", &crate::font::Font::default());
+        assert_eq!(cpu.mem.read_u32(size), width);
+        assert_eq!(cpu.mem.read_u32(size + 4), height);
     }
 
     #[test]
@@ -3044,7 +3218,8 @@ mod tests {
         let fit = 0x0050_2200;
         let dx = 0x0050_2300;
         let size = 0x0050_2400;
-        let limit = crate::font::text_width("Wi");
+        let font = crate::font::Font::default();
+        let limit = crate::font::text_width("Wi", &font);
         cpu.mem.write_u32(dx + 8, 999);
         assert_eq!(
             dispatch(
@@ -3057,11 +3232,11 @@ mod tests {
             1
         );
         assert_eq!(cpu.mem.read_u32(fit), 2);
-        assert_eq!(cpu.mem.read_u32(dx), crate::font::text_width("W"));
+        assert_eq!(cpu.mem.read_u32(dx), crate::font::text_width("W", &font));
         assert_eq!(cpu.mem.read_u32(dx + 4), limit);
         assert_eq!(cpu.mem.read_u32(dx + 8), 999);
-        assert_eq!(cpu.mem.read_u32(size), crate::font::text_width("Wii"));
-        assert_eq!(cpu.mem.read_u32(size + 4), 16);
+        assert_eq!(cpu.mem.read_u32(size), crate::font::text_width("Wii", &font));
+        assert_eq!(cpu.mem.read_u32(size + 4), crate::font::metrics(&font).height);
 
         assert_eq!(
             dispatch(
@@ -3511,16 +3686,80 @@ mod tests {
         assert_ne!(dc,0);
         assert_ne!(dispatch(&mut cpu,"gdi32.dll","SelectObject",&[dc,bitmap],0),0);
         dispatch(&mut cpu,"gdi32.dll","SetTextColor",&[dc,0x00ff_ffff],0);
-        let height=dispatch(&mut cpu,"user32.dll","DrawTextA",&[dc,text,3,rect,0x20],0);
-        assert_eq!(height, crate::ddraw::FONT_LINE_HEIGHT * 2, "height includes both wrapped lines");
-        let mask=cpu.mem.read_bytes(bits,320);
-        assert!(mask[..128].chunks_exact(8).any(|line| line[0] != 0));
-        assert!(mask[128..256].chunks_exact(8).any(|line| line[0] != 0));
-        assert!(mask.chunks_exact(8).all(|line| line[1..].iter().all(|b|*b==0)), "RECT clipping and row padding");
-        assert!(mask.chunks_exact(8).all(|line| line[5..].iter().all(|b|*b==0)),
+        let font = crate::font::Font::default();
+        let layout = crate::font::layout_in_rect(
+            "A A",
+            &font,
+            [0, 0, 8, 40],
+            crate::font::DT_WORDBREAK,
+        );
+        assert_eq!(layout.lines.len(), 2);
+        let height = dispatch(&mut cpu, "user32.dll", "DrawTextA", &[dc, text, 3, rect, 0x10], 0);
+        assert_eq!(height, layout.lines_height, "height includes both wrapped lines");
+        let mask = cpu.mem.read_bytes(bits, 320);
+        let step = (crate::font::metrics(&font).height
+            + crate::font::metrics(&font).external_leading)
+            .max(1);
+        let has_ink = |mut rows: std::ops::Range<u32>| {
+            rows.any(|row| {
+                let start = (row * 8) as usize;
+                mask.get(start..start + 8)
+                    .is_some_and(|line| line.iter().any(|b| *b != 0))
+            })
+        };
+        assert!(has_ink(0..step));
+        assert!(has_ink(step..step * 2));
+        assert!(mask.chunks_exact(8).all(|line| line[1..].iter().all(|b| *b == 0)),
+            "RECT clipping and row padding");
+        assert!(mask.chunks_exact(8).all(|line| line[5..].iter().all(|b| *b == 0)),
             "DWORD row padding is untouched");
-        assert_eq!(dispatch(&mut cpu,"gdi32.dll","DeleteDC",&[dc],0),1);
-        assert_eq!(cpu.mem.read_bytes(bits,320),mask,"deleting DC must not delete selected bitmap");
+        assert_eq!(dispatch(&mut cpu, "gdi32.dll", "DeleteDC", &[dc], 0), 1);
+        assert_eq!(cpu.mem.read_bytes(bits, 320), mask, "deleting DC must not delete selected bitmap");
+    }
+
+    #[test]
+    fn drawtext_on_the_surface_wraps_and_clips_to_its_rectangle() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let width = 80u32;
+        let height = 40u32;
+        let frame = cpu.mem.alloc(width * height * 2);
+        cpu.ddraw.surfaces.push(crate::ddraw::Surface {
+            address: frame,
+            width,
+            height,
+            bpp: 16,
+            pitch: width * 2,
+            primary: true,
+        });
+        cpu.ddraw.dc_surface = Some(0);
+        cpu.ddraw.text_color = 0x00FF_FFFF;
+        let message = "one two three four five six seven eight nine ten";
+        let text = cpu.mem.alloc_string(message);
+        let rect = cpu.mem.alloc(16);
+        for (index, value) in [10i32, 5, 60, 35].into_iter().enumerate() {
+            cpu.mem.write_u32(rect + index as u32 * 4, value as u32);
+        }
+        let flags = crate::font::DT_WORDBREAK | crate::font::DT_CENTER;
+        let drawn = dispatch(
+            &mut cpu,
+            "user32.dll",
+            "DrawTextA",
+            &[0x0001_0001, text, message.len() as u32, rect, flags],
+            0,
+        );
+        assert!(drawn > 0);
+        let mut inside = false;
+        for y in 0..height {
+            for x in 0..width {
+                let pixel = cpu.mem.read_u16(frame + (y * width + x) * 2);
+                let inside_rect = x >= 10 && x < 60 && y >= 5 && y < 35;
+                if pixel != 0 {
+                    assert!(inside_rect, "ink outside the rectangle at {x},{y}");
+                    inside = true;
+                }
+            }
+        }
+        assert!(inside, "the text drew no pixel");
     }
 
     #[test]

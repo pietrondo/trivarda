@@ -9,8 +9,26 @@ saved in the local `settings.toml`. The two language choices are independent.
 | --- | --- | --- |
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
 | `game_language` | `en`, `it` | At the next launch; see the scope below |
-| `screen_scale` | `original`, `fit` | Live; both preserve the aspect ratio |
+| `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
+
+In the game view, **Play** opens the game in borderless fullscreen.
+**F11** toggles fullscreen and windowed mode. **Stop the game**, **Back to
+the launcher** and **Options** stay reachable from the floating controls
+in fullscreen; Options also opens from the top right in the window.
+
+## Text and fonts
+
+On Windows the runtime renders text with the host GDI using the font the
+game requested through `CreateFontIndirectA`/`CreateFontA` (height,
+weight, italic, underline, strike-out, character set and face), rather
+than a fixed eight-pixel table. `GetTextMetricsA`, `GetTextExtentPoint32A`,
+`GetTextExtentExPointA`, `TextOutA` and `DrawTextA` all use the selected
+font. `DrawTextA` respects its rectangle, word wrapping, alignment,
+`DT_CALCRECT`, clipping and the monochrome DIB path, decoding game text
+from Windows-1252 so accents are drawn correctly. Builds without Windows
+GDI keep the built-in bitmap face as fallback. No font file from the game
+is used.
 
 ## Game language scope
 

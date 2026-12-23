@@ -30,10 +30,18 @@ pub struct Ddraw {
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
     pub text_color: u32,
+    /// The font selected in the surface device context.
+    pub text_font: Option<u32>,
+    /// The background mode and colour of the surface device context.
+    pub bk_mode: u32,
+    pub bk_colour: u32,
+    /// The fonts the game created, by their handle.
+    pub fonts: BTreeMap<u32, crate::font::Font>,
     // Known DIB handles; None denotes a bitmap outside our text-mask scope.
     pub(crate) dibs: BTreeMap<u32, Option<MonoDib>>,
     pub(crate) memory_dcs: BTreeMap<u32, MemoryDc>,
     next_memory_dc: u32,
+    next_font: u32,
 }
 
 /// The monochrome text mask the game later composites itself.
@@ -45,12 +53,14 @@ pub(crate) struct MonoDib {
     pub top_down: bool,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct MemoryDc {
     pub bitmap: Option<u32>,
     pub colour: u32,
+    pub font: Option<u32>,
+    pub bk_mode: u32,
+    pub bk_colour: u32,
 }
-
-pub(crate) const FONT_LINE_HEIGHT: u32 = 16;
 
 /// A surface of the game: a rectangle of pixels in the memory of the
 /// guest.
@@ -78,17 +88,45 @@ impl Ddraw {
             frame_path,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
+            text_font: None,
+            bk_mode: 1,
+            bk_colour: 0,
+            fonts: BTreeMap::new(),
             dibs: BTreeMap::new(),
             memory_dcs: BTreeMap::new(),
             next_memory_dc: 0x8000_4000,
+            next_font: 0x9000_0000,
         }
     }
 
     pub(crate) fn memory_dc(&mut self) -> u32 {
         let handle = self.next_memory_dc;
         self.next_memory_dc = self.next_memory_dc.wrapping_add(1);
-        self.memory_dcs.insert(handle, MemoryDc { bitmap: None, colour: 0 });
+        self.memory_dcs.insert(
+            handle,
+            MemoryDc {
+                bitmap: None,
+                colour: 0,
+                font: None,
+                bk_mode: 1,
+                bk_colour: 0,
+            },
+        );
         handle
+    }
+
+    pub(crate) fn new_font(&mut self, font: crate::font::Font) -> u32 {
+        let handle = self.next_font;
+        self.next_font = self.next_font.wrapping_add(1);
+        self.fonts.insert(handle, font);
+        handle
+    }
+
+    pub(crate) fn font_of(&self, handle: Option<u32>) -> crate::font::Font {
+        handle
+            .and_then(|id| self.fonts.get(&id))
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The surface of the screen, if it is there.
@@ -530,11 +568,8 @@ fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u32, u32, u3
     }
 }
 
-/// Writes a line of text on the surface of the device context of the game.
-///
-/// shortcut: one font of eight pixels for every text, no clipping and no
-/// background of its own; the font and the clipping of the game arrive
-/// with the pages that need them.
+/// Writes a line of text on the surface of the device context of the game:
+/// the TextOutA path, with the font selected in the surface device context.
 pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
     let surface = match cpu
         .ddraw
@@ -544,40 +579,141 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
         Some(surface) => surface.clone(),
         None => return,
     };
+    if surface.bpp / 8 == 0 {
+        return;
+    }
+    let font = cpu.ddraw.font_of(cpu.ddraw.text_font);
+    let colour = cpu.ddraw.text_color;
+    if let Some(mask) = crate::font::render_line(text, &font) {
+        paint_mask_surface(
+            cpu,
+            &surface,
+            &mask,
+            x + mask.offset_x,
+            y,
+            colour,
+            None,
+        );
+    }
+}
+
+/// Draws text in a rectangle of the DirectDraw surface, honouring wrapping,
+/// alignment, clipping and DT_CALCRECT. Returns the height and the rectangle.
+pub(crate) fn draw_text_surface(
+    cpu: &mut Cpu,
+    rect: [i32; 4],
+    text: &str,
+    flags: u32,
+) -> (u32, [i32; 4]) {
+    let surface = match cpu
+        .ddraw
+        .dc_surface
+        .and_then(|number| cpu.ddraw.surfaces.get(number as usize))
+    {
+        Some(surface) => surface.clone(),
+        None => return (0, rect),
+    };
+    if surface.bpp / 8 == 0 {
+        return (0, rect);
+    }
+    let font = cpu.ddraw.font_of(cpu.ddraw.text_font);
+    let layout = crate::font::layout_in_rect(text, &font, rect, flags);
+    if flags & crate::font::DT_CALCRECT != 0 {
+        return (layout.lines_height, layout.rect);
+    }
+    let no_clip = flags & crate::font::DT_NOCLIP != 0;
+    let clip = if no_clip {
+        None
+    } else {
+        Some((rect[0], rect[1], rect[2], rect[3]))
+    };
+    let colour = cpu.ddraw.text_color;
+    for line in &layout.lines {
+        if let Some(mask) = crate::font::render_line(&line.text, &font) {
+            paint_mask_surface(
+                cpu,
+                &surface,
+                &mask,
+                line.x + mask.offset_x,
+                line.y,
+                colour,
+                clip,
+            );
+        }
+    }
+    (layout.lines_height, layout.rect)
+}
+
+fn paint_mask_surface(
+    cpu: &mut Cpu,
+    surface: &Surface,
+    mask: &crate::font::GlyphMask,
+    left: i32,
+    top: i32,
+    colour: u32,
+    clip: Option<(i32, i32, i32, i32)>,
+) {
     let bytes = surface.bpp / 8;
     if bytes == 0 {
         return;
     }
-    let colour = cpu.ddraw.text_color;
-    let (red, green, blue) = (colour & 0xFF, (colour >> 8) & 0xFF, (colour >> 16) & 0xFF);
-    let pixel = match bytes {
-        2 => ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3),
-        4 => (red << 16) | (green << 8) | blue,
-        _ => (red * 30 + green * 59 + blue * 11) / 100,
+    let (red, green, blue) = (
+        colour & 0xFF,
+        (colour >> 8) & 0xFF,
+        (colour >> 16) & 0xFF,
+    );
+    let mix = |background: u32, ink: u32, alpha: u32| -> u32 {
+        (background * (255 - alpha) + ink * alpha + 127) / 255
     };
-    let mut origin = x;
-    for letter in text.chars() {
-        let (lines, bearing, advance) = crate::font::proportional(letter);
-        let left = origin - bearing as i32;
-        origin += advance as i32;
-        for (row, bits) in lines.iter().enumerate() {
-            for column in 0..8u32 {
-                if *bits & (0x80 >> column) == 0 {
+    for row in 0..mask.height {
+        for column in 0..mask.width {
+            let alpha = mask.alpha[(row * mask.width + column) as usize] as u32;
+            if alpha == 0 {
+                continue;
+            }
+            let x = left + column as i32;
+            let y = top + row as i32;
+            if x < 0
+                || y < 0
+                || x as u32 >= surface.width
+                || y as u32 >= surface.height
+            {
+                continue;
+            }
+            if let Some((cl, ct, cr, cb)) = clip {
+                if x < cl || x >= cr || y < ct || y >= cb {
                     continue;
                 }
-                let column = left + column as i32;
-                let line = y + row as i32;
-                if column < 0
-                    || line < 0
-                    || column as u32 >= surface.width
-                    || line as u32 >= surface.height
-                {
-                    continue;
+            }
+            let address =
+                surface.address + y as u32 * surface.pitch + x as u32 * bytes;
+            match bytes {
+                2 => {
+                    let old = cpu.mem.read_u16(address) as u32;
+                    let red0 = ((old >> 11) & 31) * 255 / 31;
+                    let green0 = ((old >> 5) & 63) * 255 / 63;
+                    let blue0 = (old & 31) * 255 / 31;
+                    let r = mix(red0, red, alpha) * 31 / 255;
+                    let g = mix(green0, green, alpha) * 63 / 255;
+                    let b = mix(blue0, blue, alpha) * 31 / 255;
+                    let pixel = (r << 11) | (g << 5) | b;
+                    cpu.mem.write_u16(address, pixel as u16);
                 }
-                let address =
-                    surface.address + line as u32 * surface.pitch + column as u32 * bytes;
-                for byte in 0..bytes {
-                    cpu.mem.write_u8(address + byte, (pixel >> (8 * byte)) as u8);
+                4 => {
+                    let old = cpu.mem.read_u32(address);
+                    let red0 = (old >> 16) & 0xFF;
+                    let green0 = (old >> 8) & 0xFF;
+                    let blue0 = old & 0xFF;
+                    let r = mix(red0, red, alpha);
+                    let g = mix(green0, green, alpha);
+                    let b = mix(blue0, blue, alpha);
+                    cpu.mem.write_u32(address, (r << 16) | (g << 8) | b);
+                }
+                _ => {
+                    let ink = (red * 30 + green * 59 + blue * 11) / 100;
+                    let old = cpu.mem.read_u8(address) as u32;
+                    let value = mix(old, ink, alpha) as u8;
+                    cpu.mem.write_u8(address, value);
                 }
             }
         }
@@ -587,66 +723,63 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
 /// Draw to the selected 1-bit DIB, not to the unrelated DirectDraw surface.
 /// The game uses a black/white palette and reads its mask as MSB-first bytes.
 pub(crate) fn draw_mono_text(
-    cpu: &mut Cpu, dc: u32, rect: [i32; 4], text: &str, flags: u32,
-) -> Option<u32> {
-    let dc = cpu.ddraw.memory_dcs.get(&dc)?;
+    cpu: &mut Cpu,
+    dc: u32,
+    rect: [i32; 4],
+    text: &str,
+    flags: u32,
+) -> Option<(u32, [i32; 4])> {
+    let dc = *cpu.ddraw.memory_dcs.get(&dc)?;
     let bits = dc.bitmap?;
     let bitmap = cpu.ddraw.dibs.get(&bits).copied().flatten()?;
-    let [left, top, right, bottom] = rect;
-    if text.is_empty() || right <= left || bottom <= top { return Some(0); }
+    if text.is_empty() || rect[2] <= rect[0] || rect[3] <= rect[1] {
+        return Some((0, rect));
+    }
+    let font = cpu.ddraw.font_of(dc.font);
+    let layout = crate::font::layout_in_rect(text, &font, rect, flags);
+    if flags & crate::font::DT_CALCRECT != 0 {
+        return Some((layout.lines_height, layout.rect));
+    }
     let ink = dc.colour & 0x00ff_ffff != 0;
-    let width = right.saturating_sub(left) as u32;
-    let no_clip = flags & 0x0100 != 0;
-    let mut height = 0u32;
-    for line in text.split('\n') {
-        let line = line.trim_end_matches('\r');
-        let mut lines = Vec::new();
-        if flags & 0x20 != 0 {
-            let mut current = String::new();
-            for word in line.split_ascii_whitespace() {
-                let separator = if current.is_empty() { "" } else { " " };
-                let advance = crate::font::text_width(&current)
-                    + crate::font::text_width(separator) + crate::font::text_width(word);
-                if !current.is_empty() && advance > width {
-                    lines.push(std::mem::take(&mut current));
-                }
-                if !current.is_empty() { current.push(' '); }
-                current.push_str(word);
+    let no_clip = flags & crate::font::DT_NOCLIP != 0;
+    let [left, top, right, bottom] = rect;
+    for line in &layout.lines {
+        let Some(mask) = crate::font::render_line(&line.text, &font) else {
+            continue;
+        };
+        for row in 0..mask.height {
+            let py = line.y + row as i32;
+            if py < 0 || py as u32 >= bitmap.height {
+                continue;
             }
-            lines.push(current);
-        } else {
-            lines.push(line.to_owned());
-        }
-        for line in lines {
-            let mut x = left;
-            let y = top.saturating_add(height as i32);
-            for ch in line.chars() {
-                let (glyph, bearing, advance) = crate::font::proportional(ch);
-                let gx = x.saturating_sub(bearing as i32);
-                for (row, glyph_bits) in glyph.into_iter().enumerate() {
-                    let py = y.saturating_add(row as i32);
-                    if py < 0 || py as u32 >= bitmap.height
-                        || (!no_clip && (py < top || py >= bottom)) { continue; }
-                    let row = if bitmap.top_down { py as u32 } else { bitmap.height - 1 - py as u32 };
-                    for column in 0..8 {
-                        if glyph_bits & (0x80 >> column) == 0 { continue; }
-                        let px = gx.saturating_add(column);
-                        if px < 0 || px as u32 >= bitmap.width
-                            || (!no_clip && (px < left || px >= right)) { continue; }
-                        let px = px as u32;
-                        // CreateDIBSection checked pitch * height and allocated that span.
-                        let at = bits + row * bitmap.pitch + px / 8;
-                        let bit = 0x80 >> (px % 8);
-                        let old = cpu.mem.read_u8(at);
-                        cpu.mem.write_u8(at, if ink { old | bit } else { old & !bit });
-                    }
-                }
-                x = x.saturating_add(advance as i32);
+            if !no_clip && (py < top || py >= bottom) {
+                continue;
             }
-            height += FONT_LINE_HEIGHT;
+            let bitmap_row = if bitmap.top_down {
+                py as u32
+            } else {
+                bitmap.height - 1 - py as u32
+            };
+            for column in 0..mask.width {
+                if mask.alpha[(row * mask.width + column) as usize] < 96 {
+                    continue;
+                }
+                let px = line.x + mask.offset_x + column as i32;
+                if px < 0 || px as u32 >= bitmap.width {
+                    continue;
+                }
+                if !no_clip && (px < left || px >= right) {
+                    continue;
+                }
+                let px = px as u32;
+                let at = bits + bitmap_row * bitmap.pitch + px / 8;
+                let bit = 0x80 >> (px % 8);
+                let old = cpu.mem.read_u8(at);
+                cpu.mem.write_u8(at, if ink { old | bit } else { old & !bit });
+            }
         }
     }
-    Some(height)
+    Some((layout.lines_height, layout.rect))
 }
 
 /// The device of the surface: the game draws its text in it.
@@ -1032,12 +1165,18 @@ mod tests {
         cpu.push_u32(0x0040_0001);
         assert_eq!(surface_method(&mut cpu, 17), 0x0040_0001);
         assert_eq!(cpu.mem.read_u32(0x0041_4000), 0x0001_0001);
-        // A letter of white on the first pixels of the surface.
+        // A letter of white near the top left of the surface draws pixels.
         cpu.ddraw.text_color = 0x00FF_FFFF;
-        draw_text(&mut cpu, 0, 0, "A");
-        // The first line of the letter has its third and fourth pixels.
-        assert_eq!(cpu.mem.read_u16(surface.address), 0);
-        assert_eq!(cpu.mem.read_u16(surface.address + 4), 0xFFFF);
+        draw_text(&mut cpu, 2, 2, "A");
+        let mut lit = false;
+        for y in 2..20u32 {
+            for x in 2..20u32 {
+                if cpu.mem.read_u16(surface.address + y * surface.pitch + x * 2) != 0 {
+                    lit = true;
+                }
+            }
+        }
+        assert!(lit, "the letter must land on the surface pixels");
     }
 
     #[test]
