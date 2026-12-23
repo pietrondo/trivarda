@@ -144,7 +144,7 @@ pub(crate) fn advance(letter: char, height: i32) -> u32 {
     } else {
         9 - ink.leading_zeros() - ink.trailing_zeros()
     };
-    ((base.max(1) * size + 4) / 8).max(1)
+    ((base.max(1) * size + 2) / 9).max(1)
 }
 
 /// The coverage of a fallback letter scaled to the requested height.

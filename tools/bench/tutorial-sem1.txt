@@ -332,11 +332,7 @@ wait 150ms
 mouse_up 38 234
 wait 800ms
 screenshot wood2dots
-move 579 375
-wait 300ms
-mouse_down 579 375
-wait 150ms
-mouse_up 579 375
+dot 540 380 640 440 248 224 120 24
 wait 900ms
 screenshot wood2placed
 wait 2s
