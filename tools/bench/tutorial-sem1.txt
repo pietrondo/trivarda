@@ -1276,14 +1276,16 @@ screenshot msg55b
 # spots. The building mode shows a green dot at every valid placement
 # tile of the real state; click those dots: T1 (220,145) in the town
 # view (102,115), T2 (268,274) in view (88,99) after the first tower,
-# T3 (444,87) in view (75,99) after the second tower; the leftmost dot
-# of the old region and the nearest to (412,105) were both one tile north
-# (score 168, message 55 stayed; runs v20 and v21). Run v22 (placement
-# left open, capture msg56) shows the green dots at (426,69) tile
-# (95,162) and (450,78) tile (97,163), covering 9 and 7 gold piles. The
-# region below the rocks has dots only on its south-east corner (tiles
-# 108..112, coverage < 7) and a tolerance of 40 matched green ground.
-# Pick the dot nearest (430,72) with tolerance 14. An invalid click
+# T3 (444,87) in view (75,99) after the second tower; runs v20 and v21
+# placed it on the (452,77) dot, tile (97,162), which covers 6 gold piles
+# and leaves the score at 168. Run v22 (placement left open) shows the
+# only green dot that covers enough piles: (426,69), tile (95,161), 7
+# piles; the next dots at (450,78)/(458,87) cover 6. Run v23 did not have
+# the (426,69) dot and placed (452,77). Below the rocks only yellow dots
+# exist at tiles 108..112 (< 7 piles), and tolerance 40 also matches green
+# ground. Click only the (426,69) dot, with tolerance 14, and repeat the
+# click every 80 s while the placement stays open (dots disappear once a
+# tower is placed, so the later clicks do nothing). An invalid click
 # keeps the slot selected; the first valid dot places the tower.
 move 102 115
 wait 200ms
@@ -1369,10 +1371,31 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dotnear 430 72 380 40 500 130 56 252 136 14
+dotnear 426 69 412 56 440 86 56 252 136 14
 wait 900ms
 screenshot t3scan
-wait 800s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
+dotnear 426 69 412 56 440 86 56 252 136 14
+wait 80s
 screenshot msg56
 # Message 56 (state 0x244) after the score reaches 170: the arrow goes to
 # message 57 (state 0x24e), which waits for the tutorial mission flag

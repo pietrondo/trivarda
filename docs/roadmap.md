@@ -2333,6 +2333,15 @@ translated C library find the `catch`.
     region `380..500, 40..130` with tolerance 14 so only the 4x4 dot
     sprite palette matches; run v23 verifies it.
 
+91. Run `tutorial-sem1-v23` (67806 frames, 4675.64 s, exit 0) placed
+    T3 on the `(452,77)` dot again (tile 97,162, 6 piles, score 168,
+    message 55 stayed): the `(426,69)` dot was not on the surface at that
+    click. The script now clicks only a region around `(426,69)` and
+    repeats the click every 80 s during the build wait, so a transient
+    block (tree or settler) is retried while the placement stays open;
+    once placed the dots vanish and the later clicks do nothing. Run v24
+    verifies it.
+
 89. Presentation and the runtime blits were sped up after the 0.1.1
     player test. The launcher used to allocate a new egui texture and
     read `frame.raw` on every update, and did not request a repaint while
