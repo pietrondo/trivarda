@@ -2507,6 +2507,57 @@ translated C library find the `catch`.
     (19 launcher, 21 recompiler, 160 runtime unit and one
     integration).
 
+98. Profiled the 0.1.2 runtime and optimized the confirmed hot paths
+    (`crates/s3-launcher/src/setup.rs`,
+    `crates/s3-recomp/src/codegen.rs`,
+    `crates/s3-runtime/src/lib.rs`, `win32.rs`, `timers.rs`, `seh.rs`,
+    `threads.rs`, `bench.rs`). Temporary instrumentation over frames
+    100..340 (240 active gameplay frames) of `fps-probe` on
+    `target/bench/data-perf` proved the run is 100% CPU-bound
+    (`thread_sleep: 0.00 ms`), executing **115,006,843** basic blocks
+    (~479k blocks/frame), while `call_import` (`20,749` calls,
+    `220.05 ms`), `blt_fast` (`1,199` calls, `136.68 ms`,
+    `copy_surface: 67.09 ms`), `dump_frame` (`67.83 ms`,
+    `primary_raw_copy: 27.88 ms`), and `draw_text*` (`59.21 ms`,
+    `font_render: 42.46 ms`) accounted for under 8% combined, and
+    `blit_key_1to1` had `0` calls (`0` pixels). The top sampled
+    blocks were `0x005FC540` (~4M calls/240f, ending with `pop_args(1)`
+    which allocated a heap `Vec<u32>` on every call), `0x005FC4ED`
+    (~3.8M calls/240f, tight 4-byte copy self-loop), and `0x005FD0EA`
+    (~1.5M calls/240f, tight shift+and self-loop). Changes kept:
+    `[profile.release.package.s3-core] opt-level = 3`; hoisted
+    `BLOCKS.get()` outside the `run_from` loop with
+    `ip.wrapping_sub(base)` while keeping the compact `Vec<u32>`
+    lookup table (an experimental 19.5 MB `Vec<Option<fn>>` table was
+    reverted after A/B testing showed it regressed vs 9.8 MB `Vec<u32>`
+    from `5.293s` to `6.351s` median `b->d`); `Cpu::drop_stack` for
+    `ret imm16` instead of `pop_args` heap allocations; bounded
+    in-block `for _ in 0..1024u32` self-loops for blocks jumping back
+    to their own entry without calls; const-initialized inline TLS
+    `FastHistory` (32-entry ring with power-of-two mask, lazy `extra`
+    allocation only when `RECOMP_HISTORY != 32`, zero `RefCell`
+    overhead); single unsigned `Memory::check` plus slice-based
+    `read_u16`/`read_u32`/`read_u64`; `OnceLock`-cached
+    `RECOMP_TRACE`/`RECOMP_TRACE_ONLY` via `win32::trace_enabled()`;
+    stack argument buffer `[u32; 16]` in `win32::call_import`; and
+    empty/not-due fast path in `timers::ring`. Full `s3-launcher
+    prepare` rebuilt `S3.EXE` with `not translated: 0` in `3m 17s`
+    (`222.13s` total). Interleaved A/B `fps-probe` benchmark under
+    live desktop load (1 warmup + 3 alternating pairs,
+    `s3-guest-baseline.exe` vs optimized `s3-guest.exe`): `a->d`
+    (360f) median `17.467s` (`20.61 fps`, spread `17.198..19.209s`) ->
+    `14.997s` (`24.01 fps`, spread `14.791..16.141s`, `+16.5%` fps);
+    `b->d` (240f) median `9.720s` (`24.69 fps`, spread
+    `9.554..10.535s`) -> `7.986s` (`30.05 fps`, spread
+    `7.842..8.869s`, `+21.7%` fps, `-17.8%` wall time);
+    `TotalProcessorTime` median `20.375s` (`20.203..22.031s`) ->
+    `18.938s` (`18.516..19.688s`, `-7.1%`). Regressions passed:
+    `save-game.txt` (`status: completed`, 454 frames, `81.54s`,
+    checksum `0xe0634176`, GOG `Save` empty) and `load-game.txt`
+    (`status: completed`, 247 frames, `28.99s`). `cargo test
+    --workspace --offline`: 208 tests (19 launcher, 22 recompiler,
+    166 runtime unit and one integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

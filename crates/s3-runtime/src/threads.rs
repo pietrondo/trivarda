@@ -337,7 +337,7 @@ pub static VIEW: std::sync::Mutex<String> = std::sync::Mutex::new(String::new())
 
 /// Writes the state of every thread in VIEW, when the trace is on.
 fn keep_view(cpu: &Cpu) {
-    if std::env::var_os("RECOMP_TRACE").is_none() {
+    if !crate::win32::trace_enabled() {
         return;
     }
     let mut text = String::new();

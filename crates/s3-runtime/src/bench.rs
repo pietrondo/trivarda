@@ -513,7 +513,7 @@ fn write_summary(bench: &Bench, status: &str, reason: &str, address: u32, log: &
         let _ = writeln!(text, "  {line}");
     }
     let _ = writeln!(text, "log: {log}");
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if crate::win32::trace_enabled() {
         let _ = writeln!(text, "history: {}", crate::history());
         if let Ok(view) = crate::threads::VIEW.lock() {
             let _ = writeln!(text, "threads:\n{view}");

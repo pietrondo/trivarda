@@ -1110,6 +1110,8 @@ fn fpu_reversed(name: &str) -> bool {
         let mut lines: Vec<String> = Vec::new();
         let mut fallthrough = block.addr;
         let mut terminated = false;
+        let mut has_self_loop = false;
+        let mut has_call = false;
         for insn in &block.insns {
             let next = insn.addr + insn.len as u32;
             match self.emit_insn(insn) {
@@ -1120,11 +1122,17 @@ fn fpu_reversed(name: &str) -> bool {
                     fallthrough = next;
                 }
                 Ok(Stmt::Jump(target)) => {
+                    if target == block.addr {
+                        has_self_loop = true;
+                    }
                     lines.push(format!("return Flow::Next(0x{target:08X});"));
                     fallthrough = next;
                     terminated = true;
                 }
                 Ok(Stmt::CondJump { condition, target }) => {
+                    if target == block.addr {
+                        has_self_loop = true;
+                    }
                     lines.push(format!("if {condition} {{"));
                     lines.push(format!("    return Flow::Next(0x{target:08X});"));
                     lines.push("}".into());
@@ -1137,12 +1145,13 @@ fn fpu_reversed(name: &str) -> bool {
                 }
                 Ok(Stmt::ReturnArgs(amount)) => {
                     lines.push("let __ret = cpu.pop_u32();".into());
-                    lines.push(format!("let _ = cpu.pop_args({} as usize);", amount / 4));
+                    lines.push(format!("cpu.drop_stack({amount}u32);"));
                     lines.push("return Flow::Return(__ret);".into());
                     fallthrough = next;
                     terminated = true;
                 }
                 Ok(Stmt::Call { target, next }) => {
+                    has_call = true;
                     lines.extend(call_lines(&format!("0x{target:08X}"), next));
                     // The thread can wake up at the address after the
                     // call: the game goes on in the block of that address.
@@ -1151,6 +1160,7 @@ fn fpu_reversed(name: &str) -> bool {
                     terminated = true;
                 }
                 Ok(Stmt::IndirectCall { target, next }) => {
+                    has_call = true;
                     // The target is read before the address of the
                     // return goes on the stack: the guest may read the
                     // stack to know where to call.
@@ -1166,6 +1176,7 @@ fn fpu_reversed(name: &str) -> bool {
                     terminated = true;
                 }
                 Ok(Stmt::ImportCall { dll, name }) => {
+                    has_call = true;
                     // The call of the system leaves the address the game
                     // continues at on the stack, like the call it replaces.
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
@@ -1181,6 +1192,7 @@ fn fpu_reversed(name: &str) -> bool {
                     terminated = true;
                 }
                 Ok(Stmt::ImportJump { dll, name }) => {
+                    has_call = true;
                     // The jump to an import is a tail call: the address
                     // the game comes back to is already on the stack,
                     // with the arguments of the call below it.
@@ -1200,14 +1212,41 @@ fn fpu_reversed(name: &str) -> bool {
                 }
             }
         }
-        if !terminated {
-            lines.push(format!("Flow::Next(0x{fallthrough:08X})"));
-        }
-        let body = lines
-            .iter()
-            .map(|line| format!("    {line}"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = if has_self_loop && !has_call {
+            let self_ret = format!("return Flow::Next(0x{:08X});", block.addr);
+            let mut inner: Vec<String> = lines
+                .into_iter()
+                .map(|line| {
+                    if line.trim() == self_ret {
+                        let indent_len = line.len() - line.trim_start().len();
+                        format!("{}continue;", " ".repeat(indent_len))
+                    } else {
+                        line
+                    }
+                })
+                .collect();
+            if !terminated {
+                inner.push(format!("return Flow::Next(0x{fallthrough:08X});"));
+            }
+            let inner_text = inner
+                .iter()
+                .map(|line| format!("        {line}"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            format!(
+                "    for _ in 0..1024u32 {{\n{inner_text}\n    }}\n    Flow::Next(0x{:08X})",
+                block.addr
+            )
+        } else {
+            if !terminated {
+                lines.push(format!("Flow::Next(0x{fallthrough:08X})"));
+            }
+            lines
+                .iter()
+                .map(|line| format!("    {line}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
         format!(
             "pub fn bb_{:08X}(cpu: &mut Cpu) -> Flow {{\n{body}\n}}\n",
             block.addr
@@ -1581,13 +1620,14 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
     let _ = writeln!(core, "/// The index of the block that starts at ip, if there is one.");
+    let _ = writeln!(core, "#[inline(always)]");
     let _ = writeln!(core, "fn index_in(lookup: &Lookup, ip: u32) -> Option<usize> {{");
     let _ = writeln!(core, "    let (table, base) = if ip >= HIGH_BASE {{");
     let _ = writeln!(core, "        (&lookup.high_table, lookup.high_base)");
     let _ = writeln!(core, "    }} else {{");
     let _ = writeln!(core, "        (&lookup.table, lookup.base)");
     let _ = writeln!(core, "    }};");
-    let _ = writeln!(core, "    let entry = *table.get(ip.checked_sub(base)? as usize)?;");
+    let _ = writeln!(core, "    let entry = *table.get(ip.wrapping_sub(base) as usize)?;");
     let _ = writeln!(core, "    if entry == 0 {{ None }} else {{ Some((entry - 1) as usize) }}");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
@@ -1596,28 +1636,26 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(core, "    BLOCKS.get().map_or(false, |lookup| index_in(lookup, ip).is_some())");
     let _ = writeln!(core, "}}");
     let _ = writeln!(core);
-    let _ = writeln!(core, "/// The block of an address.");
-    let _ = writeln!(core, "fn block_at(cpu: &mut Cpu, ip: u32) -> fn(&mut Cpu) -> Flow {{");
-    let _ = writeln!(core, "    match BLOCKS.get().and_then(|lookup| index_in(lookup, ip).map(|index| lookup.blocks[index].1)) {{");
-    let _ = writeln!(core, "        Some(block) => block,");
-    let _ = writeln!(core, "        None => s3_runtime::unsupported_at(cpu, ip),");
-    let _ = writeln!(core, "    }}");
-    let _ = writeln!(core, "}}");
-    let _ = writeln!(core);
     let _ = writeln!(core, "/// Runs the guest code from an address until it returns.");
     let _ = writeln!(core, "pub fn run_from(cpu: &mut Cpu, start: u32) -> u32 {{");
+    let _ = writeln!(core, "    let Some(lookup) = BLOCKS.get() else {{");
+    let _ = writeln!(core, "        s3_runtime::unsupported_at(cpu, start);");
+    let _ = writeln!(core, "    }};");
     let _ = writeln!(core, "    cpu.depth += 1;");
     let _ = writeln!(core, "    let mut ip = start;");
     let _ = writeln!(core, "    let result = loop {{");
     let _ = writeln!(core, "        s3_runtime::set_eip(ip);");
-    let _ = writeln!(core, "        let block = block_at(cpu, ip);");
+    let _ = writeln!(core, "        let block = match index_in(lookup, ip) {{");
+    let _ = writeln!(core, "            Some(index) => lookup.blocks[index].1,");
+    let _ = writeln!(core, "            None => s3_runtime::unsupported_at(cpu, ip),");
+    let _ = writeln!(core, "        }};");
     let _ = writeln!(core, "        match block(cpu) {{");
     let _ = writeln!(core, "            Flow::Next(next) => ip = next,");
     let _ = writeln!(core, "            Flow::Return(ret) => {{");
     let _ = writeln!(core, "                // A thread that wakes up inside a call, or a game");
     let _ = writeln!(core, "                // that comes back from an exception, goes on with");
     let _ = writeln!(core, "                // the addresses that are on its stack.");
-    let _ = writeln!(core, "                if cpu.depth == 1 && is_code(ret) && !cpu.yielded {{");
+    let _ = writeln!(core, "                if cpu.depth == 1 && index_in(lookup, ret).is_some() && !cpu.yielded {{");
     let _ = writeln!(core, "                    ip = ret;");
     let _ = writeln!(core, "                }} else {{");
     let _ = writeln!(core, "                    break ret;");
@@ -1761,8 +1799,65 @@ mod tests {
             .clone();
         assert!(core.contains("struct Lookup"));
         assert!(core.contains("table_of(&blocks"));
-        assert!(core.contains("ip.checked_sub(base)"));
+        assert!(core.contains("table: Vec<u32>"));
+        assert!(core.contains("ip.wrapping_sub(base)"));
+        assert!(core.contains("let Some(lookup) = BLOCKS.get() else"));
         assert!(!core.contains("binary_search"));
+    }
+
+    #[test]
+    fn ret_imm16_uses_drop_stack_and_self_loop_is_bounded() {
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: Vec::new(),
+            imports: Vec::new(),
+        };
+        let mut emitter = Emitter {
+            pe: &pe,
+            imports: HashMap::new(),
+            unsupported: Vec::new(),
+        };
+        let ret_block = Block {
+            addr: 0x0040_1000,
+            insns: vec![Insn {
+                addr: 0x0040_1000,
+                len: 3,
+                mnemonic: "ret".into(),
+                op_str: "4".into(),
+                ops: vec![Op { kind: OpKind::Imm(4), size: 2 }],
+            }],
+        };
+        let ret_src = emitter.emit_block(&ret_block);
+        assert!(ret_src.contains("cpu.drop_stack(4u32);"), "{ret_src}");
+        assert!(!ret_src.contains("pop_args"), "{ret_src}");
+
+        let loop_block = Block {
+            addr: 0x0040_2000,
+            insns: vec![
+                Insn {
+                    addr: 0x0040_2000,
+                    len: 1,
+                    mnemonic: "nop".into(),
+                    op_str: String::new(),
+                    ops: vec![],
+                },
+                Insn {
+                    addr: 0x0040_2001,
+                    len: 2,
+                    mnemonic: "jne".into(),
+                    op_str: "0x402000".into(),
+                    ops: vec![Op { kind: OpKind::Imm(0x0040_2000), size: 4 }],
+                },
+            ],
+        };
+        let loop_src = emitter.emit_block(&loop_block);
+        assert!(loop_src.contains("for _ in 0..1024u32"), "{loop_src}");
+        assert!(loop_src.contains("continue;"), "{loop_src}");
+        assert!(loop_src.contains("return Flow::Next(0x00402003);"), "{loop_src}");
+        assert!(loop_src.contains("Flow::Next(0x00402000)"), "{loop_src}");
     }
 
     #[test]

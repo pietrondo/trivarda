@@ -355,6 +355,9 @@ opt-level = "z"
 
 [profile.release.package.s3-runtime]
 opt-level = 3
+
+[profile.release.package.s3-core]
+opt-level = 3
 "#,
         members.join(", "),
         deps

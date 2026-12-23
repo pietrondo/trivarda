@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Profiled the 0.1.2 runtime and optimized the confirmed hot paths
+  (`crates/s3-launcher/src/setup.rs`, `crates/s3-recomp/src/codegen.rs`,
+  `crates/s3-runtime/src/lib.rs`, `win32.rs`, `timers.rs`, `seh.rs`,
+  `threads.rs`, `bench.rs`, `docs/roadmap.md` entry 98): `s3-core`
+  `opt-level = 3`, hoisted `BLOCKS.get()` with `Vec<u32>` lookup
+  (rejected 2x-larger `Vec<Option<fn>>`), `Cpu::drop_stack` eliminating
+  `pop_args` heap allocations on `ret imm16`, bounded in-block
+  self-loops, inline const-initialized TLS `FastHistory`, single
+  unsigned `Memory::check` with slice loads, cached `RECOMP_TRACE`
+  lookups, stack argument buffer in `call_import`, and `timers::ring`
+  fast path. Interleaved A/B `fps-probe`: `b->d` (240f) median
+  `9.720s` -> `7.986s` (`+21.7%` fps) and `a->d` (360f) median
+  `17.467s` -> `14.997s` (`+16.5%` fps), with `save-game` and
+  `load-game` regressions green.
+
 - Eliminated all 409 untranslated report entries (`not translated: 0`,
   `29,838` candidate starts, `160,763` basic blocks, `11,220,937`
   decoder visits; `docs/roadmap.md` entry 97): implemented `pop [mem]`,
@@ -55,8 +70,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 21 recompiler, 160 runtime unit and one
-  integration (201).
+- Tests: 19 launcher, 22 recompiler, 166 runtime unit and one
+  integration (208).
 
 ## 0.1.2, 23 December 2026
 

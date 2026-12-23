@@ -72,7 +72,7 @@ pub fn raise(
 
 /// Says which handler gets the exception.
 fn trace_exception(code: u32, address: u32, frame: u32, handler: u32) {
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if crate::win32::trace_enabled() {
         eprintln!(
             "exception 0x{code:08X} at 0x{address:08X}, frame 0x{frame:08X}, handler 0x{handler:08X}"
         );
@@ -81,7 +81,7 @@ fn trace_exception(code: u32, address: u32, frame: u32, handler: u32) {
 
 /// Says what the handler answered.
 fn trace_answer(answer: u32) {
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if crate::win32::trace_enabled() {
         eprintln!("the handler answered {answer}");
     }
 }

@@ -68,7 +68,13 @@ impl Timers {
 /// Calls the callbacks of the timers whose time has come, one after the
 /// other, with the five arguments of Windows.
 pub fn ring(cpu: &mut Cpu) {
+    if cpu.timers.list.is_empty() {
+        return;
+    }
     let now = Instant::now();
+    if !cpu.timers.list.iter().any(|timer| now >= timer.due) {
+        return;
+    }
     let timers = std::mem::take(&mut cpu.timers.list);
     let mut left = Vec::new();
     let mut due = Vec::new();
@@ -150,5 +156,15 @@ mod tests {
         ring(&mut cpu);
         assert_eq!(SAW.lock().unwrap().len(), 1);
         assert_eq!(cpu.timers.kill(id), 1);
+    }
+
+    #[test]
+    fn ring_fast_paths_when_empty_or_not_due() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        ring(&mut cpu);
+        let id = cpu.timers.set(60_000, CALLBACK, 0, 0);
+        assert_ne!(id, 0);
+        ring(&mut cpu);
+        assert_eq!(cpu.timers.list.len(), 1);
     }
 }

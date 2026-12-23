@@ -398,7 +398,14 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     cpu.slice += 1;
     let count = arg_count(dll, name)
         .unwrap_or_else(|| panic!("missing import {dll}!{name}"));
-    let mut args = vec![0u32; count];
+    let mut args_buf = [0u32; 16];
+    let mut args_heap;
+    let args: &mut [u32] = if count <= args_buf.len() {
+        &mut args_buf[..count]
+    } else {
+        args_heap = vec![0u32; count];
+        &mut args_heap[..]
+    };
     let stack = cpu.r(Reg::Esp);
     for (index, arg) in args.iter_mut().enumerate() {
         *arg = cpu.mem.read_u32(stack + 4 * (index as u32 + 1));
@@ -2988,34 +2995,53 @@ fn matches_mask(name: &str, mask: &str) -> bool {
     m == mask.len()
 }
 
+/// Whether `RECOMP_TRACE` was set in the process environment.
+#[inline]
+pub(crate) fn trace_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("RECOMP_TRACE").is_some())
+}
+
+/// Cached `RECOMP_TRACE_ONLY` words (lowercased), or `None` to trace everything.
+fn trace_only() -> Option<&'static [String]> {
+    static ONLY: std::sync::OnceLock<Option<Vec<String>>> = std::sync::OnceLock::new();
+    ONLY.get_or_init(|| {
+        std::env::var("RECOMP_TRACE_ONLY").ok().map(|only| {
+            only.split(',')
+                .filter(|word| !word.is_empty())
+                .map(|word| word.to_ascii_lowercase())
+                .collect()
+        })
+    })
+    .as_deref()
+}
+
 /// Says if a call of Windows goes in the trace of the imports.
 ///
 /// RECOMP_TRACE turns the trace on. RECOMP_TRACE_ONLY keeps the calls
 /// whose name holds one of its words, separated by commas: the trace of
 /// a whole run is long enough to change the run.
 pub(crate) fn trace_wanted(dll: &str, name: &str) -> bool {
-    if std::env::var_os("RECOMP_TRACE").is_none() {
+    if !trace_enabled() {
         return false;
     }
-    let Ok(only) = std::env::var("RECOMP_TRACE_ONLY") else {
+    let Some(words) = trace_only() else {
         return true;
     };
     let full = format!("{dll}!{name}").to_ascii_lowercase();
-    only.split(',').filter(|word| !word.is_empty()).any(|word| {
-        full.contains(&word.to_ascii_lowercase())
-    })
+    words.iter().any(|word| full.contains(word.as_str()))
 }
 
 /// Says which file the game asks for.
 fn trace_file(what: &str, name: &str) {
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if trace_enabled() {
         eprintln!("file {what} {name}");
     }
 }
 
 /// Says which key or value the game asks for.
 fn trace_registry(what: &str, name: &str) {
-    if std::env::var_os("RECOMP_TRACE").is_some() {
+    if trace_enabled() {
         eprintln!("registry {what} {name}");
     }
 }

@@ -4,7 +4,7 @@
 //! code needs from the platform lives here: the registers, the flags, the
 //! flat guest memory and the Win32 calls the game makes.
 
-use std::cell::RefCell;
+use std::cell::UnsafeCell;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -184,13 +184,13 @@ impl Memory {
         offset >= 0 && offset as usize + len <= self.data.len()
     }
 
-    #[inline]
+    #[inline(always)]
     fn check(&self, addr: u32, len: usize) -> usize {
-        let offset = addr as i64 - self.base as i64;
-        if offset < 0 || offset as usize + len > self.data.len() {
+        let offset = addr.wrapping_sub(self.base) as usize;
+        if offset.checked_add(len).map_or(true, |end| end > self.data.len()) {
             self.out_of_range(addr);
         }
-        offset as usize
+        offset
     }
 
     #[cold]
@@ -274,14 +274,14 @@ impl Memory {
 
     pub fn read_u16(&self, addr: u32) -> u16 {
         let offset = self.check(addr, 2);
-        u16::from_le_bytes([self.data[offset], self.data[offset + 1]])
+        let bytes: [u8; 2] = self.data[offset..offset + 2].try_into().unwrap();
+        u16::from_le_bytes(bytes)
     }
 
     /// Reads eight bytes out of the guest memory.
     pub fn read_u64(&self, addr: u32) -> u64 {
         let offset = self.check(addr, 8);
-        let mut bytes = [0u8; 8];
-        bytes.copy_from_slice(&self.data[offset..offset + 8]);
+        let bytes: [u8; 8] = self.data[offset..offset + 8].try_into().unwrap();
         u64::from_le_bytes(bytes)
     }
 
@@ -313,12 +313,8 @@ impl Memory {
 
     pub fn read_u32(&self, addr: u32) -> u32 {
         let offset = self.check(addr, 4);
-        u32::from_le_bytes([
-            self.data[offset],
-            self.data[offset + 1],
-            self.data[offset + 2],
-            self.data[offset + 3],
-        ])
+        let bytes: [u8; 4] = self.data[offset..offset + 4].try_into().unwrap();
+        u32::from_le_bytes(bytes)
     }
 
     pub fn write_u8(&mut self, addr: u32, value: u8) {
@@ -558,7 +554,7 @@ impl Cpu {
     /// Sets the thread of the guest up: the chain of the exceptions, the
     /// stack and the process.
     fn setup_thread(&mut self) {
-        if std::env::var_os("RECOMP_TRACE").is_some() {
+        if crate::win32::trace_enabled() {
             eprintln!(
                 "memory: base 0x{:08X} size 0x{:X} stack 0x{:08X}-0x{:08X} heap 0x{:08X}-0x{:08X}",
                 self.mem.base(),
@@ -798,6 +794,12 @@ impl Cpu {
         let value = self.mem.read_u32(sp);
         self.sr(Reg::Esp, sp.wrapping_add(4));
         value
+    }
+
+    /// Drops `bytes` of caller-pushed arguments from the guest stack (`ret imm16`).
+    pub fn drop_stack(&mut self, bytes: u32) {
+        let sp = self.r(Reg::Esp).wrapping_add(bytes);
+        self.sr(Reg::Esp, sp);
     }
 
     /// Reads the arguments of a stdcall import and pops them.
@@ -1554,72 +1556,134 @@ pub fn set_ip(ip: u32) {
 pub fn set_eip(ip: u32) {
     CURRENT_EIP.store(ip, Ordering::Relaxed);
     bench::on_block();
-    HISTORY.with(|history| {
-        let mut history = history.borrow_mut();
-        history.push(ip, CURRENT_ESP.load(Ordering::Relaxed));
+    let esp = CURRENT_ESP.load(Ordering::Relaxed);
+    HISTORY.with(|cell| {
+        // SAFETY: thread-local cell accessed only on the owning thread and
+        // never re-entrantly inside push/format.
+        unsafe {
+            (*cell.get()).push(ip, esp);
+        }
     });
 }
 
 /// How many instructions the history keeps: the last ones the guest ran.
 /// RECOMP_HISTORY makes the ring longer, to see the blocks that came
-/// before a stop.
+/// before a stop. Rounded up to a power of two for mask indexing.
 fn history_len() -> usize {
     static LEN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *LEN.get_or_init(|| {
         std::env::var("RECOMP_HISTORY")
             .ok()
-            .and_then(|value| value.parse().ok())
+            .and_then(|value| value.parse::<usize>().ok())
             .filter(|len| *len > 0)
             .unwrap_or(32)
+            .next_power_of_two()
     })
 }
 
-/// The last instructions the guest ran: a ring of history_len() places.
+const DEFAULT_HISTORY_LEN: usize = 32;
+const DEFAULT_HISTORY_MASK: usize = DEFAULT_HISTORY_LEN - 1;
+
+/// The last instructions the guest ran: a const-initialized power-of-two ring.
 ///
-/// The history is written and read by the thread that runs the guest, so
-/// each thread has its own and no lock is needed.
-struct History {
-    entries: Vec<(u32, u32)>,
+/// The default 32-entry ring lives inline in thread-local storage with zero
+/// heap indirection or RefCell borrow flag checks. A larger RECOMP_HISTORY
+/// allocates the extra ring lazily on first push.
+struct FastHistory {
+    buf: [(u32, u32); DEFAULT_HISTORY_LEN],
     next: usize,
     len: usize,
+    extra: Option<Vec<(u32, u32)>>,
+    extra_mask: usize,
 }
 
-impl History {
-    fn new() -> History {
-        History {
-            entries: vec![(0, 0); history_len()],
+impl FastHistory {
+    const fn new() -> FastHistory {
+        FastHistory {
+            buf: [(0, 0); DEFAULT_HISTORY_LEN],
             next: 0,
             len: 0,
+            extra: None,
+            extra_mask: 0,
         }
     }
 
+    #[cfg(test)]
+    fn with_capacity(size: usize) -> FastHistory {
+        let cap = size.max(1).next_power_of_two();
+        if cap == DEFAULT_HISTORY_LEN {
+            FastHistory::new()
+        } else {
+            FastHistory {
+                buf: [(0, 0); DEFAULT_HISTORY_LEN],
+                next: 0,
+                len: 0,
+                extra: Some(vec![(0, 0); cap]),
+                extra_mask: cap - 1,
+            }
+        }
+    }
+
+    #[inline(always)]
     fn push(&mut self, ip: u32, stack: u32) {
-        let len = self.entries.len();
-        self.entries[self.next] = (ip, stack);
-        self.next = (self.next + 1) % len;
-        if self.len < len {
+        if self.extra.is_none() {
+            if self.len == 0 {
+                let wanted = history_len();
+                if wanted != DEFAULT_HISTORY_LEN {
+                    self.extra = Some(vec![(0, 0); wanted]);
+                    self.extra_mask = wanted - 1;
+                    self.push_extra(ip, stack);
+                    return;
+                }
+            }
+            self.buf[self.next] = (ip, stack);
+            self.next = (self.next + 1) & DEFAULT_HISTORY_MASK;
+            if self.len < DEFAULT_HISTORY_LEN {
+                self.len += 1;
+            }
+        } else {
+            self.push_extra(ip, stack);
+        }
+    }
+
+    #[cold]
+    fn push_extra(&mut self, ip: u32, stack: u32) {
+        let buf = self.extra.as_mut().unwrap();
+        let cap = buf.len();
+        buf[self.next] = (ip, stack);
+        self.next = (self.next + 1) & self.extra_mask;
+        if self.len < cap {
             self.len += 1;
         }
     }
-}
 
-thread_local! {
-    static HISTORY: RefCell<History> = RefCell::new(History::new());
-}
-
-/// The last instructions the guest ran, as a line of text.
-pub fn history() -> String {
-    HISTORY.with(|history| {
-        let history = history.borrow();
-        let len = history.entries.len();
-        let first = (history.next + len - history.len) % len;
-        (0..history.len)
+    fn format(&self) -> String {
+        let (slice, mask): (&[(u32, u32)], usize) = match &self.extra {
+            Some(extra) => (extra.as_slice(), self.extra_mask),
+            None => (&self.buf, DEFAULT_HISTORY_MASK),
+        };
+        let cap = slice.len();
+        let first = (self.next + cap - self.len) & mask;
+        (0..self.len)
             .map(|step| {
-                let (ip, stack) = history.entries[(first + step) % len];
+                let (ip, stack) = slice[(first + step) & mask];
                 format!("0x{ip:08X}/0x{stack:08X}")
             })
             .collect::<Vec<_>>()
             .join(" ")
+    }
+}
+
+thread_local! {
+    static HISTORY: UnsafeCell<FastHistory> = const { UnsafeCell::new(FastHistory::new()) };
+}
+
+/// The last instructions the guest ran, as a line of text.
+pub fn history() -> String {
+    HISTORY.with(|cell| {
+        // SAFETY: thread-local cell accessed only on the owning thread and
+        // never re-entrantly inside push/format.
+        unsafe { (*cell.get()).format() }
     })
 }
 
@@ -2220,6 +2284,59 @@ mod tests {
     fn a_read_outside_the_memory_stops_with_its_address() {
         let cpu = cpu();
         let _ = cpu.mem.read_u8(0x003F_FFFC);
+    }
+
+    #[test]
+    fn drop_stack_skips_caller_args() {
+        let mut cpu = cpu();
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        cpu.push_u32(0x1111_1111);
+        cpu.push_u32(0x2222_2222);
+        cpu.push_u32(0x0040_1234);
+        let ret = cpu.pop_u32();
+        cpu.drop_stack(8);
+        assert_eq!(ret, 0x0040_1234);
+        assert_eq!(cpu.r(Reg::Esp), 0x0050_0000);
+    }
+
+    #[test]
+    fn memory_read_write_widths_round_trip() {
+        let mut cpu = cpu();
+        cpu.mem.write_u8(0x0050_1000, 0xAB);
+        cpu.mem.write_u16(0x0050_1002, 0xCDEF);
+        cpu.mem.write_u32(0x0050_1004, 0x1234_5678);
+        cpu.mem.write_u64(0x0050_1008, 0x0102_0304_0506_0708);
+        assert_eq!(cpu.mem.read_u8(0x0050_1000), 0xAB);
+        assert_eq!(cpu.mem.read_u16(0x0050_1002), 0xCDEF);
+        assert_eq!(cpu.mem.read_u32(0x0050_1004), 0x1234_5678);
+        assert_eq!(cpu.mem.read_u64(0x0050_1008), 0x0102_0304_0506_0708);
+    }
+
+    #[test]
+    #[should_panic(expected = "guest access out of range at 0xFFFFFFFF")]
+    fn a_read_wrapping_end_of_u32_stops_with_its_address() {
+        let cpu = cpu();
+        let _ = cpu.mem.read_u32(0xFFFF_FFFF);
+    }
+
+    #[test]
+    #[should_panic(expected = "guest access out of range at 0x013FFFFE")]
+    fn a_read_crossing_memory_end_stops_with_its_address() {
+        let cpu = cpu();
+        let end = cpu.mem.base() + cpu.mem.size() as u32;
+        let _ = cpu.mem.read_u32(end - 2);
+    }
+
+    #[test]
+    fn fast_history_extra_capacity_wraps_in_order() {
+        let mut h = FastHistory::with_capacity(48); // rounds to 64
+        for step in 0..70u32 {
+            h.push(0x0040_0000 + step, 0x0050_0000);
+        }
+        let text = h.format();
+        assert_eq!(text.matches('/').count(), 64);
+        assert!(text.starts_with("0x00400006/"));
+        assert!(text.ends_with("0x00400045/0x00500000"));
     }
 
     #[test]
