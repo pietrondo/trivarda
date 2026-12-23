@@ -1456,7 +1456,7 @@ pub(crate) fn finish(cpu: &mut Cpu, result: u32, continuation: u32) -> u32 {
 }
 
 /// Calls a function of the game, like the ones that list the modes.
-fn call_back(cpu: &mut Cpu, function: u32, args: &[u32]) -> bool {
+pub(crate) fn call_back(cpu: &mut Cpu, function: u32, args: &[u32]) -> bool {
     if function == 0 {
         return true;
     }

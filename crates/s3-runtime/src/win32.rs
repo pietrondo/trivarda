@@ -3061,7 +3061,7 @@ fn current_directory(_cpu: &mut Cpu) -> String {
         .unwrap_or_else(|_| "C:\\".to_string())
 }
 
-fn tick_count() -> u32 {
+pub(crate) fn tick_count() -> u32 {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)

@@ -2558,6 +2558,44 @@ translated C library find the `catch`.
     --workspace --offline`: 208 tests (19 launcher, 22 recompiler,
     166 runtime unit and one integration).
 
+99. Implemented stateful DirectInput mouse, keyboard, and joystick
+    support (`crates/s3-runtime/src/dinput.rs`, `window.rs`, `bench.rs`,
+    `ddraw.rs`, `win32.rs`, `lib.rs`). Static inspection of `S3.EXE`
+    confirmed `CDirectInputDevice` (`0x005B9EC0..0x005BA2A6`) loads
+    `dinput.dll` / `DirectInputCreateA`, creates `GUID_SysMouse`
+    (`0x0065B388`), calls `SetDataFormat`, `SetProperty`
+    (`DIPROP_BUFFERSIZE`), `SetEventNotification`,
+    `SetCooperativeLevel`, `Acquire`, `Unacquire`, and `GetDeviceData`
+    (`cbObjectData = 16`, handling `DIERR_INPUTLOST` `0x8007001E` and
+    `DIERR_NOTACQUIRED` `0x8007000C` in `0x004048AF..0x0040496A`),
+    and consumes `dwOfs` 0/4 in `0x0045CE10` (with 8/12..15 returning
+    cleanly at `0x0045CE61`); `GUID_SysKeyboard` (`0x0065B398`) is also
+    in `.rdata`. `dinput.rs` now owns per-device state (`DeviceKind`:
+    `Mouse`, `Keyboard`, `Joystick`, ref counts, acquired flag,
+    `DIPROP_BUFFERSIZE`/`DIPROP_AXISMODE`, cooperative level, data
+    format size, event handle, monotonic `dwSequence` and tick-count
+    `dwTimeStamp`), implements `EnumDevices` (via `ddraw::call_back`),
+    `GetDeviceStatus`, `GetCapabilities`, `GetProperty`/`SetProperty`,
+    `Acquire`/`Unacquire`, `GetDeviceState` (relative X/Y/Z mouse
+    deltas + `rgbButtons[0..3]`, 256-byte `DIK_*` keyboard table via
+    `window::vk_to_dik`, zeroed joystick), `GetDeviceData` (buffered
+    mouse X/Y/Z/buttons and keyboard transitions), `SetDataFormat`,
+    `SetEventNotification` (signaled by `notify_events` from
+    `window::pump` and `bench::execute_op`), `SetCooperativeLevel`,
+    `GetDeviceInfo`, and `RECOMP_TRACE_ONLY=dinput` tracing. Live
+    `RECOMP_TRACE_ONLY=dinput` traces completed cleanly on `fps-probe`
+    (`365` frames, `41.07s`: `GetDeviceData` 35, `DirectInputCreateA`/
+    `CreateDevice`/`Acquire`/`IDirectInput::Release` 3 each,
+    `IDirectInputDevice::Release` 2, `SetDataFormat`/`SetProperty`/
+    `SetEventNotification`/`SetCooperativeLevel` 1 each) and
+    `scenario-play.txt` (`632` frames, `105.36s`: `GetDeviceData` 180,
+    same setup counts). Regressions passed: `save-game.txt`
+    (`status: completed`, 375 frames, `83.59s`, checksum `0x06a341f2`,
+    GOG `Save` empty) and `load-game.txt` (`status: completed`, 98
+    frames, `29.03s`, `reloaded.png` verified). `cargo test
+    --workspace --offline`: 214 tests (19 launcher, 22 recompiler, 172
+    runtime unit and one integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

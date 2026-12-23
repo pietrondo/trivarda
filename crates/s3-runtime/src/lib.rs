@@ -463,6 +463,8 @@ pub struct Cpu {
     pub dsound: dsound::Dsound,
     /// The state of DirectPlay: the player of the game and its messages.
     pub dplay: dplay::Dplay,
+    /// Stateful DirectInput devices and sequence tracking.
+    pub dinput: dinput::Dinput,
     /// The windows of the game and the messages that come to them.
     pub window: window::Window,
     /// The stack of the coprocessor of the numbers.
@@ -525,6 +527,7 @@ impl Cpu {
             ddraw: ddraw::Ddraw::new(),
         dsound: dsound::Dsound::new(),
         dplay: dplay::Dplay::new(),
+            dinput: dinput::Dinput::new(),
             window: window::Window::new(),
             fpu: fpu::Fpu::new(),
             mmx: [0u64; 8],

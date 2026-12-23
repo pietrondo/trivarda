@@ -357,10 +357,22 @@ fn wait_ready(wait: &Wait, now: Instant, frames: u64, anchor_time: Instant, anch
 
 fn execute_op(cpu: &mut Cpu, bench: &mut Bench, op: &Op) {
     match op {
-        Op::Move { x, y } => cpu.window.move_mouse(*x, *y),
-        Op::Button { button, down } => cpu.window.button(*button, *down),
-        Op::Wheel { delta } => cpu.window.wheel(*delta),
-        Op::Key { code, down } => cpu.window.key_event(*code, *down),
+        Op::Move { x, y } => {
+            cpu.window.move_mouse(*x, *y);
+            crate::dinput::notify_events(cpu);
+        }
+        Op::Button { button, down } => {
+            cpu.window.button(*button, *down);
+            crate::dinput::notify_events(cpu);
+        }
+        Op::Wheel { delta } => {
+            cpu.window.wheel(*delta);
+            crate::dinput::notify_events(cpu);
+        }
+        Op::Key { code, down } => {
+            cpu.window.key_event(*code, *down);
+            crate::dinput::notify_events(cpu);
+        }
         Op::Dot { region, rgb, tolerance, near } => {
             if let Some((width, height, pixels)) = crate::ddraw::primary_picture(cpu) {
                 if let Some((x, y)) =
@@ -369,6 +381,7 @@ fn execute_op(cpu: &mut Cpu, bench: &mut Bench, op: &Op) {
                     cpu.window.move_mouse(x, y);
                     cpu.window.button(1, true);
                     cpu.window.button(1, false);
+                    crate::dinput::notify_events(cpu);
                 }
             }
         }

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Implemented stateful DirectInput mouse, keyboard, and joystick
+  support (`crates/s3-runtime/src/dinput.rs`, `window.rs`, `bench.rs`,
+  `ddraw.rs`, `win32.rs`, `lib.rs`, `docs/roadmap.md` entry 99):
+  device classification (`GUID_SysMouse`/`GUID_SysKeyboard`/
+  `GUID_Joystick`), `EnumDevices`, `GetDeviceStatus`,
+  `GetCapabilities`, `GetProperty`/`SetProperty`, `Acquire`/
+  `Unacquire`, `GetDeviceState` (relative mouse deltas + buttons,
+  256-byte `DIK_*` keyboard table via `window::vk_to_dik`), buffered
+  `GetDeviceData` with monotonic sequence and timestamp,
+  `SetEventNotification` event signaling, `GetDeviceInfo`, and
+  `RECOMP_TRACE_ONLY=dinput` tracing. Verified with live `fps-probe`
+  and `scenario-play` traces plus `save-game`/`load-game` regressions.
+
 - Profiled the 0.1.2 runtime and optimized the confirmed hot paths
   (`crates/s3-launcher/src/setup.rs`, `crates/s3-recomp/src/codegen.rs`,
   `crates/s3-runtime/src/lib.rs`, `win32.rs`, `timers.rs`, `seh.rs`,
@@ -70,8 +83,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 22 recompiler, 166 runtime unit and one
-  integration (208).
+- Tests: 19 launcher, 22 recompiler, 172 runtime unit and one
+  integration (214).
 
 ## 0.1.2, 23 December 2026
 

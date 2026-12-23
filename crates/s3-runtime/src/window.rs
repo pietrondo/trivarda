@@ -30,11 +30,16 @@ pub struct Window {
     /// Where the mouse is.
     pub mouse_x: i32,
     pub mouse_y: i32,
+    rel_x: i32,
+    rel_y: i32,
+    rel_z: i32,
     mouse_buttons: u32,
-    /// The mouse moves waiting for DirectInput: (dwOfs, dwData).
+    /// The mouse moves/buttons/wheel waiting for DirectInput: (dwOfs, dwData).
     mouse_events: VecDeque<(u32, u32)>,
     /// The keys that are down.
     pub keys: Vec<u32>,
+    /// Buffered keyboard transitions for DirectInput: (DIK scancode, 0x80 or 0x00).
+    key_events: VecDeque<(u32, u32)>,
     /// How much of the file of the input has been read.
     input_read: u64,
 }
@@ -55,9 +60,13 @@ impl Window {
             messages: VecDeque::new(),
             mouse_x: 320,
             mouse_y: 240,
+            rel_x: 0,
+            rel_y: 0,
+            rel_z: 0,
             mouse_buttons: 0,
             mouse_events: VecDeque::new(),
             keys: Vec::new(),
+            key_events: VecDeque::new(),
             input_read: 0,
         }
     }
@@ -163,6 +172,8 @@ impl Window {
         let dy = y - self.mouse_y;
         self.mouse_x = x;
         self.mouse_y = y;
+        self.rel_x += dx;
+        self.rel_y += dy;
         // DirectInput reads the mouse as buffered movements of its two axes.
         if dx != 0 {
             self.mouse_events.push_back((0, dx as u32));
@@ -182,12 +193,26 @@ impl Window {
         }
     }
 
-    /// How many mouse moves wait for DirectInput.
+    /// Current Win32 `MK_*BUTTON` mask for DirectInput `GetDeviceState`.
+    pub fn mouse_buttons_mask(&self) -> u32 {
+        self.mouse_buttons
+    }
+
+    /// Accumulated relative mouse deltas `(dx, dy, dz)` since the last read.
+    pub fn take_mouse_state_deltas(&mut self) -> (i32, i32, i32) {
+        let deltas = (self.rel_x, self.rel_y, self.rel_z);
+        self.rel_x = 0;
+        self.rel_y = 0;
+        self.rel_z = 0;
+        deltas
+    }
+
+    /// How many mouse events wait for DirectInput.
     pub fn mouse_events_waiting(&self) -> usize {
         self.mouse_events.len()
     }
 
-    /// Takes up to `max` mouse moves for DirectInput, or only looks at them.
+    /// Takes up to `max` mouse events for DirectInput, or only looks at them.
     pub fn take_mouse_events(&mut self, max: usize, peek: bool) -> Vec<(u32, u32)> {
         let take = self.mouse_events.len().min(max);
         let events: Vec<(u32, u32)> = self.mouse_events.iter().take(take).copied().collect();
@@ -199,12 +224,29 @@ impl Window {
         events
     }
 
+    /// How many keyboard events wait for DirectInput.
+    pub fn key_events_waiting(&self) -> usize {
+        self.key_events.len()
+    }
+
+    /// Takes up to `max` keyboard events for DirectInput, or only looks at them.
+    pub fn take_key_events(&mut self, max: usize, peek: bool) -> Vec<(u32, u32)> {
+        let take = self.key_events.len().min(max);
+        let events: Vec<(u32, u32)> = self.key_events.iter().take(take).copied().collect();
+        if !peek {
+            for _ in 0..take {
+                self.key_events.pop_front();
+            }
+        }
+        events
+    }
+
     /// Says a button of the mouse went down or up where the mouse is.
     pub fn button(&mut self, button: u32, down: bool) {
-        let (pressed_message, flag) = match button {
-            2 => (0x0204, 0x0002), // Right.
-            3 => (0x0207, 0x0010), // Middle.
-            _ => (0x0201, 0x0001), // Left.
+        let (pressed_message, flag, di_index) = match button {
+            2 => (0x0204, 0x0002, 1u32), // Right (DIMOFS_BUTTON1).
+            3 => (0x0207, 0x0010, 2u32), // Middle (DIMOFS_BUTTON2).
+            _ => (0x0201, 0x0001, 0u32), // Left (DIMOFS_BUTTON0).
         };
         let message = if down {
             self.mouse_buttons |= flag;
@@ -213,6 +255,8 @@ impl Window {
             self.mouse_buttons &= !flag;
             pressed_message + 1
         };
+        self.mouse_events
+            .push_back((12 + di_index, if down { 0x80 } else { 0 }));
         let lparam = self.position();
         let wparam = self.mouse_flags();
         for hwnd in self.window_handles() {
@@ -227,6 +271,10 @@ impl Window {
 
     /// Turns the wheel of the mouse: one notch is 120.
     pub fn wheel(&mut self, delta: i32) {
+        self.rel_z += delta;
+        if delta != 0 {
+            self.mouse_events.push_back((8, delta as u32));
+        }
         let lparam = self.position();
         let wparam = (((delta as u32) & 0xffff) << 16) | self.mouse_flags();
         for hwnd in self.window_handles() {
@@ -242,6 +290,10 @@ impl Window {
     /// Says a key went down or up, and tells the windows.
     pub fn key_event(&mut self, code: u32, down: bool) {
         self.key(code, down);
+        if let Some(dik) = vk_to_dik(code) {
+            self.key_events
+                .push_back((dik as u32, if down { 0x80 } else { 0 }));
+        }
         let message = if down { 0x0100 } else { 0x0101 };
         for hwnd in self.window_handles() {
             self.push(Message {
@@ -278,6 +330,113 @@ impl Window {
         let y = self.mouse_y as u32;
         (y << 16) | (x & 0xffff)
     }
+}
+
+/// Maps a Win32 virtual key code (`VK_*`) to a DirectInput `DIK_*` scancode.
+pub fn vk_to_dik(vk: u32) -> Option<u8> {
+    let code = match vk {
+        0x08 => 0x0E, // Backspace
+        0x09 => 0x0F, // Tab
+        0x0D => 0x1C, // Enter
+        0x10 | 0xA0 => 0x2A, // Left Shift
+        0xA1 => 0x36, // Right Shift
+        0x11 | 0xA2 => 0x1D, // Left Ctrl
+        0xA3 => 0x9D, // Right Ctrl
+        0x12 | 0xA4 => 0x38, // Left Alt
+        0xA5 => 0xB8, // Right Alt
+        0x13 => 0xC5, // Pause
+        0x14 => 0x3A, // Caps Lock
+        0x1B => 0x01, // Escape
+        0x20 => 0x39, // Space
+        0x21 => 0xC9, // Page Up
+        0x22 => 0xD1, // Page Down
+        0x23 => 0xCF, // End
+        0x24 => 0xC7, // Home
+        0x25 => 0xCB, // Left
+        0x26 => 0xC8, // Up
+        0x27 => 0xCD, // Right
+        0x28 => 0xD0, // Down
+        0x2D => 0xD2, // Insert
+        0x2E => 0xD3, // Delete
+        0x30 => 0x0B, // 0
+        0x31 => 0x02, // 1
+        0x32 => 0x03, // 2
+        0x33 => 0x04, // 3
+        0x34 => 0x05, // 4
+        0x35 => 0x06, // 5
+        0x36 => 0x07, // 6
+        0x37 => 0x08, // 7
+        0x38 => 0x09, // 8
+        0x39 => 0x0A, // 9
+        0x41 => 0x1E, // A
+        0x42 => 0x30, // B
+        0x43 => 0x2E, // C
+        0x44 => 0x20, // D
+        0x45 => 0x12, // E
+        0x46 => 0x21, // F
+        0x47 => 0x22, // G
+        0x48 => 0x23, // H
+        0x49 => 0x17, // I
+        0x4A => 0x24, // J
+        0x4B => 0x25, // K
+        0x4C => 0x26, // L
+        0x4D => 0x32, // M
+        0x4E => 0x31, // N
+        0x4F => 0x18, // O
+        0x50 => 0x19, // P
+        0x51 => 0x10, // Q
+        0x52 => 0x13, // R
+        0x53 => 0x1F, // S
+        0x54 => 0x14, // T
+        0x55 => 0x16, // U
+        0x56 => 0x2F, // V
+        0x57 => 0x11, // W
+        0x58 => 0x2D, // X
+        0x59 => 0x15, // Y
+        0x5A => 0x2C, // Z
+        0x60 => 0x52, // Numpad 0
+        0x61 => 0x4F, // Numpad 1
+        0x62 => 0x50, // Numpad 2
+        0x63 => 0x51, // Numpad 3
+        0x64 => 0x4B, // Numpad 4
+        0x65 => 0x4C, // Numpad 5
+        0x66 => 0x4D, // Numpad 6
+        0x67 => 0x47, // Numpad 7
+        0x68 => 0x48, // Numpad 8
+        0x69 => 0x49, // Numpad 9
+        0x6A => 0x37, // Numpad *
+        0x6B => 0x4E, // Numpad +
+        0x6D => 0x4A, // Numpad -
+        0x6E => 0x53, // Numpad .
+        0x6F => 0xB5, // Numpad /
+        0x70 => 0x3B, // F1
+        0x71 => 0x3C, // F2
+        0x72 => 0x3D, // F3
+        0x73 => 0x3E, // F4
+        0x74 => 0x3F, // F5
+        0x75 => 0x40, // F6
+        0x76 => 0x41, // F7
+        0x77 => 0x42, // F8
+        0x78 => 0x43, // F9
+        0x79 => 0x44, // F10
+        0x7A => 0x57, // F11
+        0x7B => 0x58, // F12
+        0x90 => 0x45, // Num Lock
+        0x91 => 0x46, // Scroll Lock
+        0xBA => 0x27, // ;
+        0xBB => 0x0D, // =
+        0xBC => 0x33, // ,
+        0xBD => 0x0C, // -
+        0xBE => 0x34, // .
+        0xBF => 0x35, // /
+        0xC0 => 0x29, // `
+        0xDB => 0x1A, // [
+        0xDC => 0x2B, // \
+        0xDD => 0x1B, // ]
+        0xDE => 0x28, // '
+        _ => return None,
+    };
+    Some(code)
 }
 
 /// The file the launcher writes the input of the player into.
@@ -339,6 +498,7 @@ pub fn pump(cpu: &mut Cpu) {
             _ => {}
         }
     }
+    crate::dinput::notify_events(cpu);
 }
 
 /// The messages of the windows of the game, in the order they came.
