@@ -62,15 +62,16 @@ progress 1 The translated game is ready
 ## The Rust toolchain
 
 The translated game is Rust source, so it is compiled on the machine of
-the player. When that machine has no Rust, the setup step installs the
-toolchain there, with rustup, from the official servers of the Rust
-project.
+the player. When that machine has no Rust, the setup step installs a
+portable toolchain inside the data folder with the official rustup
+installer, from the official servers of the Rust project.
 
 | Point | What it means |
 |---|---|
 | Nothing is bundled | The release holds the launcher only. The toolchain is never shipped: it is downloaded by the player, on their machine |
 | The licences | Rust is MIT or Apache-2.0, and rustup is MIT. No rights are asked and no licence has to be accepted |
-| No rights of the administrator | rustup installs in the profile of the user, never in the system |
+| Standalone | `CARGO_HOME` and `RUSTUP_HOME` point to `<data>/toolchain/cargo` and `<data>/toolchain/rustup`; nothing is written to the user profile or the system |
+| No rights of the administrator | rustup runs as the player, never as the administrator |
 | Windows | The GNU toolchain is taken, because it carries its own linker and needs no Visual Studio, whose licence is a EULA |
 | The tick of the player | In the setup screen there is a tick, "Install the Rust toolchain". It is off until the player ticks it, and then the toolchain is downloaded |
 

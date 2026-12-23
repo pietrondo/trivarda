@@ -2,6 +2,11 @@
 
 ## 0.1.0, 23 December 2026
 
+- The Rust toolchain installed by the launcher is standalone inside the
+  data folder: `toolchain/cargo` is `CARGO_HOME` and `toolchain/rustup`
+  is `RUSTUP_HOME`, both passed to the official rustup installer and to
+  `cargo`. Nothing is written to the user profile or the system, and the
+  toolchain is removed with the data folder.
 - The translated game is compiled with `opt-level = "z"` for the
   translated blocks and `opt-level = 3` for the runtime crate. The rare
   memory and stack-pointer stops of `s3-runtime` moved into

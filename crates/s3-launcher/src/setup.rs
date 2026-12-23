@@ -215,6 +215,7 @@ fn build_crate(build: &Path, cargo: &Path, progress: Progress) -> (bool, Option<
         .current_dir(build)
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
+    crate::toolchain::configure(&mut command, cargo);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

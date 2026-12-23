@@ -215,8 +215,9 @@ The launcher compiles the translated game itself, so the first build
 can take several minutes; the launcher shows the time and a note while it
 works. The translated game is Rust source, so it is compiled on your
 machine: it needs a Rust toolchain (`cargo`). If the machine has none, the
-window offers to install it, with rustup, from the official servers of the
-Rust project.
+window offers to install a portable toolchain inside the launcher's data
+folder, using the official rustup installer from the official servers of
+the Rust project. Nothing is written to your user profile or system.
 Rust is MIT or Apache-2.0, nothing is bundled with the launcher and no
 right is asked. Nothing of the game leaves the machine.
 

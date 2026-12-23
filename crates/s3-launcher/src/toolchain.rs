@@ -28,8 +28,27 @@ fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// The folder of the portable toolchain inside the data folder.
+pub fn root() -> PathBuf {
+    crate::config::data_dir().join("toolchain")
+}
+
+/// The cargo home of the portable toolchain.
+pub fn cargo_home() -> PathBuf {
+    root().join("cargo")
+}
+
+/// The rustup home of the portable toolchain.
+pub fn rustup_home() -> PathBuf {
+    root().join("rustup")
+}
+
 /// Where cargo is, when the machine has the Rust toolchain.
 pub fn cargo() -> Option<PathBuf> {
+    let portable = cargo_home().join("bin").join(program("cargo"));
+    if portable.is_file() {
+        return Some(portable);
+    }
     if let Ok(path) = std::env::var("CARGO") {
         let path = PathBuf::from(path);
         if path.is_file() {
@@ -42,6 +61,14 @@ pub fn cargo() -> Option<PathBuf> {
         return Some(path);
     }
     which("cargo")
+}
+
+/// Gives a command the folders of the portable toolchain, when it uses it.
+pub fn configure(command: &mut Command, cargo: &Path) {
+    if cargo.starts_with(root()) {
+        command.env("CARGO_HOME", cargo_home());
+        command.env("RUSTUP_HOME", rustup_home());
+    }
 }
 
 /// The folder of the user.
@@ -62,6 +89,8 @@ fn home_folder() -> Option<PathBuf> {
 /// the GNU one is taken, because it carries its own linker and needs no
 /// Visual Studio.
 pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
+    let _ = std::fs::create_dir_all(cargo_home());
+    let _ = std::fs::create_dir_all(rustup_home());
     let temp = std::env::temp_dir();
     if cfg!(windows) {
         let installer = temp.join("rustup-init.exe");
@@ -80,6 +109,8 @@ pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
                 "x86_64-pc-windows-gnu",
                 "--no-modify-path",
             ])
+            .env("CARGO_HOME", cargo_home())
+            .env("RUSTUP_HOME", rustup_home())
             .status();
         match result {
             Ok(status) if status.success() => {}
@@ -102,6 +133,8 @@ pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
                 "stable",
                 "--no-modify-path",
             ])
+            .env("CARGO_HOME", cargo_home())
+            .env("RUSTUP_HOME", rustup_home())
             .status();
         match result {
             Ok(status) if status.success() => {}
