@@ -79,6 +79,14 @@ struct Script {
     timeout: Timeout,
 }
 
+#[derive(Default)]
+struct LastFrame {
+    width: u32,
+    height: u32,
+    bpp: u32,
+    raw: Vec<u8>,
+}
+
 struct Bench {
     out_dir: PathBuf,
     script: Script,
@@ -90,7 +98,7 @@ struct Bench {
     syscalls: HashMap<String, u64>,
     total_calls: u64,
     screenshots: Vec<String>,
-    last_frame: Option<(u32, u32, Vec<u8>)>,
+    last_frame: LastFrame,
     done: bool,
 }
 
@@ -148,7 +156,7 @@ pub fn install() {
         syscalls: HashMap::new(),
         total_calls: 0,
         screenshots: Vec::new(),
-        last_frame: None,
+        last_frame: LastFrame::default(),
         done: false,
     });
     FRAMES.store(0, Ordering::Relaxed);
@@ -211,7 +219,7 @@ pub fn note_call(dll: &str, name: &str) {
 }
 
 /// Counts a frame the game put on the screen and runs the script.
-pub fn frame_presented(cpu: &mut Cpu, width: u32, height: u32, picture: &[u8]) {
+pub fn frame_presented(cpu: &mut Cpu) {
     if !ACTIVE.load(Ordering::Relaxed) {
         return;
     }
@@ -219,7 +227,13 @@ pub fn frame_presented(cpu: &mut Cpu, width: u32, height: u32, picture: &[u8]) {
     if let Ok(mut guard) = BENCH.lock() {
         if let Some(bench) = guard.as_mut() {
             if !bench.done {
-                bench.last_frame = Some((width, height, picture.to_vec()));
+                if let Some((width, height, bpp)) =
+                    crate::ddraw::primary_raw_copy(cpu, &mut bench.last_frame.raw)
+                {
+                    bench.last_frame.width = width;
+                    bench.last_frame.height = height;
+                    bench.last_frame.bpp = bpp;
+                }
             }
         }
     }
@@ -376,15 +390,26 @@ fn save_capture(cpu: Option<&Cpu>, bench: &mut Bench, path: &PathBuf) -> String 
         .unwrap_or_else(|| "screen.png".to_string());
     let (width, height, pixels, origin) = match cpu.and_then(crate::ddraw::primary_picture) {
         Some((width, height, pixels)) => (width, height, pixels, "primary surface"),
-        None => match &bench.last_frame {
-            Some((width, height, pixels)) => (*width, *height, pixels.clone(), "last presented frame"),
-            None => (
-                bench.mode.0.max(1),
-                bench.mode.1.max(1),
-                Vec::new(),
-                "blank, no frame presented yet",
-            ),
-        },
+        None if bench.last_frame.width > 0 && bench.last_frame.height > 0 => {
+            let pixels = crate::ddraw::raw_to_rgb24(
+                bench.last_frame.width,
+                bench.last_frame.height,
+                bench.last_frame.bpp,
+                &bench.last_frame.raw,
+            );
+            (
+                bench.last_frame.width,
+                bench.last_frame.height,
+                pixels,
+                "last presented frame",
+            )
+        }
+        None => (
+            bench.mode.0.max(1),
+            bench.mode.1.max(1),
+            Vec::new(),
+            "blank, no frame presented yet",
+        ),
     };
     let length = width as usize * height as usize * 3;
     let rgb = if pixels.len() == length {
@@ -1081,7 +1106,7 @@ timeout 2s").unwrap_err().contains("line 2"));
             syscalls: HashMap::new(),
             total_calls: 0,
             screenshots: Vec::new(),
-            last_frame: None,
+            last_frame: LastFrame::default(),
             done: false,
         };
         execute_op(&mut cpu, &mut bench, &Op::Move { x: 100, y: 50 });
@@ -1159,7 +1184,7 @@ timeout 2s").unwrap_err().contains("line 2"));
             syscalls: HashMap::new(),
             total_calls: 0,
             screenshots: Vec::new(),
-            last_frame: None,
+            last_frame: LastFrame::default(),
             done: false,
         };
         let drain = |cpu: &mut Cpu| {
@@ -1198,7 +1223,7 @@ timeout 2s").unwrap_err().contains("line 2"));
             syscalls: HashMap::new(),
             total_calls: 0,
             screenshots: Vec::new(),
-            last_frame: None,
+            last_frame: LastFrame::default(),
             done: false,
         };
         let drain = |cpu: &mut Cpu| {

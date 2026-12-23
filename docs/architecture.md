@@ -53,7 +53,11 @@ statements, and the Rust compiler does the rest. The steps:
    at its own address, a heap above it, the thread information block and a
    scratch area for strings at the top. The Win32 calls the game makes are
    answered by `s3-runtime::win32`, with the arguments taken from the
-   guest stack the way stdcall does it.
+   guest stack the way stdcall does it. Live DirectDraw frames reach the
+   launcher over zero-copy shared memory (`s3-runtime::frame_shm`, falling
+   back to `frame.raw` standalone), and DirectSound buffers mix through
+   the zero-dependency PCM engine (`s3-runtime::audio`, `winmm` `waveOut`
+   on Windows).
 
 5. **Read and write the files of the game**. The game reads from its own
    folder, which the launcher opens as the working directory of the

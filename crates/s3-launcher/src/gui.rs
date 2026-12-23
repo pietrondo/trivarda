@@ -65,6 +65,12 @@ struct Game {
     size: (usize, usize),
     /// The timestamp and size of the frame file last read.
     frame_seen: Option<(std::time::SystemTime, u64)>,
+    /// Shared-memory frame slot shared with the guest process.
+    frame_shm: Option<s3_runtime::frame_shm::FrameShm>,
+    /// Last published sequence number read from `frame_shm`.
+    frame_seq: u64,
+    /// Reusable buffer holding the latest raw frame copied from `frame_shm`.
+    frame_buf: Vec<u8>,
     /// Where the mouse was the last time.
     mouse: (i32, i32),
     mouse_down: [bool; 3],
@@ -86,15 +92,12 @@ fn input_path(data_dir: &Path) -> PathBuf {
 /// The picture is written by the guest: a width, a height, a mode and then
 /// the pixels: mode 2 is RGB565 little endian (two bytes each), mode 3 is
 /// RGB bytes (three bytes each).
-fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
-    let data = std::fs::read(frame_path(data_dir)).ok()?;
-    if data.len() < 12 {
-        return None;
-    }
-    let width = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
-    let height = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
-    let mode = u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize;
-    let pixels = &data[12..];
+fn decode_frame_pixels(
+    width: usize,
+    height: usize,
+    mode: usize,
+    pixels: &[u8],
+) -> Option<egui::ColorImage> {
     if width == 0 || height == 0 {
         return None;
     }
@@ -105,26 +108,48 @@ fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
             if pixels.len() < count * 2 {
                 return None;
             }
-            for (index, pixel) in image.pixels.iter_mut().enumerate() {
-                let at = index * 2;
-                let value = u16::from_le_bytes([pixels[at], pixels[at + 1]]) as u32;
+            for (pixel, chunk) in image
+                .pixels
+                .iter_mut()
+                .zip(pixels[..count * 2].chunks_exact(2))
+            {
+                let value = u16::from_le_bytes([chunk[0], chunk[1]]) as u32;
                 let r = ((value >> 11) & 0x1F) as u8;
                 let g = ((value >> 5) & 0x3F) as u8;
                 let b = (value & 0x1F) as u8;
-                *pixel = egui::Color32::from_rgb((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2));
+                *pixel = egui::Color32::from_rgb(
+                    (r << 3) | (r >> 2),
+                    (g << 2) | (g >> 4),
+                    (b << 3) | (b >> 2),
+                );
             }
         }
         3 => {
             if pixels.len() < count * 3 {
                 return None;
             }
-            for (index, pixel) in image.pixels.iter_mut().enumerate() {
-                let at = index * 3;
-                *pixel = egui::Color32::from_rgb(pixels[at], pixels[at + 1], pixels[at + 2]);
+            for (pixel, chunk) in image
+                .pixels
+                .iter_mut()
+                .zip(pixels[..count * 3].chunks_exact(3))
+            {
+                *pixel = egui::Color32::from_rgb(chunk[0], chunk[1], chunk[2]);
             }
         }
         _ => return None,
     }
+    Some(image)
+}
+
+fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
+    let data = std::fs::read(frame_path(data_dir)).ok()?;
+    if data.len() < 12 {
+        return None;
+    }
+    let width = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+    let height = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
+    let mode = u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize;
+    let image = decode_frame_pixels(width, height, mode, &data[12..])?;
     Some((image, (width, height)))
 }
 
@@ -668,15 +693,25 @@ impl Launcher {
             self.status = message;
             return;
         }
-        let mut child = match Command::new(&guest)
+        static SHM_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let shm_name = format!(
+            "trivarda-frame-{}-{}",
+            std::process::id(),
+            SHM_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let frame_shm = s3_runtime::frame_shm::FrameShm::create(&shm_name);
+        let mut command = Command::new(&guest);
+        command
             .arg(&game.exe)
             .current_dir(&game.root)
             .env("RECOMP_DATA_DIR", &self.data_dir)
             .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-        {
+            .stderr(Stdio::piped());
+        if frame_shm.is_some() {
+            command.env(s3_runtime::frame_shm::ENV_VAR, &shm_name);
+        }
+        let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
                 self.status = error.to_string();
@@ -709,6 +744,9 @@ impl Launcher {
             texture: None,
             size: (0, 0),
             frame_seen: None,
+            frame_shm,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -811,26 +849,46 @@ impl Launcher {
         }
 
         // The picture of the screen of the game, when it is new.
-        let stamp = frame_stamp(&self.data_dir);
-        let changed = self
-            .game
-            .as_ref()
-            .map(|game| game.frame_seen != stamp)
-            .unwrap_or(false);
-        if changed {
-            if let Some((image, size)) = load_frame(&self.data_dir) {
-                let filter = if self.settings.screen_filter == "smooth" {
-                    egui::TextureOptions::LINEAR
-                } else {
-                    egui::TextureOptions::NEAREST
-                };
-                if let Some(game) = self.game.as_mut() {
-                    if let Some(texture) = &mut game.texture {
-                        texture.set(image, filter);
-                    } else {
-                        game.texture = Some(ctx.load_texture("frame", image, filter));
+        let filter = if self.settings.screen_filter == "smooth" {
+            egui::TextureOptions::LINEAR
+        } else {
+            egui::TextureOptions::NEAREST
+        };
+        let mut fresh_frame = None;
+        if let Some(game) = self.game.as_mut() {
+            if let Some(shm) = &game.frame_shm {
+                if let Some((seq, width, height, mode)) =
+                    shm.read_copy(game.frame_seq, &mut game.frame_buf)
+                {
+                    if let Some(image) = decode_frame_pixels(
+                        width as usize,
+                        height as usize,
+                        mode as usize,
+                        &game.frame_buf,
+                    ) {
+                        fresh_frame = Some((image, (width as usize, height as usize), Some(seq), None));
                     }
-                    game.size = size;
+                }
+            } else {
+                let stamp = frame_stamp(&self.data_dir);
+                if game.frame_seen != stamp {
+                    if let Some((image, size)) = load_frame(&self.data_dir) {
+                        fresh_frame = Some((image, size, None, stamp));
+                    }
+                }
+            }
+        }
+        if let Some((image, size, seq, stamp)) = fresh_frame {
+            if let Some(game) = self.game.as_mut() {
+                if let Some(texture) = &mut game.texture {
+                    texture.set(image, filter);
+                } else {
+                    game.texture = Some(ctx.load_texture("frame", image, filter));
+                }
+                game.size = size;
+                if let Some(seq) = seq {
+                    game.frame_seq = seq;
+                } else {
                     game.frame_seen = stamp;
                 }
             }
@@ -1398,6 +1456,25 @@ mod tests {
     }
 
     #[test]
+    fn the_launcher_reads_shared_memory_frames_and_skips_unchanged_sequence() {
+        let name = format!("trivarda-launcher-shm-{}", std::process::id());
+        let reader = s3_runtime::frame_shm::FrameShm::create(&name).expect("create shm");
+        let mut writer = s3_runtime::frame_shm::FrameShm::open(&name).expect("open shm");
+        let mut raw = Vec::new();
+        raw.extend_from_slice(&0xF800u16.to_le_bytes());
+        raw.extend_from_slice(&0x07E0u16.to_le_bytes());
+        assert!(writer.write_rgb565_rows(2, 1, 4, &raw));
+        let mut buf = Vec::new();
+        let (seq, width, height, mode) = reader.read_copy(0, &mut buf).expect("read shm");
+        let image = decode_frame_pixels(width as usize, height as usize, mode as usize, &buf)
+            .expect("decode rgb565");
+        assert_eq!((width, height), (2, 1));
+        assert_eq!(image.pixels[0], egui::Color32::from_rgb(255, 0, 0));
+        assert_eq!(image.pixels[1], egui::Color32::from_rgb(0, 255, 0));
+        assert!(reader.read_copy(seq, &mut buf).is_none());
+    }
+
+    #[test]
     fn setup_bar_updates_phase_without_a_percentage_and_stops_on_error() {
         let mut settings = config::Settings::default();
         settings.ui_language = "it".into();
@@ -1474,6 +1551,9 @@ mod tests {
             texture: None,
             size: (800, 600),
             frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -1562,6 +1642,9 @@ mod tests {
             texture: None,
             size: (640, 480),
             frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],

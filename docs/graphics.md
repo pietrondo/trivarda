@@ -47,16 +47,36 @@ font file from the game is used.
 
 ## Window, fullscreen and scaling
 
-The launcher shows the guest's `frame.raw` in its own window. Pressing
-**Play** (or running `s3-launcher play`) enters borderless fullscreen and
-scales the frame with the largest fit that preserves the 4:3 aspect ratio,
-centred in the screen. **F11** toggles fullscreen and windowed mode. In
-fullscreen the Stop, Back and Options controls float over the picture;
-options stay reachable in both modes. Windowed scaling defaults to `fit`;
-`original` still limits a window to 1:1 without scaling up, while
-fullscreen always fits. The frame is filtered sharp by default or smooth
-when chosen in Options. The game's own modes (F1/F2/F3) and widescreen
-layout are still separate runtime work.
+When launched from `s3-launcher`, live frames travel from the guest to the
+launcher over a zero-dependency shared-memory mapping (`RECOMP_FRAME_SHM`,
+`crates/s3-runtime/src/frame_shm.rs`): a single-writer, single-reader
+seqlock backed by `CreateFileMappingW` on Windows and `mmap` on Unix, with
+no per-frame disk I/O. The launcher decodes the mapped RGB565 (or RGB24)
+pixels directly into one persistent GPU texture (`egui::TextureHandle::set`).
+The `frame.raw` file remains only as a standalone fallback when no mapping
+is supplied.
+
+Pressing **Play** (or running `s3-launcher play`) enters borderless
+fullscreen and scales the frame with the largest fit that preserves the
+4:3 aspect ratio, centred in the screen. **F11** toggles fullscreen and
+windowed mode. In fullscreen the Stop, Back and Options controls float over
+the picture; options stay reachable in both modes. Windowed scaling
+defaults to `fit`; `original` still limits a window to 1:1 without scaling
+up, while fullscreen always fits. The frame is filtered sharp by default or
+smooth when chosen in Options. The game's own modes (F1/F2/F3) and
+widescreen layout are still separate runtime work.
+
+### DirectDraw GPU surface evaluation
+
+The game renders its world on the CPU using per-frame `Lock`/`Unlock`
+direct writes into guest RAM surfaces and GDI text masks, while
+`s3-runtime` builds offline with zero external crates. Moving DirectDraw
+surfaces into GPU-only VRAM would require a GPU-to-CPU readback on every
+`Lock` and a re-upload on every `Unlock`, hurting frame times without
+reducing the game's software rasterization cost. Surfaces therefore stay
+in guest RAM with contiguous slice blits and zero-allocation fills, while
+scaling, filtering and presentation run on the GPU via the launcher's
+persistent texture.
 
 ## What the community did
 

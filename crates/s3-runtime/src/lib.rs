@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+pub mod audio;
 pub mod bench;
 pub mod ddraw;
 pub mod ddraw_table;
@@ -23,6 +24,7 @@ pub mod font;
 mod font_gdi;
 mod font_bitmap;
 pub mod fpu;
+pub mod frame_shm;
 pub mod registry;
 pub mod seh;
 pub mod threads;
@@ -353,6 +355,13 @@ impl Memory {
     pub(crate) fn bytes(&self, addr: u32, len: usize) -> &[u8] {
         let offset = self.check(addr, len);
         &self.data[offset..offset + len]
+    }
+
+    /// Mutable access to a run of guest bytes without allocating.
+    #[inline]
+    pub(crate) fn bytes_mut(&mut self, addr: u32, len: usize) -> &mut [u8] {
+        let offset = self.check(addr, len);
+        &mut self.data[offset..offset + len]
     }
 
     /// Reads bytes out of the guest memory.

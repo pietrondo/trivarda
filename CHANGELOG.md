@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- DirectSound sound effects now mix in pure Rust and play on Windows via
+  `winmm` `waveOut` (`crates/s3-runtime/src/audio.rs`, `dsound.rs`):
+  8/16-bit mono/stereo PCM, linear resampling to 44.1 kHz stereo,
+  millibel volume and pan, looping/one-shot cursor tracking, circular
+  `Lock`/`Unlock` sync, independent `DuplicateSoundBuffer` voices, and
+  `RECOMP_TRACE_ONLY=dsound` tracing. Headless bench runs, tests, and
+  `RECOMP_NO_AUDIO` stay silent while still advancing playback cursors.
+  Verified against live `S3.EXE` calls (`docs/roadmap.md` entry 94).
+- Live frame presentation moved off `frame.raw` onto a zero-dependency
+  seqlock shared-memory mapping (`RECOMP_FRAME_SHM`,
+  `crates/s3-runtime/src/frame_shm.rs`, Win32 `CreateFileMappingW` /
+  Unix `mmap`), keeping `frame.raw` only as a standalone fallback.
+  `copy_surface` uses a contiguous copy for matching full-width pitches,
+  `fill_surface` writes directly without allocating a row buffer, and
+  bench capture reuses a raw pixel buffer. Measured with `fps-probe` on
+  `target/bench/data-perf`: `5.925s` (`60.76 fps`) -> `5.386s`
+  (`66.85 fps`, `+10.0%`), no visual regression (`docs/roadmap.md`
+  entry 93).
+- Bench `click` and `drag` now interleave frames between mouse moves and
+  button events so the game never reads a button with the previous
+  cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
+  entry 92).
+- Tests: 19 launcher, 17 recompiler, 149 runtime unit and one
+  integration (186).
+
 ## 0.1.2, 23 December 2026
 
 - Presentation is much faster. The launcher keeps one GPU texture for

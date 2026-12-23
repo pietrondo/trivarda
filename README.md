@@ -49,8 +49,8 @@ The whole game is translated: 30036 functions, 161046 basic blocks and
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
-run. The workspace has 168 tests: 17 of the launcher, 17 of the
-recompiler, 133 runtime unit tests and one integration test.
+run. The workspace has 186 tests: 19 of the launcher, 17 of the
+recompiler, 149 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 
@@ -89,17 +89,21 @@ that set the chain, by their shape: the game reaches them only by
 throwing.
 
 DirectDraw is in the runtime too: the tables of the methods of the
-version 1.0, the surfaces, the blit and the flip. The picture the game
-draws is written in the data folder and the window of the launcher
-shows it; the mouse and the keys of the player go to the game. The
-translated game is compiled with size-optimized blocks (`opt-level =
-"z"`) and an optimized runtime crate; on the test machine the active
-tutorial probe rose from about 12 to about 40 frames per second
-(`docs/roadmap.md` entry 86).
+version 1.0, the surfaces, the blit and the flip. Under the launcher,
+live frames travel over zero-copy shared memory directly into a
+persistent GPU texture (`frame.raw` remains a standalone fallback); the
+mouse and the keys of the player go to the game. The translated game is
+compiled with size-optimized blocks (`opt-level = "z"`) and an optimized
+runtime crate; on the test machine the active tutorial probe rose from
+about 12 to 40 fps and then to about 67 fps after presentation and blit
+optimizations (`docs/roadmap.md` entries 86 and 93).
 
-DirectSound is in the runtime as well: the object of DirectSound, the
-tables of its methods, the buffers of sound and the place where the
-game writes its samples. No sound is heard.
+DirectSound is in the runtime as well: a zero-dependency software PCM
+mixer (8/16-bit, mono/stereo, resampling to 44.1 kHz stereo, volume and
+pan, independent duplicate voices, circular `Lock`/`Unlock`) with
+Windows `winmm` `waveOut` output (`docs/roadmap.md` entry 94). The GOG
+release has no `mss32.dll`; sound effects use DirectSound and CD music
+uses `_inmm.dll` with OGG tracks in `MUSIC/`.
 
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, and it says where the
@@ -116,8 +120,9 @@ unverified. See the [menu test](docs/bench.md#menu-click), the
 
 What is still missing:
 
-- the sound: the runtime answers DirectSound with a silent object, and
-  the sound itself, the music and the Miles sound system are missing,
+- the music and Linux audio: DirectSound sound effects mix and play on
+  Windows via `winmm`, while `_inmm.dll` CD music playback (`MUSIC/`
+  OGG tracks) and a Linux host audio backend remain to be implemented,
 - DirectPlay: the runtime answers with the object of the lobby, but there
   is no address to play at and no other player,
 - DirectInput: the devices are built in the memory of the guest, but
@@ -253,7 +258,7 @@ Under RecompLauncher the data folder is the one it gives the game
 | The settings | `settings.toml` |
 | The translated game | `build/` (the Rust source and the built program) |
 | The translation report | `build/report.md` |
-| The picture of the game | `frame.raw` |
+| The picture of the game | shared memory (`frame.raw` standalone fallback) |
 | What the player does | `input.txt` |
 
 Your game folder is only read. The launcher never writes into it.

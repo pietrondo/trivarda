@@ -48,8 +48,12 @@ that is being worked on comes first.
       of sound, and it gives the game the memory the samples are written
       in. No sound is heard. The game goes past
       `CDirectSound::Connect`.
-- [ ] The sounds and the music: the samples are written and never
-      played, and the Miles sound system is not translated.
+- [ ] The sounds and the music: DirectSound PCM mixing (8/16-bit, mono/stereo,
+      volume/pan, resampling to 44.1 kHz stereo, duplicate voices) and
+      Windows `winmm` `waveOut` output are now in the runtime (`audio.rs`,
+      `dsound.rs`). The GOG release has no `mss32.dll`; sound effects use
+      DirectSound and CD music uses `_inmm.dll` with OGG tracks in `MUSIC/`.
+      CD music playback and a Linux host audio backend remain open.
 - [x] DirectPlay and its lobby: the runtime answers COM with the
       object of the class of DirectPlay and the one of the lobby, and
       the lobby gives the game the settings of a connection of DirectX
@@ -2375,6 +2379,56 @@ translated C library find the `catch`.
     single-step behaviour. `cargo test --workspace --offline` passes:
     173 tests (18 launcher, 17 recompiler, 137 runtime unit and one
     integration).
+
+93. Live frame presentation no longer round-trips through `frame.raw`
+    (`crates/s3-runtime/src/frame_shm.rs`, `ddraw.rs`, `bench.rs`,
+    `crates/s3-launcher/src/gui.rs`): a zero-dependency seqlock shared
+    memory mapping (`RECOMP_FRAME_SHM`, Win32 `CreateFileMappingW` /
+    Unix `mmap`) carries raw RGB565 (or RGB24) pixels directly from the
+    guest into the launcher's persistent GPU texture, keeping
+    `frame.raw` only as a standalone fallback. In `s3-runtime`,
+    `copy_surface` uses a single contiguous copy for matching full-width
+    pitches, `fill_surface` fills directly into guest memory without
+    allocating a row buffer, and bench capture reuses a raw pixel buffer
+    (`primary_raw_copy`) converting to RGB24 only on screenshot save.
+    Moving DirectDraw surfaces themselves into GPU VRAM was evaluated
+    and rejected because the game locks surfaces for CPU writes every
+    frame and the guest builds offline with zero dependencies (see
+    `docs/graphics.md`). Measured with `fps-probe` on
+    `target/bench/data-perf` (360 presented frames `a.png`..`d.png` on
+    the tutorial map): before `5.876s` (`61.26 fps`, total `9.90s`,
+    `395` frames) and `5.973s` (`60.27 fps`, total `9.99s`, `394`
+    frames), average `5.925s` (`60.76 fps`); after `5.392s` (`66.76 fps`,
+    total `9.42s`, `398` frames) and `5.379s` (`66.93 fps`, total
+    `9.40s`, `395` frames), average `5.386s` (`66.85 fps`, `+10.0%`
+    active FPS) with no visual regression in `d.png`. `cargo test
+    --workspace --offline`: 179 tests (19 launcher, 17 recompiler, 142
+    runtime unit and one integration).
+
+94. DirectSound now mixes PCM audio and plays it on Windows
+    (`crates/s3-runtime/src/audio.rs`, `dsound.rs`). Inspection of the
+    GOG Ultimate Collection install confirmed there is no `mss32.dll`:
+    sound effects go through `dsound.dll`, while music uses `_inmm.dll`
+    and `MUSIC/` OGG tracks. The zero-dependency software mixer
+    (`audio.rs`) handles 8-bit unsigned and 16-bit signed mono/stereo
+    PCM, linear resampling to 44.1 kHz stereo, DirectSound millibel
+    volume/pan attenuation, looping/one-shot cursor tracking, a Windows
+    `winmm` `waveOut` 4-buffer worker thread (disabled in bench runs,
+    tests, or with `RECOMP_NO_AUDIO`), and wall-clock cursor advancement
+    when silent. `dsound.rs` now syncs circular `Lock`/`Unlock` writes
+    to the mixer, gives `DuplicateSoundBuffer` independent playback
+    voices sharing the sample store, tracks `SetVolume`/`SetPan`/
+    `SetFrequency`/`SetFormat`/`SetCurrentPosition`/`Stop`, and reports
+    real `GetStatus` and `GetCurrentPosition`. A live trace of `S3.EXE`
+    (`RECOMP_TRACE_ONLY=dsound`, `target/bench/out/dsound-trace`,
+    `status: completed`, `367` frames, zero `E_FAIL` stops) observed:
+    `DirectSoundCreate` (5), `SetCooperativeLevel` (3),
+    `CreateSoundBuffer` (14: 3 primary 22050 Hz 2ch 16-bit, 11 secondary
+    22050 Hz 1ch 16-bit), `DuplicateSoundBuffer` (14), `Lock`/`Unlock`
+    (11 each), `SetFormat` (3), `SetVolume` (37), `SetPan` (36),
+    `Play` (39), `GetStatus` (113), `GetVolume` (1), `AddRef` (74),
+    `Release` (84). `cargo test --workspace --offline`: 186 tests (19
+    launcher, 17 recompiler, 149 runtime unit and one integration).
 
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).

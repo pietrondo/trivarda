@@ -26,6 +26,8 @@ pub struct Ddraw {
     pub surfaces: Vec<Surface>,
     /// Where the picture is written, so the launcher can show it.
     pub frame_path: Option<std::path::PathBuf>,
+    /// Shared-memory frame slot shared with the launcher when running under it.
+    pub frame_shm: Option<crate::frame_shm::FrameShm>,
     /// The surface the device context of the game draws in.
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
@@ -80,12 +82,17 @@ pub struct Surface {
 impl Ddraw {
     pub fn new() -> Ddraw {
         let frame_path = crate::data_dir().map(|folder| folder.join("frame.raw"));
+        let frame_shm = std::env::var(crate::frame_shm::ENV_VAR)
+            .ok()
+            .filter(|name| !name.is_empty())
+            .and_then(|name| crate::frame_shm::FrameShm::open(&name));
         Ddraw {
             width: 640,
             height: 480,
             bpp: 16,
             surfaces: Vec::new(),
             frame_path,
+            frame_shm,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
             text_font: None,
@@ -558,18 +565,38 @@ fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u32, u32, u3
     let (left, top, right, bottom) = rect.unwrap_or((0, 0, target.width, target.height));
     let right = right.min(target.width);
     let bottom = bottom.min(target.height);
-    let row_bytes = right.saturating_sub(left) as usize * bytes as usize;
-    if row_bytes == 0 {
+    let width = right.saturating_sub(left);
+    let height = bottom.saturating_sub(top);
+    let row_bytes = width as usize * bytes as usize;
+    if row_bytes == 0 || height == 0 {
         return;
     }
-    let mut pattern = vec![0u8; row_bytes];
-    for column in 0..right.saturating_sub(left) as usize {
-        pattern[column * bytes as usize..(column + 1) * bytes as usize]
-            .copy_from_slice(&colour.to_le_bytes()[..bytes as usize]);
+    if colour == 0 {
+        if left == 0 && row_bytes == target.pitch as usize {
+            let address = target.address + top * target.pitch;
+            cpu.mem
+                .bytes_mut(address, row_bytes * height as usize)
+                .fill(0);
+        } else {
+            for row in top..bottom {
+                let address = target.address + row * target.pitch + left * bytes;
+                cpu.mem.bytes_mut(address, row_bytes).fill(0);
+            }
+        }
+        return;
     }
-    for row in top..bottom {
+    let first_row = target.address + top * target.pitch + left * bytes;
+    let pixel = colour.to_le_bytes();
+    let step = bytes as usize;
+    {
+        let dest = cpu.mem.bytes_mut(first_row, row_bytes);
+        for chunk in dest.chunks_exact_mut(step) {
+            chunk.copy_from_slice(&pixel[..step]);
+        }
+    }
+    for row in (top + 1)..bottom {
         let address = target.address + row * target.pitch + left * bytes;
-        cpu.mem.write_bytes(address, &pattern);
+        cpu.mem.copy_bytes(first_row, address, row_bytes);
     }
 }
 
@@ -872,12 +899,87 @@ fn copy_surface(
         return;
     }
     let row_bytes = width as usize * bytes as usize;
+    if source_left == 0
+        && target_left == 0
+        && row_bytes == source.pitch as usize
+        && source.pitch == target.pitch
+    {
+        let from = source.address + source_top * source.pitch;
+        let to = target.address + target_top * target.pitch;
+        cpu.mem.copy_bytes(from, to, row_bytes * height as usize);
+        return;
+    }
     for row in 0..height {
         let from =
             source.address + (source_top + row) * source.pitch + source_left * bytes;
         let to = target.address + (target_top + row) * target.pitch + target_left * bytes;
         cpu.mem.copy_bytes(from, to, row_bytes);
     }
+}
+
+/// Copies the raw packed pixels of the primary surface into `out`, reusing its allocation.
+pub(crate) fn primary_raw_copy(cpu: &Cpu, out: &mut Vec<u8>) -> Option<(u32, u32, u32)> {
+    let surface = cpu.ddraw.primary()?;
+    if surface.width == 0 || surface.height == 0 {
+        return None;
+    }
+    let bytes = surface.bpp / 8;
+    if bytes == 0 {
+        return None;
+    }
+    let row_bytes = (surface.width as usize).checked_mul(bytes as usize)?;
+    let total = row_bytes.checked_mul(surface.height as usize)?;
+    let needed = (surface.pitch as usize).checked_mul(surface.height as usize)?;
+    if surface.pitch as usize >= row_bytes && cpu.mem.is_readable(surface.address, needed) {
+        let source = cpu.mem.bytes(surface.address, needed);
+        out.clear();
+        if surface.pitch as usize == row_bytes {
+            out.extend_from_slice(&source[..total]);
+        } else {
+            out.reserve(total);
+            for row in 0..surface.height as usize {
+                let start = row * surface.pitch as usize;
+                out.extend_from_slice(&source[start..start + row_bytes]);
+            }
+        }
+        return Some((surface.width, surface.height, surface.bpp));
+    }
+    None
+}
+
+/// Converts tightly packed raw primary-surface pixels into RGB24 bytes.
+pub(crate) fn raw_to_rgb24(width: u32, height: u32, bpp: u32, raw: &[u8]) -> Vec<u8> {
+    let bytes = (bpp / 8) as usize;
+    let count = width as usize * height as usize;
+    if bytes == 0 || raw.len() < count * bytes {
+        return Vec::new();
+    }
+    let mut picture = Vec::with_capacity(count * 3);
+    for chunk in raw[..count * bytes].chunks_exact(bytes) {
+        let (red, green, blue) = match bytes {
+            2 => {
+                let colour = u16::from_le_bytes([chunk[0], chunk[1]]) as u32;
+                (
+                    ((colour >> 11) & 0x1F) << 3,
+                    ((colour >> 5) & 0x3F) << 2,
+                    (colour & 0x1F) << 3,
+                )
+            }
+            4 => {
+                let colour = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+                (
+                    (colour >> 16) & 0xFF,
+                    (colour >> 8) & 0xFF,
+                    colour & 0xFF,
+                )
+            }
+            _ => (chunk[0] as u32, chunk[0] as u32, chunk[0] as u32),
+        };
+        picture.push(red as u8);
+        picture.push(green as u8);
+        picture.push(blue as u8);
+    }
+    picture
 }
 
 /// The pixels of the screen: three bytes of colour for every pixel.
@@ -938,8 +1040,37 @@ pub fn primary_picture(cpu: &Cpu) -> Option<(u32, u32, Vec<u8>)> {
 /// launcher expands it for the GPU texture.
 fn dump_frame(cpu: &mut Cpu) {
     if crate::bench::active() {
-        if let Some((width, height, picture)) = primary_picture(cpu) {
-            crate::bench::frame_presented(cpu, width, height, &picture);
+        crate::bench::frame_presented(cpu);
+        return;
+    }
+    if cpu.ddraw.frame_shm.is_some() {
+        let Some(surface) = cpu.ddraw.primary().cloned() else {
+            return;
+        };
+        let bytes = surface.bpp / 8;
+        if bytes == 2 {
+            let Some(needed) = (surface.pitch as usize).checked_mul(surface.height as usize) else {
+                return;
+            };
+            if !cpu.mem.is_readable(surface.address, needed) {
+                return;
+            }
+            if let Some(shm) = cpu.ddraw.frame_shm.as_mut() {
+                let source = cpu.mem.bytes(surface.address, needed);
+                shm.write_rgb565_rows(
+                    surface.width,
+                    surface.height,
+                    surface.pitch as usize,
+                    source,
+                );
+            }
+            return;
+        }
+        let Some((width, height, picture)) = primary_picture(cpu) else {
+            return;
+        };
+        if let Some(shm) = cpu.ddraw.frame_shm.as_mut() {
+            shm.write_rgb24(width, height, &picture);
         }
         return;
     }
@@ -1307,6 +1438,64 @@ mod tests {
             0x2468
         );
         assert_eq!(cpu.mem.read_u16(surface.address + surface.pitch * 2), 0);
+    }
+
+    #[test]
+    fn dump_frame_prefers_shared_memory_over_file() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 2;
+        cpu.ddraw.height = 2;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, primary).unwrap();
+        cpu.mem.write_u16(surface.address, 0xF800);
+        cpu.mem.write_u16(surface.address + 2, 0x07E0);
+        cpu.mem.write_u16(surface.address + surface.pitch, 0x001F);
+        cpu.mem.write_u16(surface.address + surface.pitch + 2, 0xFFFF);
+        let name = format!("trivarda-ddraw-shm-{}", std::process::id());
+        let reader = crate::frame_shm::FrameShm::create(&name).expect("create shm");
+        cpu.ddraw.frame_shm = Some(crate::frame_shm::FrameShm::open(&name).expect("open shm"));
+        let path = std::env::temp_dir().join(format!(
+            "trivarda-unused-frame-{}.raw",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        cpu.ddraw.frame_path = Some(path.clone());
+        dump_frame(&mut cpu);
+        assert!(!path.exists(), "shared memory path must skip frame.raw");
+        let mut buf = Vec::new();
+        let (seq, w, h, mode) = reader.read_copy(0, &mut buf).expect("read shm frame");
+        assert!(seq > 0);
+        assert_eq!((w, h, mode), (2, 2, crate::frame_shm::MODE_RGB565));
+        assert_eq!(&buf[0..2], &0xF800u16.to_le_bytes());
+        assert_eq!(&buf[2..4], &0x07E0u16.to_le_bytes());
+        assert_eq!(&buf[4..6], &0x001Fu16.to_le_bytes());
+        assert_eq!(&buf[6..8], &0xFFFFu16.to_le_bytes());
+    }
+
+    #[test]
+    fn fill_surface_clears_and_fills_without_overflow() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 4;
+        let object = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, object).unwrap();
+        fill_surface(&mut cpu, &surface, None, 0x1234);
+        assert_eq!(cpu.mem.read_u16(surface.address), 0x1234);
+        assert_eq!(
+            cpu.mem.read_u16(surface.address + 3 * surface.pitch + 6),
+            0x1234
+        );
+        fill_surface(&mut cpu, &surface, Some((1, 1, 3, 3)), 0);
+        assert_eq!(cpu.mem.read_u16(surface.address), 0x1234);
+        assert_eq!(cpu.mem.read_u16(surface.address + surface.pitch + 2), 0);
+        assert_eq!(cpu.mem.read_u16(surface.address + 2 * surface.pitch + 4), 0);
+        assert_eq!(cpu.mem.read_u16(surface.address + 2 * surface.pitch + 6), 0x1234);
+        fill_surface(&mut cpu, &surface, None, 0);
+        assert_eq!(cpu.mem.read_u16(surface.address), 0);
+        assert_eq!(
+            cpu.mem.read_u16(surface.address + 3 * surface.pitch + 6),
+            0
+        );
     }
 
 }

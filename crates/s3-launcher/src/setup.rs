@@ -15,6 +15,7 @@ use s3_recomp::codegen::Part;
 /// again.
 const RUNTIME_FILES: &[(&str, &str)] = &[
     ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
+    ("audio.rs", include_str!("../../s3-runtime/src/audio.rs")),
     ("bench.rs", include_str!("../../s3-runtime/src/bench.rs")),
     ("bench_dots.rs", include_str!("../../s3-runtime/src/bench_dots.rs")),
     ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
@@ -31,6 +32,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("font_bitmap.rs", include_str!("../../s3-runtime/src/font_bitmap.rs")),
     ("font_gdi.rs", include_str!("../../s3-runtime/src/font_gdi.rs")),
     ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
+    ("frame_shm.rs", include_str!("../../s3-runtime/src/frame_shm.rs")),
     ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
     ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
     ("threads.rs", include_str!("../../s3-runtime/src/threads.rs")),
