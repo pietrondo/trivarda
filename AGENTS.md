@@ -28,8 +28,17 @@ Wine. Start with `docs/README.md`.
 - **Keep private data local.** Do not commit issue exports, local logs, private
   filesystem paths, credentials, or personal emails. Use GitHub noreply commit
   metadata; inspect outbound files and history before pushing.
-- **The work is tracked with beads.** `bd list` for the open work, `bd
-  create` for a new one, `bd close` when it is done.
+- **The work is tracked with beads.** Always use `bd` as the source of truth
+  for the next work; markdown TODO lists, TodoWrite and TaskCreate are not
+  allowed. At session start run `bd prime` and `bd list --label trivarda
+  --status open` (or `bd ready`), pick a task, claim it with `bd update <id>
+  --claim`, implement it, then close it with `bd close <id> --reason "..."`.
+  If `bd` reports a schema skew between the database and the binary, pass
+  `--ignore-schema-skew` (or set `BD_IGNORE_SCHEMA_SKEW=1`). The current
+  roadmap epic is `pietr-3vub` (children `pietr-3vub.1` .. `.20`):
+  each task has description and acceptance criteria; follow its
+  dependencies. Sync work with `bd export` / `bd dolt push` when the owner
+  allows it.
 - **Commit only when the owner asks.** One line, no body, no trailers.
 - **Keep `.recomp.json` current after every progress.** Update its status,
   targets, launcher, links, help and notes to match the repository, and
