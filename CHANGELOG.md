@@ -12,11 +12,13 @@
   DirectDraw blits copy whole rows with slice copies instead of a byte
   loop, and colour fills fill rows in one write. Tests: 18 launcher, 17
   recompiler, 134 runtime unit and one integration (170).
-- The tutorial script targets the third Guard Tower dot in the clear
-  grass below the rocks (new bench `dotnear` command), with the old dot
-  as fallback; runs v20 and v21 showed the old dot lands one tile north
-  and keeps the score at 168. The bench run `tutorial-sem1-v22` verifies
-  the score and messages 56 and 57.
+- The tutorial script targets the third Guard Tower green dot at
+  `(426,69)` in the grass north of the rocks (new bench `dotnear`
+  command, tolerance 14); runs v20 and v21 showed the old dot lands one
+  tile north and keeps the score at 168, and run v22 showed the dots
+  below the rocks only reach the south-east corner with too few gold
+  piles and that tolerance 40 matches green ground. The bench run
+  `tutorial-sem1-v23` verifies the score and messages 56 and 57.
 
 ## 0.1.1, 23 December 2026
 

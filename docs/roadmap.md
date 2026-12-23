@@ -2321,6 +2321,18 @@ translated C library find the `catch`.
     at `(340,240)` in region `240..560, 60..320`, whose tiles at y >= 172
     cover 7..11 gold piles, with the old dot as the fallback.
 
+90. Run `tutorial-sem1-v22` (new runtime, 62917 frames, 4664.22 s, exit
+    0) left the Guard Tower placement mode open at message 55: the
+    `dotnear 340 240` target matched a false green cluster at `(334,310)`
+    in the grass/trees because tolerance 40 also matches green ground,
+    and the clear dots below the rocks are only at `(410..530,
+    290..325)` on tiles (108..112, 188..190) that cover fewer than seven
+    gold piles. The capture `msg56.png` shows the whole placement map:
+    real green dots at `(426,69)` (tile 95,162, 9 piles) and `(450,78)`
+    (tile 97,163, 7 piles). The script now uses `dotnear 430 72` in
+    region `380..500, 40..130` with tolerance 14 so only the 4x4 dot
+    sprite palette matches; run v23 verifies it.
+
 89. Presentation and the runtime blits were sped up after the 0.1.1
     player test. The launcher used to allocate a new egui texture and
     read `frame.raw` on every update, and did not request a repaint while

@@ -1278,9 +1278,12 @@ screenshot msg55b
 # view (102,115), T2 (268,274) in view (88,99) after the first tower,
 # T3 (444,87) in view (75,99) after the second tower; the leftmost dot
 # of the old region and the nearest to (412,105) were both one tile north
-# (score 168, message 55 stayed; runs v20 and v21). The grass below the
-# rocks (screen y 170..320) lies on tiles that cover at least seven gold
-# piles; pick the dot nearest (340,240) with the old spot as the fallback. An invalid click
+# (score 168, message 55 stayed; runs v20 and v21). Run v22 (placement
+# left open, capture msg56) shows the green dots at (426,69) tile
+# (95,162) and (450,78) tile (97,163), covering 9 and 7 gold piles. The
+# region below the rocks has dots only on its south-east corner (tiles
+# 108..112, coverage < 7) and a tolerance of 40 matched green ground.
+# Pick the dot nearest (430,72) with tolerance 14. An invalid click
 # keeps the slot selected; the first valid dot places the tower.
 move 102 115
 wait 200ms
@@ -1366,7 +1369,7 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dotnear 340 240 240 60 560 320 56 252 136 40
+dotnear 430 72 380 40 500 130 56 252 136 14
 wait 900ms
 screenshot t3scan
 wait 800s
