@@ -1,17 +1,23 @@
 # Changelog
 
-## Not released yet
+## 0.1.0, 23 December 2026
 
-- The translated game is built with `opt-level = 3`, thin LTO, one
-  codegen unit and `panic = "abort"`, and the hot runtime helpers
-  (memory, registers, arithmetic and flags) are inlined with cold error
-  reporting kept out of line. On the test machine the active tutorial
-  probe rose from about 12 to 37-41 fps (360 frames: from 29.5 s to
-  8.9-9.8 s, about 3x); see `docs/roadmap.md` entry 86. Build time is
-  about 10 minutes on the test machine, and the binary is 61.7 MB
-  instead of 37.1 MB. Tests cover the cold memory and stack stops:
-  168 tests (17 launcher, 17 recompiler, 133 runtime unit and one
-  integration).
+- The translated game is compiled with `opt-level = "z"` for the
+  translated blocks and `opt-level = 3` for the runtime crate. The rare
+  memory and stack-pointer stops of `s3-runtime` moved into
+  `#[cold] #[inline(never)]` helpers (`out_of_range`, `stack_jumped`) so
+  LLVM could inline the hot access paths without bloating them. On the
+  test machine the active tutorial probe rose from about 12 to about
+  40 fps (360 presented frames from 29.5 s to 9.0 s, about 3.3x), while
+  the translated crates now compile in 1m49s instead of the 4.5+ minutes
+  of LTO/inline builds. The launcher now tells the player during setup
+  that the first build compiles the translated game and can take several
+  minutes. Tests cover the cold memory and stack stops: 168 tests
+  (17 launcher, 17 recompiler, 133 runtime unit and one integration).
+  See `docs/roadmap.md` entry 86.
+- Linux packages and launcher: the release carries the same Rust launcher
+  as a tarball and an AppImage, plus the updated `README.md`, `TODO.md`
+  and `CHANGELOG.md`.
 - The launcher opens the game in borderless fullscreen when Play is
   pressed (and for `play`), scales the frame to fit the screen while
   preserving the aspect ratio, and returns to the windowed launcher on
@@ -1777,7 +1783,7 @@
   `rea`, which writes the pseudocode of the functions of the game in
   the data folder.
 
-## 0.1.0, first milestone
+## First milestone, before 0.1.0
 
 - The whole code of the game is translated: 22751 functions, 82980 basic
   blocks, 1682681 instructions. The functions the game calls without a

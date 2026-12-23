@@ -2260,27 +2260,27 @@ translated C library find the `catch`.
     `cargo test --workspace --offline` passes: 166 tests (17 launcher, 17
     recompiler, 131 runtime and 1 integration).
 
-86. The hot path of the runtime is inlined and the translated game is
-    built with optimization. The bench probe `fps-probe` drove the
-    tutorial map and took screenshots 120 presented frames apart:
-    `a.png` to `d.png` holds 360 frames. Before the change the 360
-    frames took 29.53 s (12.2 fps active), in three intervals of
-    12.28 / 9.22 / 8.03 s. With `opt-level = 3`, thin LTO and
-    `codegen-units = 1` it took 16.43 s (21.9 fps, measured while the
-    v19 tutorial run still used a core). Adding `#[inline]` to the hot
-    `Memory` and `Cpu` methods (register reads and writes, memory
-    accesses, arithmetic and flags), splitting the memory bounds and
-    stack-pointer errors into `#[cold] #[inline(never)]` helpers
-    (`out_of_range`, `stack_jumped`) and setting `panic = "abort"` cut
-    it to 8.86-9.82 s for 360 frames (36.7-40.6 fps, a second run 37.1
-    fps; earlier pre-abort run 45.1 fps), about 3x the baseline. The
-    generated `s3-guest.exe` grew from 37.1 MB to 61.7 MB and the
-    first release build takes about 10-11 minutes (rustc peaks around
-    5 GB). `crates/s3-runtime/src/lib.rs` keeps the same behavior; two
-    tests check the cold memory and stack panics. `cargo test
-    --workspace --offline` passes: 168 tests (17 launcher, 17
-    recompiler, 133 runtime unit and 1 integration). Docs, README,
-    CHANGELOG and `.recomp.json` updated.
+86. The runtime hot path and the compilation profile are balanced for
+    speed. The bench probe `fps-probe` drove the tutorial map and took
+    screenshots 120 presented frames apart: `a.png` to `d.png` holds 360
+    frames. Before the change they took 29.53 s (12.2 fps active).
+    Moving the memory bounds and stack-pointer panics into
+    `#[cold] #[inline(never)]` helpers (`out_of_range`, `stack_jumped`)
+    let LLVM optimize the hot access paths in `s3-runtime`; with the
+    original profile (`opt-level = 2`, runtime `opt-level = 3`) the
+    360 frames took 10.77 s (33.4 fps). Adding `#[inline]`/LTO/`panic
+    abort` profiles was rejected: LTO or codegen-units=1 made the build
+    take 7-11 minutes and cross-crate inline attributes alone made it
+    take 4-5 minutes even at `opt-level = 1`. The final profile uses
+    `opt-level = "z"` for the translated blocks and `opt-level = 3` for
+    `s3-runtime`: the 360 frames take 9.03 s (39.9 fps, about 3.3x the
+    baseline) and the translated crates compile in 1m49s. The launcher
+    now shows a note during setup that the first build compiles the
+    translated game and can take several minutes. Two tests check the
+    cold memory and stack panics; `cargo test --workspace --offline`
+    passes: 168 tests (17 launcher, 17 recompiler, 133 runtime unit and
+    1 integration). Docs, README, TODO, CHANGELOG and `.recomp.json`
+    updated.
 
 87. The tutorial script run `tutorial-sem1-v19` finished its script in
     4655.48 s with 54205 presented frames (11.6 fps average), exit 0,

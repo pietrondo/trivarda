@@ -42,7 +42,7 @@ There is no reliable release ETA until scenarios and campaigns can be tested end
 
 ## Status
 
-The first milestone is 0.1.0. What came after it is not released yet.
+The current release is 0.1.0; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 30036 functions, 161046 basic blocks and
 11434150 instructions, in the build measured on 17 December 2026. The
@@ -92,9 +92,10 @@ DirectDraw is in the runtime too: the tables of the methods of the
 version 1.0, the surfaces, the blit and the flip. The picture the game
 draws is written in the data folder and the window of the launcher
 shows it; the mouse and the keys of the player go to the game. The
-translated game is built with release LTO and inlined hot runtime
-helpers; on the test machine the active tutorial probe rose from about
-12 to 37-41 frames per second (`docs/roadmap.md` entry 86).
+translated game is compiled with size-optimized blocks (`opt-level =
+"z"`) and an optimized runtime crate; on the test machine the active
+tutorial probe rose from about 12 to about 40 frames per second
+(`docs/roadmap.md` entry 86).
 
 DirectSound is in the runtime as well: the object of DirectSound, the
 tables of its methods, the buffers of sound and the place where the
@@ -187,13 +188,14 @@ setup, press **Play** to open the game window. See
 
 ### By hand
 
-1. Unzip the portable release when available, or build the launcher
+1. Unzip the portable release for Windows, or unpack the Linux tarball
+   or AppImage, when available; or build the launcher
    (see [Building](#building)). No separate installer or administrator
    access is needed.
 2. Start it without arguments: the window opens. Choose the folder GOG
    installed the game in, press **Check the copy**, then **Translate and
    build**, then **Play**.
-3. Or point it at the game from the command line:
+3. Or point it at the game from the command line. On Windows:
 
    ```
    s3-launcher detect "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
@@ -201,10 +203,20 @@ setup, press **Play** to open the game window. See
    s3-launcher play  "C:\GOG Galaxy\Games\Settlers 3 Ultimate"
    ```
 
-The setup step translates your copy and builds it. The translated
-game is Rust source, so it is compiled on your machine: it needs a Rust
-toolchain (`cargo`). If the machine has none, the window offers to
-install it, with rustup, from the official servers of the Rust project.
+   On Linux (`s3-launcher` in the tarball or `./the-settlers-3-recomp-*.AppImage`):
+
+   ```
+   ./s3-launcher detect "$HOME/GOG Games/Settlers 3 Ultimate"
+   ./s3-launcher setup  "$HOME/GOG Games/Settlers 3 Ultimate"
+   ./s3-launcher play   "$HOME/GOG Games/Settlers 3 Ultimate"
+   ```
+
+The launcher compiles the translated game itself, so the first build
+can take several minutes; the launcher shows the time and a note while it
+works. The translated game is Rust source, so it is compiled on your
+machine: it needs a Rust toolchain (`cargo`). If the machine has none, the
+window offers to install it, with rustup, from the official servers of the
+Rust project.
 Rust is MIT or Apache-2.0, nothing is bundled with the launcher and no
 right is asked. Nothing of the game leaves the machine.
 

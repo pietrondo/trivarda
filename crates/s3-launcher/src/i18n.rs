@@ -86,6 +86,11 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("setup_write", "Writing the translated code", "Salvataggio del codice tradotto"),
     ("setup_build", "Building the translated game", "Compilazione del gioco tradotto"),
     ("setup_rebuild", "Building the translated game again", "Nuova compilazione del gioco tradotto"),
+    (
+        "setup_note",
+        "The first build compiles the translated game and can take several minutes.",
+        "La prima compilazione del gioco tradotto richiede diversi minuti.",
+    ),
     ("gui_ready", "Ready", "Pronto"),
     (
         "gui_no_copy",

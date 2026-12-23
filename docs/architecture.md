@@ -61,15 +61,16 @@ statements, and the Rust compiler does the rest. The steps:
    launcher, which it gets in the environment variable `RECOMP_DATA_DIR`.
    The copy of the player is only ever read.
 
-The generated game is built in release with `opt-level = 3`, thin LTO,
-one codegen unit and `panic = "abort"`. The hot helpers of the runtime
-(memory access, registers, arithmetic and flags) are `#[inline]` so they
-inline into the translated blocks, and the rare stops they report are
-`#[cold]` and out of line. On the test machine this cut the tutorial
-probe's active frame interval from 29.5 s to about 10 s, three times
-faster; the numbers are in entry 86 of [roadmap.md](roadmap.md), and the
-pipeline through the code of the game is in
-[development.md](development.md).
+The generated game is compiled with `opt-level = "z"` for the
+translated blocks and `opt-level = 3` for the runtime crate. The rare
+stops of `s3-runtime` (memory out of range and stack pointer outside
+its stack) are `#[cold] #[inline(never)]` helpers, which keeps the hot
+paths small enough for LLVM to optimize and inline without duplicating
+the error formatting. On the test machine this cut the tutorial probe's
+active frame interval from 29.5 s to 9.0 s (about 40 fps against 12)
+and the translated crates compile in about 1m50s. Details are in entry
+86 of [roadmap.md](roadmap.md), and the pipeline through the code of the
+game is in [development.md](development.md).
 
 ## What is not translated yet
 

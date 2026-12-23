@@ -13,11 +13,12 @@ cargo test
 The launcher is `target/release/s3-launcher` (`s3-launcher.exe` on
 Windows).
 
-The translated game is compiled by the setup step with `opt-level = 3`,
-thin LTO, one codegen unit and `panic = "abort"`. On the test machine
-the first build takes about 10 minutes and `rustc` peaks at about 5 GB
-of memory; the result is cached in the data folder. The build profile
-and the inlined runtime helpers are described in
+The translated game is compiled by the setup step with `opt-level = "z"`
+for the translated blocks and `opt-level = 3` for the runtime crate. On
+the test machine the translated crates build in about 1m50s; the launcher
+shows a note that the first build compiles the translated game and can
+take several minutes, and the result is cached in the data folder. The
+build profile and the cold error paths are described in
 [architecture.md](architecture.md).
 
 ## Working with a copy of the game

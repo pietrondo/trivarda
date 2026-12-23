@@ -348,10 +348,10 @@ s3-runtime = {{ path = "runtime" }}
 s3-core = {{ path = "core" }}{}
 
 [profile.release]
+opt-level = "z"
+
+[profile.release.package.s3-runtime]
 opt-level = 3
-lto = "thin"
-codegen-units = 1
-panic = "abort"
 "#,
         members.join(", "),
         deps

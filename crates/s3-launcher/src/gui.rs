@@ -1198,6 +1198,11 @@ impl Launcher {
                             .desired_height(8.0)
                             .fill(GOLD),
                     );
+                    ui.label(
+                        egui::RichText::new(i18n::t(&self.language, "setup_note"))
+                            .color(MUTED)
+                            .size(12.0),
+                    );
                 }
                 ui.add_space(8.0);
                 egui::CollapsingHeader::new(log_label).show(ui, |ui| {
@@ -1354,6 +1359,8 @@ mod tests {
                 |ctx| ui.draw(ctx),
             );
             assert!(output.shapes.iter().any(|s| has_caption(&s.shape, &phase.caption(language))));
+            let note = i18n::t(language, "setup_note");
+            assert!(output.shapes.iter().any(|s| has_caption(&s.shape, note)));
         }
         ui.sender.send(Message::Done("Compilazione non riuscita".into())).unwrap();
         ui.drain();

@@ -177,7 +177,6 @@ impl Memory {
     }
 
     /// Tells if the bytes of the address are in the memory of the game.
-    #[inline]
     pub fn is_readable(&self, addr: u32, len: usize) -> bool {
         let offset = addr as i64 - self.base as i64;
         offset >= 0 && offset as usize + len <= self.data.len()
@@ -266,20 +265,17 @@ impl Memory {
             );
     }
 
-    #[inline]
     pub fn read_u8(&self, addr: u32) -> u8 {
         let offset = self.check(addr, 1);
         self.data[offset]
     }
 
-    #[inline]
     pub fn read_u16(&self, addr: u32) -> u16 {
         let offset = self.check(addr, 2);
         u16::from_le_bytes([self.data[offset], self.data[offset + 1]])
     }
 
     /// Reads eight bytes out of the guest memory.
-    #[inline]
     pub fn read_u64(&self, addr: u32) -> u64 {
         let offset = self.check(addr, 8);
         let mut bytes = [0u8; 8];
@@ -288,37 +284,31 @@ impl Memory {
     }
 
     /// Writes eight bytes into the guest memory.
-    #[inline]
     pub fn write_u64(&mut self, addr: u32, value: u64) {
         let offset = self.check(addr, 8);
         self.data[offset..offset + 8].copy_from_slice(&value.to_le_bytes());
     }
 
     /// Reads a number of the game.
-    #[inline]
     pub fn read_f64(&self, addr: u32) -> f64 {
         f64::from_bits(self.read_u64(addr))
     }
 
     /// Writes a number of the game.
-    #[inline]
     pub fn write_f64(&mut self, addr: u32, value: f64) {
         self.write_u64(addr, value.to_bits());
     }
 
     /// Reads a small number of the game.
-    #[inline]
     pub fn read_f32(&self, addr: u32) -> f32 {
         f32::from_bits(self.read_u32(addr))
     }
 
     /// Writes a small number of the game.
-    #[inline]
     pub fn write_f32(&mut self, addr: u32, value: f32) {
         self.write_u32(addr, value.to_bits());
     }
 
-    #[inline]
     pub fn read_u32(&self, addr: u32) -> u32 {
         let offset = self.check(addr, 4);
         u32::from_le_bytes([
@@ -329,32 +319,27 @@ impl Memory {
         ])
     }
 
-    #[inline]
     pub fn write_u8(&mut self, addr: u32, value: u8) {
         let offset = self.check(addr, 1);
         self.data[offset] = value;
     }
 
-    #[inline]
     pub fn write_u16(&mut self, addr: u32, value: u16) {
         let offset = self.check(addr, 2);
         self.data[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
     }
 
-    #[inline]
     pub fn write_u32(&mut self, addr: u32, value: u32) {
         let offset = self.check(addr, 4);
         self.data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
     }
 
-    #[inline]
     pub fn write_bytes(&mut self, addr: u32, bytes: &[u8]) {
         let offset = self.check(addr, bytes.len());
         self.data[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
 
     /// Reads bytes out of the guest memory.
-    #[inline]
     pub fn read_bytes(&self, addr: u32, len: usize) -> Vec<u8> {
         let offset = self.check(addr, len);
         self.data[offset..offset + len].to_vec()
@@ -572,12 +557,10 @@ impl Cpu {
         self.mem.write_u32(peb + 0x68, 0);
     }
 
-    #[inline]
     pub fn r(&self, reg: Reg) -> u32 {
         self.regs[reg.index()]
     }
 
-    #[inline]
     pub fn sr(&mut self, reg: Reg, value: u32) {
         let index = reg.index();
         let old = self.regs[index];
@@ -608,7 +591,6 @@ impl Cpu {
     }
 
     /// Effective address of a memory operand.
-    #[inline]
     pub fn addr(&self, base: Option<Reg>, index: Option<Reg>, scale: i32, disp: i64) -> u32 {
         let mut addr = disp;
         if let Some(base) = base {
@@ -621,7 +603,6 @@ impl Cpu {
     }
 
     /// Effective address of a memory operand with a fixed base.
-    #[inline]
     pub fn addr_at(&self, base: u32, index: Option<Reg>, scale: i32, disp: i64) -> u32 {
         let mut addr = base as i64 + disp;
         if let Some(index) = index {
@@ -630,67 +611,55 @@ impl Cpu {
         addr as u32
     }
 
-    #[inline]
     pub fn mr(&self, addr: u32) -> u32 {
         self.mem.read_u32(addr)
     }
 
-    #[inline]
     pub fn mr16(&self, addr: u32) -> u16 {
         self.mem.read_u16(addr)
     }
 
-    #[inline]
     pub fn mr8(&self, addr: u32) -> u8 {
         self.mem.read_u8(addr)
     }
 
-    #[inline]
     pub fn mw(&mut self, addr: u32, value: u32) {
         self.mem.write_u32(addr, value);
     }
 
-    #[inline]
     pub fn mw16(&mut self, addr: u32, value: u16) {
         self.mem.write_u16(addr, value);
     }
 
-    #[inline]
     pub fn mw8(&mut self, addr: u32, value: u8) {
         self.mem.write_u8(addr, value);
     }
 
     /// Reads the low byte of a register.
-    #[inline]
     pub fn r8(&self, reg: Reg) -> u8 {
         self.r(reg) as u8
     }
 
     /// Reads the high byte of a register.
-    #[inline]
     pub fn r8h(&self, reg: Reg) -> u8 {
         (self.r(reg) >> 8) as u8
     }
 
     /// Reads the low half of a register.
-    #[inline]
     pub fn r16(&self, reg: Reg) -> u16 {
         self.r(reg) as u16
     }
 
-    #[inline]
     pub fn sr8(&mut self, reg: Reg, value: u8) {
         let old = self.r(reg);
         self.sr(reg, (old & !0xff) | value as u32);
     }
 
-    #[inline]
     pub fn sr8h(&mut self, reg: Reg, value: u8) {
         let old = self.r(reg);
         self.sr(reg, (old & !0xff00) | ((value as u32) << 8));
     }
 
-    #[inline]
     pub fn sr16(&mut self, reg: Reg, value: u16) {
         let old = self.r(reg);
         self.sr(reg, (old & !0xffff) | value as u32);
@@ -724,26 +693,22 @@ impl Cpu {
     }
 
     /// The address of the thread information block, where fs and gs point.
-    #[inline]
     pub fn tib(&self) -> u32 {
         self.tib
     }
 
     /// Reads a value of the given size from memory.
-    #[inline]
     pub fn load(&self, base: Option<Reg>, index: Option<Reg>, scale: i32, disp: i64, size: u8) -> u32 {
         let addr = self.addr(base, index, scale, disp);
         self.read_at(addr, size)
     }
 
     /// Reads a value of the given size from memory with a fixed base.
-    #[inline]
     pub fn load_at(&self, base: u32, index: Option<Reg>, scale: i32, disp: i64, size: u8) -> u32 {
         let addr = self.addr_at(base, index, scale, disp);
         self.read_at(addr, size)
     }
 
-    #[inline]
     fn read_at(&self, addr: u32, size: u8) -> u32 {
         match size {
             1 => self.mem.read_u8(addr) as u32,
@@ -753,7 +718,6 @@ impl Cpu {
     }
 
     /// Writes a value of the given size into memory.
-    #[inline]
     pub fn store(
         &mut self,
         base: Option<Reg>,
@@ -768,7 +732,6 @@ impl Cpu {
     }
 
     /// Writes a value of the given size into memory with a fixed base.
-    #[inline]
     pub fn store_at(
         &mut self,
         base: u32,
@@ -782,7 +745,6 @@ impl Cpu {
         self.write_at(addr, size, value);
     }
 
-    #[inline]
     fn write_at(&mut self, addr: u32, size: u8, value: u32) {
         match size {
             1 => self.mem.write_u8(addr, value as u8),
@@ -792,19 +754,16 @@ impl Cpu {
     }
 
     /// The bitwise not of the processor.
-    #[inline]
     pub fn alu_not(&self, a: u32, size: u8) -> u32 {
         !a & mask(size)
     }
 
-    #[inline]
     pub fn push_u32(&mut self, value: u32) {
         let sp = self.r(Reg::Esp).wrapping_sub(4);
         self.sr(Reg::Esp, sp);
         self.mem.write_u32(sp, value);
     }
 
-    #[inline]
     pub fn pop_u32(&mut self) -> u32 {
         let sp = self.r(Reg::Esp);
         let value = self.mem.read_u32(sp);
@@ -821,7 +780,6 @@ impl Cpu {
         args
     }
 
-    #[inline]
     fn logic_flags(&mut self, result: u32, size: u8) {
         let sign = sign_bit(size);
         self.flags.zf = result == 0;
@@ -832,7 +790,6 @@ impl Cpu {
     }
 
     /// The add of the processor: returns the new value and sets the flags.
-    #[inline]
     pub fn alu_add(&mut self, a: u32, b: u32, size: u8, carry_in: bool) -> u32 {
         let m = mask(size);
         let sign = sign_bit(size);
@@ -851,7 +808,6 @@ impl Cpu {
     }
 
     /// The subtract of the processor.
-    #[inline]
     pub fn alu_sub(&mut self, a: u32, b: u32, size: u8, borrow_in: bool) -> u32 {
         let m = mask(size);
         let sign = sign_bit(size);
@@ -868,21 +824,18 @@ impl Cpu {
         result
     }
 
-    #[inline]
     pub fn alu_and(&mut self, a: u32, b: u32, size: u8) -> u32 {
         let result = (a & b) & mask(size);
         self.logic_flags(result, size);
         result
     }
 
-    #[inline]
     pub fn alu_or(&mut self, a: u32, b: u32, size: u8) -> u32 {
         let result = (a | b) & mask(size);
         self.logic_flags(result, size);
         result
     }
 
-    #[inline]
     pub fn alu_xor(&mut self, a: u32, b: u32, size: u8) -> u32 {
         let result = (a ^ b) & mask(size);
         self.logic_flags(result, size);
@@ -890,7 +843,6 @@ impl Cpu {
     }
 
     /// The increment, which keeps the carry flag.
-    #[inline]
     pub fn alu_inc(&mut self, a: u32, size: u8) -> u32 {
         let carry = self.flags.cf;
         let result = self.alu_add(a, 1, size, false);
@@ -899,7 +851,6 @@ impl Cpu {
     }
 
     /// The decrement, which keeps the carry flag.
-    #[inline]
     pub fn alu_dec(&mut self, a: u32, size: u8) -> u32 {
         let carry = self.flags.cf;
         let result = self.alu_sub(a, 1, size, false);
@@ -907,14 +858,12 @@ impl Cpu {
         result
     }
 
-    #[inline]
     pub fn alu_neg(&mut self, a: u32, size: u8) -> u32 {
         let result = self.alu_sub(0, a & mask(size), size, false);
         self.flags.cf = a & mask(size) != 0;
         result
     }
 
-    #[inline]
     pub fn alu_shl(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let count = count & 31;
         if count == 0 {
@@ -933,7 +882,6 @@ impl Cpu {
         result
     }
 
-    #[inline]
     pub fn alu_shr(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let count = count & 31;
         if count == 0 {
@@ -952,7 +900,6 @@ impl Cpu {
         result
     }
 
-    #[inline]
     pub fn alu_sar(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let count = count & 31;
         if count == 0 {
@@ -973,7 +920,6 @@ impl Cpu {
     }
 
     /// The signed multiply. The flags say whether the product fits.
-    #[inline]
     pub fn alu_imul(&mut self, a: u32, b: u32, size: u8) -> u32 {
         let a = a as i32 as i64;
         let b = b as i32 as i64;
@@ -1034,7 +980,6 @@ impl Cpu {
     ///
     /// The quotient goes to eax and the remainder to edx. A division that
     /// does not fit is an error, and the flags say so.
-    #[inline]
     pub fn alu_div(&mut self, divisor: u32, signed: bool) {
         let dividend = ((self.r(Reg::Edx) as u64) << 32) | self.r(Reg::Eax) as u64;
         if divisor == 0 {
@@ -1066,7 +1011,6 @@ impl Cpu {
     }
 
     /// The test of a bit: the carry flag says if the bit was set.
-    #[inline]
     pub fn bit_test(&mut self, value: u32, bit: u32) -> bool {
         let set = (value >> (bit & 31)) & 1 == 1;
         self.flags.cf = set;
@@ -1074,7 +1018,6 @@ impl Cpu {
     }
 
     /// The set of a bit: it returns the value with the bit on.
-    #[inline]
     pub fn bit_set(&mut self, value: u32, bit: u32) -> u32 {
         let set = (value >> (bit & 31)) & 1 == 1;
         self.flags.cf = set;
@@ -1117,7 +1060,6 @@ impl Cpu {
     }
 
     /// The flags in the byte of the flags of the processor.
-    #[inline]
     pub fn flags_to_ah(&self) -> u8 {
         let mut ah = 0u8;
         if self.flags.cf {
@@ -1139,7 +1081,6 @@ impl Cpu {
     }
 
     /// Takes the flags out of the byte of the flags of the processor.
-    #[inline]
     pub fn flags_from_ah(&mut self, ah: u8) {
         self.flags.cf = ah & 0x01 != 0;
         self.flags.pf = ah & 0x04 != 0;
@@ -1149,7 +1090,6 @@ impl Cpu {
     }
 
     /// The flags in a word, the way they are pushed on the stack.
-    #[inline]
     pub fn flags_word(&self) -> u32 {
         let mut word = 0u32;
         if self.flags.cf {
@@ -1180,7 +1120,6 @@ impl Cpu {
     }
 
     /// Takes the flags out of a word.
-    #[inline]
     pub fn flags_from_word(&mut self, word: u32) {
         self.flags.cf = word & 0x0000_0001 != 0;
         self.flags.pf = word & 0x0000_0004 != 0;
@@ -1194,7 +1133,6 @@ impl Cpu {
 
     /// The product of two numbers with their sign: the low half and the
     /// high half.
-    #[inline]
     pub fn alu_imul_wide(&mut self, a: u32, b: u32) -> (u32, u32) {
         let product = (a as i32 as i64) * (b as i32 as i64);
         let low = product as u32;
@@ -1207,7 +1145,6 @@ impl Cpu {
     }
 
     /// The product of two numbers: the low half and the high half.
-    #[inline]
     pub fn alu_mul_wide(&mut self, a: u32, b: u32) -> (u32, u32) {
         let product = (a as u64) * (b as u64);
         let low = product as u32;
@@ -1219,7 +1156,6 @@ impl Cpu {
 
     /// The turn to the left: the bits that come out on the right go in
     /// on the left.
-    #[inline]
     pub fn alu_rol(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let m = mask(size);
         let bits = size as u32 * 8;
@@ -1238,7 +1174,6 @@ impl Cpu {
 
     /// The turn to the right: the bits that come out on the left go in
     /// on the right.
-    #[inline]
     pub fn alu_ror(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let m = mask(size);
         let bits = size as u32 * 8;
@@ -1258,7 +1193,6 @@ impl Cpu {
     /// The turn to the right through the carry: the bit that comes out
     /// on the right goes into the carry, and the carry goes in on the
     /// left.
-    #[inline]
     pub fn alu_rcr(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let m = mask(size);
         let bits = size as u32 * 8;
@@ -1278,7 +1212,6 @@ impl Cpu {
     }
 
     /// The turn to the left through the carry.
-    #[inline]
     pub fn alu_rcl(&mut self, a: u32, count: u32, size: u8) -> u32 {
         let m = mask(size);
         let bits = size as u32 * 8;
@@ -1299,7 +1232,6 @@ impl Cpu {
 
     /// The step of a loop: it takes one off the counter and says if the
     /// loop goes on.
-    #[inline]
     pub fn loop_step(&mut self) -> bool {
         let value = self.r(Reg::Ecx).wrapping_sub(1);
         self.sr(Reg::Ecx, value);
