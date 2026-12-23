@@ -103,8 +103,8 @@ jobs:
           # There is no FUSE on the runners, so the tool unpacks itself.
           curl -sSfL -o appimagetool https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
-          ./appimagetool --appimage-extract-and-run "$appdir" "$name.AppImage"
-          test -s "$name.AppImage"
+          ./appimagetool --appimage-extract-and-run "$appdir" "dist/$name.AppImage"
+          test -s "dist/$name.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64
