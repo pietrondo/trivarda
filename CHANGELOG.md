@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Added persistent launcher settings for window mode (`fullscreen`/
+  `windowed`), widescreen stretch scaling, live sound volume and mute
+  (`RECOMP_AUDIO_VOLUME` + live `input.txt` `v` command), mouse wheel
+  forwarding (`w`), remappable key bindings with a WASD camera preset,
+  and optional zero-dependency Windows XInput gamepad support
+  (`crates/s3-launcher/src/config.rs`, `gamepad.rs`, `gui.rs`,
+  `i18n.rs`, `main.rs`, `crates/s3-runtime/src/audio.rs`, `dsound.rs`,
+  `window.rs`, `docs/roadmap.md` entry 100). Defaults preserve the
+  original behaviour.
+
 - Implemented stateful DirectInput mouse, keyboard, and joystick
   support (`crates/s3-runtime/src/dinput.rs`, `window.rs`, `bench.rs`,
   `ddraw.rs`, `win32.rs`, `lib.rs`, `docs/roadmap.md` entry 99):
@@ -83,8 +93,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 22 recompiler, 172 runtime unit and one
-  integration (214).
+- Tests: 23 launcher, 22 recompiler, 174 runtime unit and one
+  integration (220).
 
 ## 0.1.2, 23 December 2026
 

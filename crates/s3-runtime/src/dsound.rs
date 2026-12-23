@@ -65,6 +65,10 @@ impl Dsound {
             engine: AudioEngine::new(),
         }
     }
+
+    pub fn set_master_volume(&mut self, percent: u8) {
+        self.engine.set_master_volume(percent);
+    }
 }
 
 /// Creates the object of DirectSound.

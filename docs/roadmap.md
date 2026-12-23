@@ -2596,6 +2596,36 @@ translated C library find the `catch`.
     --workspace --offline`: 214 tests (19 launcher, 22 recompiler, 172
     runtime unit and one integration).
 
+100. Added persistent launcher settings for window mode, widescreen
+    stretch, live sound volume/mute, remappable controls, and optional
+    zero-dependency XInput gamepad input (`crates/s3-launcher/src/config.rs`,
+    `gamepad.rs`, `gui.rs`, `i18n.rs`, `main.rs`,
+    `crates/s3-runtime/src/audio.rs`, `dsound.rs`, `window.rs`).
+    `settings.toml` now persists `screen_mode` (`"fullscreen"` or
+    `"windowed"`, default `"fullscreen"`), `screen_scale` (`"fit"`,
+    `"original"`, or `"stretch"`), `audio_volume` (`0..=100`, default
+    `100`), `audio_muted` (default `false`), `gamepad_enabled` (default
+    `false`), and `[controls]` (host-to-guest key remaps, empty by
+    default so original bindings stay unchanged); legacy files omitting
+    these keys keep safe defaults. `s3-runtime::audio` honors
+    `RECOMP_AUDIO_VOLUME` at startup and skips sample mixing at `0%`
+    while still advancing voice cursors; `window::pump` handles live
+    `w <delta>` wheel and `v <0..=100>` master-volume lines written to
+    `input.txt`. `crates/s3-launcher/src/gamepad.rs` dynamically loads
+    `xinput1_4.dll`/`xinput9_1_0.dll` on Windows without extra crates
+    (left stick cursor with deadzone, A/B mouse clicks, D-pad camera
+    arrows, LB/RB wheel notches, Start -> Escape). The launcher UI adds
+    click-to-rebind controls for camera arrows, pause, and menu/back,
+    plus a `WASD camera` preset and `Reset defaults`; mouse hover and
+    clicks map independently by width and height so widescreen stretch
+    stays pixel-accurate. Guest rebuilt in `2m 18s`; regressions passed:
+    `fps-probe-cfg` (`status: completed`, 367 frames, `23.88s`),
+    `save-game-cfg` (`status: completed`, 1164 frames, `79.29s`,
+    checksum `0x38f141be`, GOG `Save` empty), and `load-game-cfg`
+    (`status: completed`, 301 frames, `28.86s`). `cargo test
+    --workspace --offline`: 220 tests (23 launcher, 22 recompiler, 174
+    runtime unit and one integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

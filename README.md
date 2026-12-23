@@ -48,7 +48,7 @@ The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 201 tests: 19 of the launcher, 21 of the recompiler, 160
+workspace has 220 tests: 23 of the launcher, 22 of the recompiler, 174
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -109,8 +109,13 @@ release has no `mss32.dll`; sound effects use DirectSound and CD music
 uses `_inmm.dll` with OGG tracks in `MUSIC/`.
 
 The launcher finds the copy of the game, checks it, translates it, builds
-it and starts it. It speaks English and Italian, and it says where the
-program of the game is built, so it can be started by hand too.
+it and starts it. It speaks English and Italian, persists window mode
+(fullscreen or windowed), scaling (original, fit, or widescreen stretch),
+filter (sharp/smooth), live sound volume/mute (`RECOMP_AUDIO_VOLUME` +
+live `input.txt` updates), remappable key bindings (with a WASD camera
+preset), and optional zero-dependency Windows XInput gamepad support in
+`settings.toml`. It also prints where the translated program is built so
+it can be started by hand too.
 
 **The game is not playable yet.** The translated game displays its own
 800×600 menu, the list of the single-player maps opens, and the scripted

@@ -1,5 +1,6 @@
 //! The settings of the launcher, in a small TOML file.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub struct Settings {
@@ -9,8 +10,20 @@ pub struct Settings {
     pub game_language: String,
     /// The folder of the player's copy of the game.
     pub game_folder: String,
+    /// "fullscreen" or "windowed".
+    pub screen_mode: String,
+    /// "fit", "original", or "stretch" (widescreen fill).
     pub screen_scale: String,
+    /// "sharp" or "smooth".
     pub screen_filter: String,
+    /// Master sound effect volume percentage (`0..=100`).
+    pub audio_volume: u8,
+    /// Whether sound playback is muted.
+    pub audio_muted: bool,
+    /// Whether optional XInput gamepad translation is enabled.
+    pub gamepad_enabled: bool,
+    /// Remapped host key name -> guest key name.
+    pub controls: BTreeMap<String, String>,
 }
 
 impl Settings {
@@ -19,8 +32,21 @@ impl Settings {
             ui_language: "en".to_string(),
             game_language: "en".to_string(),
             game_folder: String::new(),
+            screen_mode: "fullscreen".to_string(),
             screen_scale: "fit".into(),
             screen_filter: "sharp".into(),
+            audio_volume: 100,
+            audio_muted: false,
+            gamepad_enabled: false,
+            controls: BTreeMap::new(),
+        }
+    }
+
+    pub fn effective_audio_volume(&self) -> u8 {
+        if self.audio_muted {
+            0
+        } else {
+            self.audio_volume.min(100)
         }
     }
 
@@ -35,11 +61,28 @@ impl Settings {
                 ("ui_language", &mut settings.ui_language),
                 ("game_language", &mut settings.game_language),
                 ("game_folder", &mut settings.game_folder),
+                ("screen_mode", &mut settings.screen_mode),
                 ("screen_scale", &mut settings.screen_scale),
                 ("screen_filter", &mut settings.screen_filter),
             ] {
                 if let Some(value) = doc.get(key).and_then(toml_edit::Item::as_str) {
                     *target = value.to_owned();
+                }
+            }
+            if let Some(volume) = doc.get("audio_volume").and_then(toml_edit::Item::as_integer) {
+                settings.audio_volume = volume.clamp(0, 100) as u8;
+            }
+            if let Some(muted) = doc.get("audio_muted").and_then(toml_edit::Item::as_bool) {
+                settings.audio_muted = muted;
+            }
+            if let Some(enabled) = doc.get("gamepad_enabled").and_then(toml_edit::Item::as_bool) {
+                settings.gamepad_enabled = enabled;
+            }
+            if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
+                for (host, guest) in table.iter() {
+                    if let Some(value) = guest.as_str() {
+                        settings.controls.insert(host.to_owned(), value.to_owned());
+                    }
                 }
             }
             return settings;
@@ -58,8 +101,24 @@ impl Settings {
                 "ui_language" => settings.ui_language = value.to_string(),
                 "game_language" => settings.game_language = value.to_string(),
                 "game_folder" => settings.game_folder = value.to_string(),
+                "screen_mode" => settings.screen_mode = value.to_string(),
                 "screen_scale" => settings.screen_scale = value.to_string(),
                 "screen_filter" => settings.screen_filter = value.to_string(),
+                "audio_volume" => {
+                    if let Ok(v) = value.parse::<i64>() {
+                        settings.audio_volume = v.clamp(0, 100) as u8;
+                    }
+                }
+                "audio_muted" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.audio_muted = v;
+                    }
+                }
+                "gamepad_enabled" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.gamepad_enabled = v;
+                    }
+                }
                 _ => {}
             }
         }
@@ -70,14 +129,24 @@ impl Settings {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
-        let text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\nscreen_scale = {}\nscreen_filter = {}\n",
+        let mut text = format!(
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             toml_string(&self.game_folder),
+            toml_string(&self.screen_mode),
             toml_string(&self.screen_scale),
             toml_string(&self.screen_filter),
+            self.audio_volume.min(100),
+            self.audio_muted,
+            self.gamepad_enabled,
         );
+        if !self.controls.is_empty() {
+            text.push_str("\n[controls]\n");
+            for (host, guest) in &self.controls {
+                text.push_str(&format!("{} = {}\n", toml_string(host), toml_string(guest)));
+            }
+        }
         std::fs::write(path, text).map_err(|error| error.to_string())
     }
 }
@@ -131,16 +200,27 @@ mod tests {
     #[test]
     fn settings_round_trip() {
         assert_eq!(Settings::default().screen_scale, "fit");
+        assert_eq!(Settings::default().screen_mode, "fullscreen");
+        assert_eq!(Settings::default().effective_audio_volume(), 100);
         let dir = std::env::temp_dir().join("s3-settings-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.toml");
+        let mut controls = BTreeMap::new();
+        controls.insert("W".to_string(), "ArrowUp".to_string());
+        controls.insert("S".to_string(), "ArrowDown".to_string());
         let settings = Settings {
             ui_language: "it".to_string(),
             game_language: "German".to_string(),
             game_folder: "C:\\Games\\Settlers 3".to_string(),
-            screen_scale: "fit".into(),
+            screen_mode: "windowed".into(),
+            screen_scale: "stretch".into(),
             screen_filter: "smooth".into(),
+            audio_volume: 65,
+            audio_muted: true,
+            gamepad_enabled: true,
+            controls,
         };
+        assert_eq!(settings.effective_audio_volume(), 0);
         settings.save(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         let parsed = toml_edit::Document::parse(text.as_str()).unwrap();
@@ -151,9 +231,37 @@ mod tests {
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.game_language, "German");
-        assert_eq!(read.screen_scale, "fit");
+        assert_eq!(read.screen_mode, "windowed");
+        assert_eq!(read.screen_scale, "stretch");
         assert_eq!(read.screen_filter, "smooth");
         assert_eq!(read.game_folder, "C:\\Games\\Settlers 3");
+        assert_eq!(read.audio_volume, 65);
+        assert!(read.audio_muted);
+        assert!(read.gamepad_enabled);
+        assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
+        assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn legacy_settings_keep_safe_defaults() {
+        let dir = std::env::temp_dir().join("s3-settings-legacy-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.toml");
+        std::fs::write(
+            &path,
+            "ui_language = \"it\"\ngame_language = \"en\"\ngame_folder = \"C:\\Games\\S3\"\n",
+        )
+        .unwrap();
+        let read = Settings::load(&path);
+        assert_eq!(read.ui_language, "it");
+        assert_eq!(read.screen_mode, "fullscreen");
+        assert_eq!(read.screen_scale, "fit");
+        assert_eq!(read.screen_filter, "sharp");
+        assert_eq!(read.audio_volume, 100);
+        assert!(!read.audio_muted);
+        assert!(!read.gamepad_enabled);
+        assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
     }
 }

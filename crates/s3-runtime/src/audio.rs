@@ -111,11 +111,20 @@ struct Voice {
     position_fp: u64,
 }
 
+fn initial_master_volume() -> u8 {
+    std::env::var("RECOMP_AUDIO_VOLUME")
+        .ok()
+        .and_then(|value| value.trim().parse::<i32>().ok())
+        .map(|value| value.clamp(0, 100) as u8)
+        .unwrap_or(100)
+}
+
 /// Shared mixer state holding sample stores and active playback voices.
 pub struct MixerState {
     samples: Vec<Vec<u8>>,
     voices: Vec<Voice>,
     last_silent_tick: Instant,
+    pub master_volume: u8,
     pub mixed_frames: u64,
 }
 
@@ -125,8 +134,13 @@ impl MixerState {
             samples: Vec::new(),
             voices: Vec::new(),
             last_silent_tick: Instant::now(),
+            master_volume: initial_master_volume(),
             mixed_frames: 0,
         }
+    }
+
+    pub fn set_master_volume(&mut self, percent: u8) {
+        self.master_volume = percent.min(100);
     }
 
     /// Creates a new sample store and voice, returning the voice ID.
@@ -323,6 +337,9 @@ impl MixerState {
             }
 
             let (left_gain, right_gain) = gains(voice.volume_mb, voice.pan_mb);
+            let master = self.master_volume as f32 / 100.0;
+            let left_gain = left_gain * master;
+            let right_gain = right_gain * master;
             let step_fp = ((voice.frequency as u64) << 32) / OUTPUT_RATE as u64;
             let limit_fp = (total_frames as u64) << 32;
 
@@ -336,24 +353,26 @@ impl MixerState {
                         break;
                     }
                 }
-                let index = (voice.position_fp >> 32) as usize;
-                let frac = ((voice.position_fp & 0xFFFF_FFFF) as f32) / 4_294_967_296.0;
-                let next_index = if index + 1 < total_frames {
-                    index + 1
-                } else if voice.looping {
-                    0
-                } else {
-                    index
-                };
+                if self.master_volume > 0 {
+                    let index = (voice.position_fp >> 32) as usize;
+                    let frac = ((voice.position_fp & 0xFFFF_FFFF) as f32) / 4_294_967_296.0;
+                    let next_index = if index + 1 < total_frames {
+                        index + 1
+                    } else if voice.looping {
+                        0
+                    } else {
+                        index
+                    };
 
-                let (l0, r0) = read_frame(data, voice.format, index);
-                let (l1, r1) = read_frame(data, voice.format, next_index);
-                let left = l0 + (l1 - l0) * frac;
-                let right = r0 + (r1 - r0) * frac;
+                    let (l0, r0) = read_frame(data, voice.format, index);
+                    let (l1, r1) = read_frame(data, voice.format, next_index);
+                    let left = l0 + (l1 - l0) * frac;
+                    let right = r0 + (r1 - r0) * frac;
 
-                let at = frame_idx * 2;
-                accum[at] += (left * left_gain) as i32;
-                accum[at + 1] += (right * right_gain) as i32;
+                    let at = frame_idx * 2;
+                    accum[at] += (left * left_gain) as i32;
+                    accum[at + 1] += (right * right_gain) as i32;
+                }
 
                 voice.position_fp = voice.position_fp.saturating_add(step_fp);
                 if voice.position_fp >= limit_fp {
@@ -478,6 +497,12 @@ impl AudioEngine {
 
     pub fn output_active(&self) -> bool {
         self.output_active.load(Ordering::Acquire)
+    }
+
+    pub fn set_master_volume(&mut self, percent: u8) {
+        if let Ok(mut state) = self.state.lock() {
+            state.set_master_volume(percent);
+        }
     }
 
     /// Lazily opens host audio output on first playback unless running headless.
@@ -797,5 +822,34 @@ mod tests {
         let mut out = [0i16; 4];
         mixer.mix_into(&mut out);
         assert_eq!(out, [4000, 4000, 4000, 4000]);
+    }
+
+    #[test]
+    fn master_volume_scales_and_mutes_without_stalling_cursor() {
+        let mut mixer = MixerState::new();
+        let fmt = WaveFormat {
+            channels: 1,
+            sample_rate: OUTPUT_RATE,
+            bits_per_sample: 16,
+            block_align: 2,
+        };
+        let voice = mixer.add_buffer(8, fmt, false);
+        let mut raw = Vec::new();
+        for _ in 0..4 {
+            raw.extend_from_slice(&1000i16.to_le_bytes());
+        }
+        mixer.write_sample_slice(voice, 0, &raw);
+        mixer.play(voice, true);
+
+        mixer.set_master_volume(50);
+        let mut out = [0i16; 4];
+        mixer.mix_into(&mut out);
+        assert_eq!(out, [500, 500, 500, 500]);
+
+        let before = mixer.cursors(voice).0;
+        mixer.set_master_volume(0);
+        mixer.mix_into(&mut out);
+        assert_eq!(out, [0, 0, 0, 0]);
+        assert_ne!(mixer.cursors(voice).0, before);
     }
 }

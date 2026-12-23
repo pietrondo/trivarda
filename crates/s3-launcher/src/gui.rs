@@ -171,8 +171,9 @@ fn mouse_command(pressed: bool, number: usize, pos: egui::Pos2, rect: egui::Rect
     format!("{action} {number} {x} {y}\n")
 }
 
-/// The rectangle of the game picture inside an area, keeping its aspect.
-/// Fullscreen always uses the largest fit, even when windowed `original` is set.
+/// The rectangle of the game picture inside an area.
+/// `stretch` fills the entire area for widescreen monitors; `fit` and
+/// `original` preserve the aspect ratio (fullscreen upgrades `original`).
 fn game_rect(
     area: egui::Rect,
     size: (usize, usize),
@@ -181,6 +182,10 @@ fn game_rect(
 ) -> (egui::Rect, f32) {
     if size.0 == 0 || size.1 == 0 || area.width() <= 0.0 || area.height() <= 0.0 {
         return (area, 1.0);
+    }
+    if mode == "stretch" {
+        let scale = (area.width() / size.0 as f32).max(0.0001);
+        return (area, scale);
     }
     let fit = (area.width() / size.0 as f32).min(area.height() / size.1 as f32);
     let scale = if fullscreen || mode == "fit" { fit } else { fit.min(1.0) };
@@ -290,6 +295,82 @@ fn virtual_key(key: egui::Key) -> Option<u32> {
     })
 }
 
+fn key_name(key: egui::Key) -> Option<&'static str> {
+    use egui::Key::*;
+    Some(match key {
+        ArrowLeft => "ArrowLeft",
+        ArrowUp => "ArrowUp",
+        ArrowRight => "ArrowRight",
+        ArrowDown => "ArrowDown",
+        Enter => "Enter",
+        Escape => "Escape",
+        Tab => "Tab",
+        Backspace => "Backspace",
+        Space => "Space",
+        Delete => "Delete",
+        Home => "Home",
+        End => "End",
+        PageUp => "PageUp",
+        PageDown => "PageDown",
+        A => "A", B => "B", C => "C", D => "D", E => "E", F => "F", G => "G",
+        H => "H", I => "I", J => "J", K => "K", L => "L", M => "M", N => "N",
+        O => "O", P => "P", Q => "Q", R => "R", S => "S", T => "T", U => "U",
+        V => "V", W => "W", X => "X", Y => "Y", Z => "Z",
+        Num0 => "Num0", Num1 => "Num1", Num2 => "Num2", Num3 => "Num3", Num4 => "Num4",
+        Num5 => "Num5", Num6 => "Num6", Num7 => "Num7", Num8 => "Num8", Num9 => "Num9",
+        F1 => "F1", F2 => "F2", F3 => "F3", F4 => "F4", F5 => "F5", F6 => "F6",
+        F7 => "F7", F8 => "F8", F9 => "F9", F10 => "F10", F11 => "F11", F12 => "F12",
+        _ => return None,
+    })
+}
+
+fn name_to_vk(name: &str) -> Option<u32> {
+    Some(match name {
+        "ArrowLeft" => 0x25,
+        "ArrowUp" => 0x26,
+        "ArrowRight" => 0x27,
+        "ArrowDown" => 0x28,
+        "Enter" => 0x0D,
+        "Escape" => 0x1B,
+        "Tab" => 0x09,
+        "Backspace" => 0x08,
+        "Space" => 0x20,
+        "Delete" => 0x2E,
+        "Home" => 0x24,
+        "End" => 0x23,
+        "PageUp" => 0x21,
+        "PageDown" => 0x22,
+        "A" => 0x41, "B" => 0x42, "C" => 0x43, "D" => 0x44, "E" => 0x45, "F" => 0x46, "G" => 0x47,
+        "H" => 0x48, "I" => 0x49, "J" => 0x4A, "K" => 0x4B, "L" => 0x4C, "M" => 0x4D, "N" => 0x4E,
+        "O" => 0x4F, "P" => 0x50, "Q" => 0x51, "R" => 0x52, "S" => 0x53, "T" => 0x54, "U" => 0x55,
+        "V" => 0x56, "W" => 0x57, "X" => 0x58, "Y" => 0x59, "Z" => 0x5A,
+        "Num0" => 0x30, "Num1" => 0x31, "Num2" => 0x32, "Num3" => 0x33, "Num4" => 0x34,
+        "Num5" => 0x35, "Num6" => 0x36, "Num7" => 0x37, "Num8" => 0x38, "Num9" => 0x39,
+        "F1" => 0x70, "F2" => 0x71, "F3" => 0x72, "F4" => 0x73, "F5" => 0x74, "F6" => 0x75,
+        "F7" => 0x76, "F8" => 0x77, "F9" => 0x78, "F10" => 0x79, "F11" => 0x7A, "F12" => 0x7B,
+        "Pause" => 0x13,
+        _ => return None,
+    })
+}
+
+fn remap_key(key: egui::Key, controls: &std::collections::BTreeMap<String, String>) -> Option<u32> {
+    if let Some(name) = key_name(key) {
+        if let Some(mapped) = controls.get(name) {
+            return name_to_vk(mapped);
+        }
+    }
+    virtual_key(key)
+}
+
+const BINDABLE_TARGETS: &[(&str, &str)] = &[
+    ("bind_cam_up", "ArrowUp"),
+    ("bind_cam_down", "ArrowDown"),
+    ("bind_cam_left", "ArrowLeft"),
+    ("bind_cam_right", "ArrowRight"),
+    ("bind_pause", "Pause"),
+    ("bind_menu", "Escape"),
+];
+
 /// The window.
 pub struct Launcher {
     folder: String,
@@ -309,6 +390,8 @@ pub struct Launcher {
     game: Option<Game>,
     game_options: bool,
     fullscreen: bool,
+    gamepad: crate::gamepad::Gamepad,
+    rebinding_target: Option<&'static str>,
     logo: Option<egui::TextureHandle>,
 }
 
@@ -494,6 +577,8 @@ impl Launcher {
             game: None,
             game_options: false,
             fullscreen: false,
+            gamepad: crate::gamepad::Gamepad::new(),
+            rebinding_target: None,
             logo: None,
         }
     }
@@ -706,6 +791,7 @@ impl Launcher {
             .current_dir(&game.root)
             .env("RECOMP_DATA_DIR", &self.data_dir)
             .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
+            .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         if frame_shm.is_some() {
@@ -756,7 +842,8 @@ impl Launcher {
         let message = i18n::t(&language, "gui_starting").to_string();
         self.status = message.clone();
         self.log(message);
-        self.set_fullscreen(ctx, true);
+        let want_fullscreen = self.settings.screen_mode != "windowed";
+        self.set_fullscreen(ctx, want_fullscreen);
     }
 
     /// Turns the borderless fullscreen of the game window on or off.
@@ -782,6 +869,8 @@ impl Launcher {
         let language = self.language.clone();
         let tr = |key| i18n::t(&language, key);
         let mut changed = false;
+        let mut mode_changed = false;
+        let mut audio_changed = false;
         ui.strong(tr("options_graphics_language"));
         egui::Grid::new("preferences").num_columns(2).show(ui, |ui| {
             ui.label(tr("launcher_language"));
@@ -799,10 +888,21 @@ impl Launcher {
                 changed |= ui.selectable_value(&mut self.settings.game_language, "it".into(), "Italiano").changed();
             });
             ui.end_row();
-            ui.label(tr("graphics_scale"));
+            ui.label(tr("screen_mode"));
             ui.horizontal(|ui| {
+                let fs = ui.selectable_value(&mut self.settings.screen_mode, "fullscreen".into(), tr("mode_fullscreen")).changed();
+                let win = ui.selectable_value(&mut self.settings.screen_mode, "windowed".into(), tr("mode_windowed")).changed();
+                if fs || win {
+                    changed = true;
+                    mode_changed = true;
+                }
+            });
+            ui.end_row();
+            ui.label(tr("graphics_scale"));
+            ui.horizontal_wrapped(|ui| {
                 changed |= ui.selectable_value(&mut self.settings.screen_scale, "original".into(), tr("scale_original")).changed();
                 changed |= ui.selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit")).changed();
+                changed |= ui.selectable_value(&mut self.settings.screen_scale, "stretch".into(), tr("scale_stretch")).changed();
             });
             ui.end_row();
             ui.label(tr("graphics_filter"));
@@ -815,7 +915,95 @@ impl Launcher {
         ui.weak(tr("game_language_note"));
         ui.separator();
         ui.strong(tr("options_audio"));
-        ui.weak(tr("options_audio_unavailable"));
+        egui::Grid::new("audio_preferences").num_columns(2).show(ui, |ui| {
+            ui.label(tr("audio_volume"));
+            let mut vol = self.settings.audio_volume as i32;
+            if ui.add(egui::Slider::new(&mut vol, 0..=100).suffix("%")).changed() {
+                self.settings.audio_volume = vol.clamp(0, 100) as u8;
+                changed = true;
+                audio_changed = true;
+            }
+            ui.end_row();
+            ui.label(tr("audio_mute"));
+            if ui.checkbox(&mut self.settings.audio_muted, "").changed() {
+                changed = true;
+                audio_changed = true;
+            }
+            ui.end_row();
+        });
+        ui.separator();
+        ui.strong(tr("options_controls"));
+        if ui.checkbox(&mut self.settings.gamepad_enabled, tr("gamepad_enable")).changed() {
+            changed = true;
+        }
+        ui.weak(tr("gamepad_note"));
+        egui::Grid::new("controls_grid").num_columns(2).show(ui, |ui| {
+            for (label_key, target_name) in BINDABLE_TARGETS {
+                ui.label(tr(label_key));
+                let assigned = self
+                    .settings
+                    .controls
+                    .iter()
+                    .find(|(_, guest)| guest.as_str() == *target_name)
+                    .map(|(host, _)| host.as_str())
+                    .unwrap_or(*target_name);
+                let button_text = if self.rebinding_target == Some(*target_name) {
+                    "...".to_string()
+                } else {
+                    assigned.to_string()
+                };
+                if ui.button(button_text).clicked() {
+                    self.rebinding_target = Some(*target_name);
+                }
+                ui.end_row();
+            }
+        });
+        if self.rebinding_target.is_some() {
+            ui.weak(tr("controls_remap_hint"));
+            let pressed_key = ui.ctx().input(|input| {
+                input.events.iter().find_map(|ev| match ev {
+                    egui::Event::Key { key, pressed: true, .. } => Some(*key),
+                    _ => None,
+                })
+            });
+            if let Some(key) = pressed_key {
+                if key == egui::Key::Escape {
+                    self.rebinding_target = None;
+                } else if let (Some(target), Some(host)) = (self.rebinding_target.take(), key_name(key)) {
+                    self.settings.controls.retain(|k, v| k != host && v != target);
+                    if host != target {
+                        self.settings.controls.insert(host.to_string(), target.to_string());
+                    }
+                    changed = true;
+                }
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui.button(tr("controls_wasd")).clicked() {
+                self.settings.controls.retain(|k, v| {
+                    !matches!(v.as_str(), "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight")
+                        && !matches!(k.as_str(), "W" | "A" | "S" | "D")
+                });
+                self.settings.controls.insert("W".into(), "ArrowUp".into());
+                self.settings.controls.insert("S".into(), "ArrowDown".into());
+                self.settings.controls.insert("A".into(), "ArrowLeft".into());
+                self.settings.controls.insert("D".into(), "ArrowRight".into());
+                changed = true;
+            }
+            if ui.button(tr("controls_reset")).clicked() {
+                self.settings.controls.clear();
+                self.rebinding_target = None;
+                changed = true;
+            }
+        });
+        if mode_changed && self.game.is_some() {
+            let want_fullscreen = self.settings.screen_mode != "windowed";
+            self.set_fullscreen(ui.ctx(), want_fullscreen);
+        }
+        if audio_changed && self.game.is_some() {
+            let vol = self.settings.effective_audio_volume();
+            self.write_input(&format!("v {vol}\n"));
+        }
         if changed {
             self.save();
         }
@@ -971,14 +1159,14 @@ impl Launcher {
                     ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
                     return;
                 }
-                let (rect, game_scale) = game_rect(
+                let (rect, _game_scale) = game_rect(
                     available,
                     (width, height),
                     &self.settings.screen_scale,
                     self.fullscreen,
                 );
                 picture_rect = rect;
-                scale = game_scale;
+                scale = _game_scale;
                 dimensions = (width, height);
                 if let Some(game) = self.game.as_ref() {
                     if let Some(texture) = &game.texture {
@@ -1043,8 +1231,9 @@ impl Launcher {
                         && !controls.iter().any(|control| control.contains(*pos))
                 })
             {
-                let x = ((pointer.x - picture_rect.min.x) / scale).round() as i32;
-                let y = ((pointer.y - picture_rect.min.y) / scale).round() as i32;
+                let _ = scale;
+                let x = ((pointer.x - picture_rect.min.x) * dimensions.0 as f32 / picture_rect.width()).floor() as i32;
+                let y = ((pointer.y - picture_rect.min.y) * dimensions.1 as f32 / picture_rect.height()).floor() as i32;
                 let x = x.clamp(0, dimensions.0 as i32 - 1);
                 let y = y.clamp(0, dimensions.1 as i32 - 1);
                 let changed = self.game.as_ref().map(|game| game.mouse != (x, y)).unwrap_or(true);
@@ -1077,6 +1266,16 @@ impl Launcher {
                         picture_rect,
                         dimensions,
                     ));
+                } else if let egui::Event::MouseWheel { delta, .. } = event {
+                    if !blocked && delta.y != 0.0 {
+                        let notches = (delta.y / 50.0).round() as i32;
+                        let step = if notches == 0 {
+                            if delta.y > 0.0 { 120 } else { -120 }
+                        } else {
+                            notches * 120
+                        };
+                        self.write_input(&format!("w {step}\n"));
+                    }
                 }
             }
         }
@@ -1095,19 +1294,50 @@ impl Launcher {
 
         // Releases must still reach the guest for keys it saw pressed
         // before the options panel opened.
-        for event in ctx.input(|input| input.events.clone()) {
-            if let egui::Event::Key { key, pressed, .. } = event {
-                if key == egui::Key::F11 {
-                    continue;
+        if self.rebinding_target.is_none() {
+            for event in ctx.input(|input| input.events.clone()) {
+                if let egui::Event::Key { key, pressed, .. } = event {
+                    if key == egui::Key::F11 {
+                        continue;
+                    }
+                    let Some(code) = remap_key(key, &self.settings.controls) else { continue };
+                    let Some(game) = self.game.as_mut() else { continue };
+                    let slot = &mut game.keys_down[code as usize];
+                    if (pressed && blocked) || (!pressed && !*slot) {
+                        continue;
+                    }
+                    *slot = pressed;
+                    self.write_input(&format!("k {code} {}\n", u8::from(pressed)));
                 }
-                let Some(code) = virtual_key(key) else { continue };
-                let Some(game) = self.game.as_mut() else { continue };
-                let slot = &mut game.keys_down[code as usize];
-                if (pressed && blocked) || (!pressed && !*slot) {
-                    continue;
+            }
+        }
+
+        if self.settings.gamepad_enabled && !blocked && painted {
+            if let Some(curr) = self.gamepad.poll() {
+                let prev = self.gamepad.prev;
+                self.gamepad.prev = curr;
+                let actions = crate::gamepad::translate_pad(prev, curr, &mut self.gamepad.cursor, dimensions);
+                for action in actions {
+                    match action {
+                        crate::gamepad::PadAction::Move(x, y) => {
+                            if let Some(game) = self.game.as_mut() {
+                                game.mouse = (x, y);
+                            }
+                            self.write_input(&format!("m {x} {y}\n"));
+                        }
+                        crate::gamepad::PadAction::MouseButton(button, down) => {
+                            let (x, y) = (self.gamepad.cursor.0.round() as i32, self.gamepad.cursor.1.round() as i32);
+                            let tag = if down { "d" } else { "u" };
+                            self.write_input(&format!("{tag} {button} {x} {y}\n"));
+                        }
+                        crate::gamepad::PadAction::Wheel(delta) => {
+                            self.write_input(&format!("w {delta}\n"));
+                        }
+                        crate::gamepad::PadAction::Key(code, down) => {
+                            self.write_input(&format!("k {code} {}\n", u8::from(down)));
+                        }
+                    }
                 }
-                *slot = pressed;
-                self.write_input(&format!("k {code} {}\n", u8::from(pressed)));
             }
         }
 
@@ -1406,7 +1636,7 @@ impl eframe::App for Launcher {
 /// Opens the window of the launcher.
 pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
     let mut viewport = egui::ViewportBuilder::default().with_inner_size([960.0, 680.0]);
-    if play {
+    if play && settings.screen_mode != "windowed" {
         viewport = viewport.with_fullscreen(true).with_decorations(false);
     }
     let options = eframe::NativeOptions {
@@ -1675,6 +1905,20 @@ mod tests {
         );
         assert!(!launcher.fullscreen);
         launcher.stop_game();
+    }
+
+    #[test]
+    fn stretch_fills_widescreen_and_remap_key_applies_custom_bindings() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
+        let (stretched, _) = game_rect(screen, (640, 480), "stretch", true);
+        assert!((stretched.width() - 1920.0).abs() < 0.01);
+        assert!((stretched.height() - 1080.0).abs() < 0.01);
+
+        let mut controls = std::collections::BTreeMap::new();
+        assert_eq!(remap_key(egui::Key::W, &controls), Some(0x57));
+        controls.insert("W".into(), "ArrowUp".into());
+        assert_eq!(remap_key(egui::Key::W, &controls), Some(0x26));
+        assert_eq!(remap_key(egui::Key::A, &controls), Some(0x41));
     }
 
     #[test]

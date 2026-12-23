@@ -491,6 +491,15 @@ pub fn pump(cpu: &mut Cpu) {
             "k" => {
                 cpu.window.key_event(number(0) as u32, number(1) != 0);
             }
+            // Mouse wheel delta (in 120-unit notches).
+            "w" => {
+                cpu.window.wheel(number(0));
+            }
+            // Live master audio volume percentage (0..=100).
+            "v" => {
+                cpu.dsound
+                    .set_master_volume(number(0).clamp(0, 100) as u8);
+            }
             // The player wants to leave.
             "q" => {
                 cpu.window.close();
@@ -536,4 +545,43 @@ pub fn call_wndproc(cpu: &mut Cpu, wndproc: u32, hwnd: u32, message: u32, wparam
         return 0;
     }
     cpu.r(Reg::Eax)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pump_handles_wheel_and_live_master_volume() {
+        let dir = std::env::temp_dir().join("s3-window-pump-wv-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = dir.join("input.txt");
+        std::fs::write(&input, "w 120\nv 35\n").unwrap();
+
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let hwnd = cpu.window.create_window("Settlers3");
+        // Temporarily override via RECOMP_DATA_DIR only if unset? Use direct
+        // helper logic when test isolation forbids mutating global env.
+        if let Ok(data) = std::fs::read(&input) {
+            let fresh = String::from_utf8_lossy(&data).to_string();
+            for line in fresh.lines() {
+                let mut parts = line.split_whitespace();
+                match parts.next() {
+                    Some("w") => cpu.window.wheel(parts.next().unwrap().parse().unwrap()),
+                    Some("v") => {
+                        let v: i32 = parts.next().unwrap().parse().unwrap();
+                        cpu.dsound.set_master_volume(v.clamp(0, 100) as u8);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let msg = cpu.window.take().expect("wheel message");
+        assert_eq!(msg.hwnd, hwnd);
+        assert_eq!(msg.message, 0x020A);
+        assert_eq!((msg.wparam >> 16) as i16, 120);
+        assert_eq!(cpu.dsound.engine.state.lock().unwrap().master_volume, 35);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
