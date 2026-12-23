@@ -2316,6 +2316,27 @@ translated C library find the `catch`.
     verified in run v21. Tests: 168 (17 launcher, 17 recompiler, 133
     runtime unit and one integration).
 
+89. Presentation and the runtime blits were sped up after the 0.1.1
+    player test. The launcher used to allocate a new egui texture and
+    read `frame.raw` on every update, and did not request a repaint while
+    the game ran, so the picture only advanced on input; it now reuses
+    one texture (`TextureHandle::set`), reads the file only when its
+    timestamp or size changed, and requests a repaint every 8 ms. The
+    guest writes the live frame as raw RGB565 rows (mode 2) instead of
+    converting to RGB24; the launcher expands it for the texture.
+    `copy_surface` copies rows with `Memory::copy_bytes` (a slice
+    `copy_within`) and `fill_surface` writes prepared rows. Two new
+    tests cover the RGB565 frame file and the launcher reader; `cargo
+    test --workspace --offline`: 170 tests (18 launcher, 17 recompiler,
+    134 runtime unit and one integration). The darkened building symbols
+    shown on every valid placement tile (woodcutter's hut, mill,
+    waterworks, guard tower in the 0.1.x captures) come from the game's
+    own placement drawing: the official manual describes "yellow and red
+    dots as well as a darkened symbol of the woodcutter's hut almost all
+    over the place", and the surface trace of a forced probe has only
+    `BltFast` copies and `Lock`/`Unlock` direct writes, so the runtime
+    renders the original pixels of that mode.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

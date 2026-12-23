@@ -339,6 +339,22 @@ impl Memory {
         self.data[offset..offset + bytes.len()].copy_from_slice(bytes);
     }
 
+    /// Copies a run of bytes inside the memory of the guest, safely
+    /// even when the two runs overlap.
+    #[inline]
+    pub(crate) fn copy_bytes(&mut self, from: u32, to: u32, len: usize) {
+        let from_offset = self.check(from, len);
+        let to_offset = self.check(to, len);
+        self.data.copy_within(from_offset..from_offset + len, to_offset);
+    }
+
+    /// Reads a run of bytes without copying it.
+    #[inline]
+    pub(crate) fn bytes(&self, addr: u32, len: usize) -> &[u8] {
+        let offset = self.check(addr, len);
+        &self.data[offset..offset + len]
+    }
+
     /// Reads bytes out of the guest memory.
     pub fn read_bytes(&self, addr: u32, len: usize) -> Vec<u8> {
         let offset = self.check(addr, len);

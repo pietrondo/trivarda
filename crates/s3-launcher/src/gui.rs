@@ -63,6 +63,8 @@ struct Game {
     texture: Option<egui::TextureHandle>,
     /// How wide and how high the picture is.
     size: (usize, usize),
+    /// The timestamp and size of the frame file last read.
+    frame_seen: Option<(std::time::SystemTime, u64)>,
     /// Where the mouse was the last time.
     mouse: (i32, i32),
     mouse_down: [bool; 3],
@@ -81,25 +83,56 @@ fn input_path(data_dir: &Path) -> PathBuf {
 
 /// Reads the picture of the screen of the game and makes a texture of it.
 ///
-/// The picture is written by the guest: a width, a height and then the
-/// colours, three bytes each.
+/// The picture is written by the guest: a width, a height, a mode and then
+/// the pixels: mode 2 is RGB565 little endian (two bytes each), mode 3 is
+/// RGB bytes (three bytes each).
 fn load_frame(data_dir: &Path) -> Option<(egui::ColorImage, (usize, usize))> {
     let data = std::fs::read(frame_path(data_dir)).ok()?;
-    if data.len() < 8 {
+    if data.len() < 12 {
         return None;
     }
     let width = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
     let height = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
-    let pixels = &data[8..];
-    if pixels.len() < width * height * 3 {
+    let mode = u32::from_le_bytes([data[8], data[9], data[10], data[11]]) as usize;
+    let pixels = &data[12..];
+    if width == 0 || height == 0 {
         return None;
     }
+    let count = width.checked_mul(height)?;
     let mut image = egui::ColorImage::new([width, height], egui::Color32::BLACK);
-    for (index, pixel) in image.pixels.iter_mut().enumerate() {
-        let at = index * 3;
-        *pixel = egui::Color32::from_rgb(pixels[at], pixels[at + 1], pixels[at + 2]);
+    match mode {
+        2 => {
+            if pixels.len() < count * 2 {
+                return None;
+            }
+            for (index, pixel) in image.pixels.iter_mut().enumerate() {
+                let at = index * 2;
+                let value = u16::from_le_bytes([pixels[at], pixels[at + 1]]) as u32;
+                let r = ((value >> 11) & 0x1F) as u8;
+                let g = ((value >> 5) & 0x3F) as u8;
+                let b = (value & 0x1F) as u8;
+                *pixel = egui::Color32::from_rgb((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2));
+            }
+        }
+        3 => {
+            if pixels.len() < count * 3 {
+                return None;
+            }
+            for (index, pixel) in image.pixels.iter_mut().enumerate() {
+                let at = index * 3;
+                *pixel = egui::Color32::from_rgb(pixels[at], pixels[at + 1], pixels[at + 2]);
+            }
+        }
+        _ => return None,
     }
     Some((image, (width, height)))
+}
+
+/// The stamp of the frame file, to skip reading it when the guest did not
+/// draw a new one.
+fn frame_stamp(data_dir: &Path) -> Option<(std::time::SystemTime, u64)> {
+    let metadata = std::fs::metadata(frame_path(data_dir)).ok()?;
+    Some((metadata.modified().ok()?, metadata.len()))
 }
 
 /// Convert a window-space click to guest pixels, including letterbox and DPI scaling.
@@ -675,6 +708,7 @@ impl Launcher {
             child,
             texture: None,
             size: (0, 0),
+            frame_seen: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -777,17 +811,28 @@ impl Launcher {
         }
 
         // The picture of the screen of the game, when it is new.
-        let picture = load_frame(&self.data_dir);
-        if let Some((image, size)) = picture {
-            let filter = if self.settings.screen_filter == "smooth" {
-                egui::TextureOptions::LINEAR
-            } else {
-                egui::TextureOptions::NEAREST
-            };
-            let texture = ctx.load_texture("frame", image, filter);
-            if let Some(game) = self.game.as_mut() {
-                game.texture = Some(texture);
-                game.size = size;
+        let stamp = frame_stamp(&self.data_dir);
+        let changed = self
+            .game
+            .as_ref()
+            .map(|game| game.frame_seen != stamp)
+            .unwrap_or(false);
+        if changed {
+            if let Some((image, size)) = load_frame(&self.data_dir) {
+                let filter = if self.settings.screen_filter == "smooth" {
+                    egui::TextureOptions::LINEAR
+                } else {
+                    egui::TextureOptions::NEAREST
+                };
+                if let Some(game) = self.game.as_mut() {
+                    if let Some(texture) = &mut game.texture {
+                        texture.set(image, filter);
+                    } else {
+                        game.texture = Some(ctx.load_texture("frame", image, filter));
+                    }
+                    game.size = size;
+                    game.frame_seen = stamp;
+                }
             }
         }
 
@@ -1013,6 +1058,9 @@ impl Launcher {
             if self.fullscreen {
                 self.set_fullscreen(ctx, false);
             }
+        }
+        if self.game.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(8));
         }
     }
 
@@ -1325,6 +1373,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_launcher_reads_sixteen_bit_frames_and_keeps_the_pixels() {
+        let dir = std::env::temp_dir().join(format!(
+            "trivarda-frame-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut file = Vec::new();
+        file.extend_from_slice(&2u32.to_le_bytes());
+        file.extend_from_slice(&1u32.to_le_bytes());
+        file.extend_from_slice(&2u32.to_le_bytes());
+        file.extend_from_slice(&0xF800u16.to_le_bytes());
+        file.extend_from_slice(&0x07E0u16.to_le_bytes());
+        std::fs::write(frame_path(&dir), &file).unwrap();
+        let (image, size) = load_frame(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(size, (2, 1));
+        assert_eq!(image.pixels[0], egui::Color32::from_rgb(255, 0, 0));
+        assert_eq!(image.pixels[1], egui::Color32::from_rgb(0, 255, 0));
+    }
+
+    #[test]
     fn setup_bar_updates_phase_without_a_percentage_and_stops_on_error() {
         let mut settings = config::Settings::default();
         settings.ui_language = "it".into();
@@ -1400,6 +1473,7 @@ mod tests {
             child,
             texture: None,
             size: (800, 600),
+            frame_seen: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -1487,6 +1561,7 @@ mod tests {
             child,
             texture: None,
             size: (640, 480),
+            frame_seen: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],

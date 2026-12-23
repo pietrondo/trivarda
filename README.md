@@ -42,7 +42,7 @@ There is no reliable release ETA until scenarios and campaigns can be tested end
 
 ## Status
 
-The current release is 0.1.1; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.2; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 30036 functions, 161046 basic blocks and
 11434150 instructions, in the build measured on 17 December 2026. The

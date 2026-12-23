@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.2, 23 December 2026
+
+- Presentation is much faster. The launcher keeps one GPU texture for
+  the game picture and updates it in place instead of creating a new
+  texture every frame, reads `frame.raw` only when the guest wrote a new
+  frame, and asks the window to repaint continuously while the game runs
+  (before, the picture advanced only on input events). The guest writes
+  the screen as raw RGB565 rows instead of expanding every pixel to
+  RGB24; the launcher expands it for the GPU texture. On the guest side,
+  DirectDraw blits copy whole rows with slice copies instead of a byte
+  loop, and colour fills fill rows in one write. Tests: 18 launcher, 17
+  recompiler, 134 runtime unit and one integration (170).
+- The tutorial script targets the third Guard Tower dot near
+  `(412,105)` (new bench `dotnear` command), so the tower lands south of
+  the tile that kept the score at 168; the bench run `tutorial-sem1-v21`
+  verifies this.
+
 ## 0.1.1, 23 December 2026
 
 - The release publishes its checksums and files from `dist/`: the
