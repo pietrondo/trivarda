@@ -1277,9 +1277,10 @@ screenshot msg55b
 # tile of the real state; click those dots: T1 (220,145) in the town
 # view (102,115), T2 (268,274) in view (88,99) after the first tower,
 # T3 (444,87) in view (75,99) after the second tower; the leftmost dot
-# of the old region was one tile north (score 168, message 55 stayed):
-# pick the dot nearest (412,105) so the tower lands west/south enough
-# to enclose at least seven gold piles (score >= 170). An invalid click
+# of the old region and the nearest to (412,105) were both one tile north
+# (score 168, message 55 stayed; runs v20 and v21). The grass below the
+# rocks (screen y 170..320) lies on tiles that cover at least seven gold
+# piles; pick the dot nearest (340,240) with the old spot as the fallback. An invalid click
 # keeps the slot selected; the first valid dot places the tower.
 move 102 115
 wait 200ms
@@ -1365,7 +1366,7 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dotnear 412 105 370 60 520 180 56 252 136 40
+dotnear 340 240 240 60 560 320 56 252 136 40
 wait 900ms
 screenshot t3scan
 wait 800s

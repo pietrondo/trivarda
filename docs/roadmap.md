@@ -2314,7 +2314,12 @@ translated C library find the `catch`.
     Guard Tower at (100,43); part 7 holds 6 enemy settlers around
     (91..115, 37..49). The battle and the end sequence are still to be
     verified in run v21. Tests: 168 (17 launcher, 17 recompiler, 133
-    runtime unit and one integration).
+    runtime unit and one integration). Run v21 reached message 55 and
+    placed all three Guard Towers, but the dot nearest `(412,105)` was
+    the same `(452,77)` dot as v20 (tower tile `(97,162)`, 6 piles,
+    score 168). The script now targets the clear grass below the rocks
+    at `(340,240)` in region `240..560, 60..320`, whose tiles at y >= 172
+    cover 7..11 gold piles, with the old dot as the fallback.
 
 89. Presentation and the runtime blits were sped up after the 0.1.1
     player test. The launcher used to allocate a new egui texture and
