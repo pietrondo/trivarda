@@ -2544,7 +2544,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "s3-launcher"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "eframe",
  "s3-recomp",
@@ -2555,14 +2555,14 @@ dependencies = [
 
 [[package]]
 name = "s3-recomp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "capstone",
 ]
 
 [[package]]
 name = "s3-runtime"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "same-file"

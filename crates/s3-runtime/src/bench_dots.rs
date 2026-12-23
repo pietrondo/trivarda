@@ -1,6 +1,7 @@
 //! Coloured placement dots of a building mode on the game screen.
 
-/// Finds the leftmost dot of the chosen colour in the rectangle.
+/// Finds the leftmost dot of the chosen colour in the rectangle, or the
+/// dot nearest to `near` when it is given.
 ///
 /// A dot is a small connected group of pixels whose channels are within
 /// `tolerance` of `rgb`; the returned point is its centre in screen pixels.
@@ -11,6 +12,7 @@ pub fn find(
     region: [i32; 4],
     rgb: [u8; 3],
     tolerance: i16,
+    near: Option<(i32, i32)>,
 ) -> Option<(i32, i32)> {
     let (w, h) = (width as i32, height as i32);
     if w <= 0 || h <= 0 || pixels.len() != (w * h * 3) as usize {
@@ -60,7 +62,16 @@ pub fn find(
             if (2..=80).contains(&sum.2) {
                 let mx = (sum.0 / sum.2) as i32;
                 let my = (sum.1 / sum.2) as i32;
-                if best.map_or(true, |(bx, by)| (mx, my) < (bx, by)) {
+                let better = match (near, best) {
+                    (Some((nx, ny)), Some((bx, by))) => {
+                        (mx - nx).pow(2) + (my - ny).pow(2)
+                            < (bx - nx).pow(2) + (by - ny).pow(2)
+                    }
+                    (Some(_), None) => true,
+                    (None, Some((bx, by))) => (mx, my) < (bx, by),
+                    (None, None) => true,
+                };
+                if better {
                     best = Some((mx, my));
                 }
             }
@@ -82,13 +93,24 @@ mod tests {
             pixels[i..i + 3].copy_from_slice(&[56, 252, 136]);
         }
         assert_eq!(
-            find(w, h, &pixels, [0, 0, 20, 12], [56, 252, 136], 12),
+            find(w, h, &pixels, [0, 0, 20, 12], [56, 252, 136], 12, None),
             Some((6, 7))
         );
         assert_eq!(
-            find(w, h, &pixels, [10, 0, 20, 12], [56, 252, 136], 12),
+            find(w, h, &pixels, [10, 0, 20, 12], [56, 252, 136], 12, None),
             Some((14, 4))
         );
-        assert_eq!(find(w, h, &pixels, [0, 0, 20, 12], [248, 224, 120], 12), None);
+        assert_eq!(
+            find(w, h, &pixels, [0, 0, 20, 12], [248, 224, 120], 12, None),
+            None
+        );
+        assert_eq!(
+            find(w, h, &pixels, [0, 0, 20, 12], [56, 252, 136], 12, Some((14, 4))),
+            Some((14, 4))
+        );
+        assert_eq!(
+            find(w, h, &pixels, [0, 0, 20, 12], [56, 252, 136], 12, Some((6, 7))),
+            Some((6, 7))
+        );
     }
 }

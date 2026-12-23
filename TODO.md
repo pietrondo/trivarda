@@ -3,7 +3,7 @@
 High-level open work. The detailed log of changes and measurements is in
 [docs/roadmap.md](docs/roadmap.md); the task tracker is Beads (`bd ready`).
 
-## Before the 0.1.0 release
+## Before the 0.1.1 release
 
 - [ ] Rerun `tutorial-sem1` with the faster build, win the battle at the
       enemy Guard Tower and verify the end sequence (v19 finished its
@@ -15,7 +15,7 @@ High-level open work. The detailed log of changes and measurements is in
 - [ ] Keep the first build of the translated game as fast as possible; the
       launcher tells the player that compiling can take several minutes.
 
-## After 0.1.0
+## After 0.1.1
 
 - [ ] Renderer on the GPU: DirectDraw surfaces and blits on the graphics
       card (the measured copy/snapshot share is in roadmap 86).

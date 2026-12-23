@@ -54,7 +54,7 @@ enum Op {
     Button { button: u32, down: bool },
     Wheel { delta: i32 },
     Key { code: u32, down: bool },
-    Dot { region: [i32; 4], rgb: [u8; 3], tolerance: i16 },
+    Dot { region: [i32; 4], rgb: [u8; 3], tolerance: i16, near: Option<(i32, i32)> },
     Screenshot { name: String },
     Quit,
     Pass,
@@ -341,10 +341,10 @@ fn execute_op(cpu: &mut Cpu, bench: &mut Bench, op: &Op) {
         Op::Button { button, down } => cpu.window.button(*button, *down),
         Op::Wheel { delta } => cpu.window.wheel(*delta),
         Op::Key { code, down } => cpu.window.key_event(*code, *down),
-        Op::Dot { region, rgb, tolerance } => {
+        Op::Dot { region, rgb, tolerance, near } => {
             if let Some((width, height, pixels)) = crate::ddraw::primary_picture(cpu) {
                 if let Some((x, y)) =
-                    dots::find(width, height, &pixels, *region, *rgb, *tolerance)
+                    dots::find(width, height, &pixels, *region, *rgb, *tolerance, *near)
                 {
                     cpu.window.move_mouse(x, y);
                     cpu.window.button(1, true);
@@ -667,20 +667,30 @@ fn parse(text: &str) -> Result<Script, String> {
                 .map_err(|error| fail(&error))?;
                 push(&mut steps, &mut pending, Op::Wheel { delta });
             }
-            "dot" => {
-                if !(8..=9).contains(&words.len()) {
+            "dot" | "dotnear" => {
+                let near = words[0] == "dotnear";
+                let at = if near { 3 } else { 1 };
+                if near && !(10..=11).contains(&words.len()) {
+                    return Err(fail("dotnear takes x y x0 y0 x1 y1 r g b [tolerance]"));
+                }
+                if !near && !(8..=9).contains(&words.len()) {
                     return Err(fail("dot takes x0 y0 x1 y1 r g b [tolerance]"));
                 }
                 let number = |at: usize| -> Result<i32, String> {
                     parse_i32(words[at]).map_err(|error| fail(&error))
                 };
-                let region = [number(1)?, number(2)?, number(3)?, number(4)?];
+                let near_at = if near {
+                    Some((number(1)?, number(2)?))
+                } else {
+                    None
+                };
+                let region = [number(at)?, number(at + 1)?, number(at + 2)?, number(at + 3)?];
                 let channel = |at: usize| -> Result<u8, String> {
                     u8::try_from(number(at)?).map_err(|_| fail("a colour channel is 0..255"))
                 };
-                let rgb = [channel(5)?, channel(6)?, channel(7)?];
-                let tolerance = if words.len() == 9 {
-                    i16::try_from(number(8)?).map_err(|_| fail("tolerance is 0..255"))?
+                let rgb = [channel(at + 4)?, channel(at + 5)?, channel(at + 6)?];
+                let tolerance = if words.len() == at + 8 {
+                    i16::try_from(number(at + 7)?).map_err(|_| fail("tolerance is 0..255"))?
                 } else {
                     14
                 };
@@ -690,7 +700,7 @@ fn parse(text: &str) -> Result<Script, String> {
                 push(
                     &mut steps,
                     &mut pending,
-                    Op::Dot { region, rgb, tolerance },
+                    Op::Dot { region, rgb, tolerance, near: near_at },
                 );
             }
             "key" | "key_down" | "key_up" => {

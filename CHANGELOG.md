@@ -1,7 +1,10 @@
 # Changelog
 
-## 0.1.0, 23 December 2026
+## 0.1.1, 23 December 2026
 
+- The release publishes its checksums and files from `dist/`: the
+  AppImage is written there too, so the release now carries the Windows
+  zip, the Linux tarball, the Linux AppImage and the checksums.
 - The Rust toolchain installed by the launcher is standalone inside the
   data folder: `toolchain/cargo` is `CARGO_HOME` and `toolchain/rustup`
   is `RUSTUP_HOME`, both passed to the official rustup installer and to

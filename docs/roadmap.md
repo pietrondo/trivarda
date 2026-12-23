@@ -2292,6 +2292,30 @@ translated C library find the `catch`.
     victory or the end sequence. The battle at the enemy Guard Tower
     and the end sequence remain unverified; no release is tagged.
 
+88. Run `tutorial-sem1-v20` (fast profile, 77281 frames, 4659.03 s,
+    exit 0) walked the tutorial from the menu to message 55: the second
+    woodcutter's hut, the waterworks, mill, bakery, barracks, residence,
+    thief and the three Guard Towers were all built on their green dots.
+    The run stopped at message 55 ("Expand to the west and find the
+    gold.") because the T3 dot was the leftmost of the region: the tower
+    landed one tile north of the probed tile (97,163), covered 6 gold
+    piles instead of 7, and the score stayed at 168 (< 0xaa 170). The
+    score table from entry 82 gives 7 piles at (97,163), 6 at (97,162)
+    and 10 at (97,165). The bench has a new `dotnear x y x0 y0 x1 y1 r g
+    b [tolerance]` command (`bench_dots.rs`, `bench.rs`) that picks the
+    dot of the colour closest to `(x, y)` instead of the leftmost; the
+    script now targets `(412,105)` in region `370..520, 60..180` so T3
+    lands west/south enough. The REA decompile of FUN_00511c50 and
+    FUN_00514a00 confirms the battle condition: FUN_00514a00 counts
+    buildings of types 0x0f/0x10/0x12 per owner, case 99 sets
+    DAT_00730f64 = 1 when the enemy (player 1) has none and player 0 has
+    at least one. T1.MAP part 8 (Buildings, XOR stream key 8) holds two
+    records: player 0 type 0x0f at (181,204) and player 1 type 0x0f
+    Guard Tower at (100,43); part 7 holds 6 enemy settlers around
+    (91..115, 37..49). The battle and the end sequence are still to be
+    verified in run v21. Tests: 168 (17 launcher, 17 recompiler, 133
+    runtime unit and one integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
