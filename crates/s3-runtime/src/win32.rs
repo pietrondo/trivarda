@@ -3730,6 +3730,8 @@ mod tests {
             bpp: 16,
             pitch: width * 2,
             primary: true,
+            src_blt_key: None,
+            dst_blt_key: None,
         });
         cpu.ddraw.dc_surface = Some(0);
         cpu.ddraw.text_color = 0x00FF_FFFF;
@@ -3768,6 +3770,7 @@ mod tests {
         let frame = cpu.mem.alloc(512);
         cpu.ddraw.surfaces.push(crate::ddraw::Surface {
             address: frame, width: 16, height: 16, bpp: 16, pitch: 32, primary: true,
+            src_blt_key: None, dst_blt_key: None,
         });
         cpu.ddraw.dc_surface = Some(0);
         let memory_dc = dispatch(&mut cpu, "gdi32.dll", "CreateCompatibleDC", &[0], 0);
@@ -3784,6 +3787,7 @@ mod tests {
         let frame = cpu.mem.alloc(512);
         cpu.ddraw.surfaces.push(crate::ddraw::Surface {
             address: frame, width: 16, height: 16, bpp: 16, pitch: 32, primary: true,
+            src_blt_key: None, dst_blt_key: None,
         });
         cpu.ddraw.dc_surface = Some(0);
         let dc = dispatch(&mut cpu, "gdi32.dll", "CreateCompatibleDC", &[0], 0);

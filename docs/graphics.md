@@ -78,6 +78,20 @@ in guest RAM with contiguous slice blits and zero-allocation fills, while
 scaling, filtering and presentation run on the GPU via the launcher's
 persistent texture.
 
+### DirectDraw API coverage
+
+`crates/s3-runtime/src/ddraw.rs` handles `IDirectDraw` query/sync calls
+(`GetGDISurface`, `GetMonitorFrequency`, `GetScanLine`,
+`GetVerticalBlankStatus`, `WaitForVerticalBlank`, `GetAvailableVidMem`),
+`IDirectDrawSurface` metadata and status calls (`GetBltStatus`,
+`GetFlipStatus`, `GetCaps`, `GetPixelFormat`, `GetColorKey`,
+`SetColorKey`, `IsLost`, `Restore`), sub-rectangle `Lock` (`lpDestRect`),
+`Blt` (`DDBLT_COLORFILL`, `DDBLT_ROP` including `SRCCOPY`/`BLACKNESS`/
+`WHITENESS`, `DDBLT_KEYSRC`, `DDBLT_KEYSRCOVERRIDE`, and nearest-neighbor
+scaling when source/destination sizes differ), and `BltFast`
+(`DDBLTFAST_SRCCOLORKEY`). Live traces of menu and tutorial paths are
+recorded in `docs/roadmap.md` entry 95.
+
 ## What the community did
 
 Two projects patch the original program, and both show what is possible:

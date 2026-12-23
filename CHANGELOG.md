@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- DirectDraw API fidelity (`crates/s3-runtime/src/ddraw.rs`,
+  `docs/roadmap.md` entry 95): audited menu and tutorial surface traces
+  (including `Blt` `DDBLT_ROP` `SRCCOPY` `0x1020200` and `GetBltStatus`)
+  and implemented `GetGDISurface`, `GetMonitorFrequency`, `GetScanLine`,
+  `GetVerticalBlankStatus`, `WaitForVerticalBlank`,
+  `GetAvailableVidMem`, `GetBltStatus`, `GetFlipStatus`, `GetCaps`,
+  `GetPixelFormat`, `GetColorKey`/`SetColorKey`, `IsLost`, `Restore`,
+  sub-rectangle `Lock`, `DDBLT_ROP` (`SRCCOPY`, `BLACKNESS`,
+  `WHITENESS`), `DDBLT_KEYSRC`/`DDBLT_KEYSRCOVERRIDE`,
+  `DDBLTFAST_SRCCOLORKEY`, and nearest-neighbor scaled `Blt`.
 - DirectSound sound effects now mix in pure Rust and play on Windows via
   `winmm` `waveOut` (`crates/s3-runtime/src/audio.rs`, `dsound.rs`):
   8/16-bit mono/stereo PCM, linear resampling to 44.1 kHz stereo,
@@ -24,8 +34,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 17 recompiler, 149 runtime unit and one
-  integration (186).
+- Tests: 19 launcher, 17 recompiler, 152 runtime unit and one
+  integration (189).
 
 ## 0.1.2, 23 December 2026
 

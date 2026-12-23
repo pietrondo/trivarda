@@ -15,6 +15,20 @@ use crate::{Cpu, Reg};
 const S_OK: u32 = 0;
 /// The result of a call that did nothing.
 const S_NOT_IMPLEMENTED: u32 = 0x8000_0001;
+/// DirectDraw error: no color key is attached to the surface.
+const DDERR_NOCOLORKEY: u32 = 0x8876_0190;
+
+const DDBLT_COLORFILL: u32 = 0x0000_0400;
+const DDBLT_KEYSRC: u32 = 0x0000_8000;
+const DDBLT_KEYSRCOVERRIDE: u32 = 0x0001_0000;
+const DDBLT_ROP: u32 = 0x0002_0000;
+const DDBLTFAST_SRCCOLORKEY: u32 = 0x0000_0001;
+const DDCKEY_DESTBLT: u32 = 0x0000_0002;
+const DDCKEY_SRCBLT: u32 = 0x0000_0008;
+const SRCCOPY: u32 = 0x00CC_0020;
+const BLACKNESS: u32 = 0x0000_0042;
+const WHITENESS: u32 = 0x00FF_0062;
+const VIDEO_MEMORY_BYTES: u32 = 16 * 1024 * 1024;
 
 /// The state of DirectDraw inside the guest.
 pub struct Ddraw {
@@ -28,6 +42,8 @@ pub struct Ddraw {
     pub frame_path: Option<std::path::PathBuf>,
     /// Shared-memory frame slot shared with the launcher when running under it.
     pub frame_shm: Option<crate::frame_shm::FrameShm>,
+    /// Guest object pointer of the primary surface, returned by GetGDISurface.
+    primary_object: Option<u32>,
     /// The surface the device context of the game draws in.
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
@@ -77,6 +93,9 @@ pub struct Surface {
     pub pitch: u32,
     /// True for the surface of the screen.
     pub primary: bool,
+    /// Optional source/destination color key ranges `(low, high)` for blits.
+    pub src_blt_key: Option<(u32, u32)>,
+    pub dst_blt_key: Option<(u32, u32)>,
 }
 
 impl Ddraw {
@@ -93,6 +112,7 @@ impl Ddraw {
             surfaces: Vec::new(),
             frame_path,
             frame_shm,
+            primary_object: None,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
             text_font: None,
@@ -178,16 +198,26 @@ pub fn direct_draw_enumerate(cpu: &mut Cpu) -> u32 {
 
 /// The methods of the object of DirectDraw.
 pub fn dd_method(cpu: &mut Cpu, slot: u32) -> u32 {
-    let (_, _) = (0u32, 0u32);
+    if let Some((name, _)) = DIRECTDRAW_METHODS.get(slot as usize) {
+        if crate::win32::trace_wanted("surface", name) {
+            eprintln!("ddraw IDirectDraw::{name} t{}", cpu.thread_id);
+        }
+    }
     match slot {
         0 => query_interface(cpu),
         6 => create_surface(cpu),
         8 => enum_display_modes(cpu),
         11 => get_caps(cpu),
         12 => get_display_mode(cpu),
+        15 => get_gdi_surface(cpu),
+        16 => get_monitor_frequency(cpu),
+        17 => get_scan_line(cpu),
+        18 => get_vertical_blank_status(cpu),
         19 => restore_display_mode(cpu),
         20 => set_cooperative_level(cpu),
         21 => set_display_mode(cpu),
+        22 => wait_for_vertical_blank(cpu),
+        23 => get_available_vid_mem(cpu),
         _ => simple_method(cpu, DIRECTDRAW_METHODS, slot),
     }
 }
@@ -242,9 +272,17 @@ pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
         5 => blt(cpu),
         7 => blt_fast(cpu),
         11 => flip(cpu),
+        13 => get_blt_status(cpu),
+        14 => get_surface_caps(cpu),
+        16 => get_color_key(cpu),
         17 => get_dc(cpu),
+        18 => get_flip_status(cpu),
+        21 => get_pixel_format(cpu),
         22 => get_surface_desc(cpu),
+        24 => is_lost(cpu),
         25 => lock(cpu),
+        27 => restore(cpu),
+        29 => set_color_key(cpu),
         32 => unlock(cpu),
         _ => simple_method(cpu, SURFACE_METHODS, slot),
     }
@@ -303,7 +341,12 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
         bpp,
         pitch,
         primary,
+        src_blt_key: None,
+        dst_blt_key: None,
     });
+    if primary {
+        cpu.ddraw.primary_object = Some(object);
+    }
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], object);
     }
@@ -429,6 +472,56 @@ fn set_display_mode(cpu: &mut Cpu) -> u32 {
     cpu.ddraw.bpp = args[3];
     // The surface of the screen is made again, with the new mode.
     cpu.ddraw.surfaces.retain(|surface| !surface.primary);
+    cpu.ddraw.primary_object = None;
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_gdi_surface(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    if args[1] != 0 {
+        cpu.mem
+            .write_u32(args[1], cpu.ddraw.primary_object.unwrap_or(0));
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_monitor_frequency(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    if args[1] != 0 {
+        cpu.mem.write_u32(args[1], 60);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_scan_line(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    if args[1] != 0 {
+        cpu.mem.write_u32(args[1], 0);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_vertical_blank_status(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    if args[1] != 0 {
+        cpu.mem.write_u32(args[1], 1);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn wait_for_vertical_blank(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 3);
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_available_vid_mem(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 4);
+    if args[2] != 0 {
+        cpu.mem.write_u32(args[2], VIDEO_MEMORY_BYTES);
+    }
+    if args[3] != 0 {
+        cpu.mem.write_u32(args[3], VIDEO_MEMORY_BYTES);
+    }
     finish(cpu, S_OK, continuation)
 }
 
@@ -454,20 +547,34 @@ fn lock(cpu: &mut Cpu) -> u32 {
         Some(surface) => surface,
         None => return finish(cpu, S_NOT_IMPLEMENTED, continuation),
     };
+    let rect = read_rect(cpu, args[1]);
+    let mut address = surface.address;
+    let mut width = surface.width;
+    let mut height = surface.height;
+    if let Some((left, top, right, bottom)) = rect {
+        let clamped_left = left.min(surface.width);
+        let clamped_top = top.min(surface.height);
+        let clamped_right = right.min(surface.width).max(clamped_left);
+        let clamped_bottom = bottom.min(surface.height).max(clamped_top);
+        let bytes = surface.bpp / 8;
+        address = surface.address + clamped_top * surface.pitch + clamped_left * bytes;
+        width = clamped_right - clamped_left;
+        height = clamped_bottom - clamped_top;
+    }
     let desc = args[2];
     if desc != 0 {
         write_desc(
             cpu,
             desc,
-            surface.width,
-            surface.height,
+            width,
+            height,
             surface.bpp,
             surface.pitch,
             caps_of(&surface),
         );
         // DDSD_LPSURFACE says that the place of the pixels is there.
         cpu.mem.write_u32(desc + 4, 0x1 | 0x2 | 0x4 | 0x8 | 0x800 | 0x1000);
-        cpu.mem.write_u32(desc + 36, surface.address);
+        cpu.mem.write_u32(desc + 36, address);
     }
     finish(cpu, S_OK, continuation)
 }
@@ -508,18 +615,47 @@ fn blt(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
     let target = surface_of(cpu, args[0]);
     let source = surface_of(cpu, args[2]);
+    let flags = args[4];
+    let fx = args[5];
     if let Some(target) = target {
+        let target_rect = read_rect(cpu, args[1]);
         let mut drawn = false;
-        if let Some(source) = source {
+        if flags & DDBLT_ROP != 0 && fx != 0 && cpu.mem.is_readable(fx, 12) {
+            let rop = cpu.mem.read_u32(fx + 8);
+            match rop {
+                BLACKNESS => {
+                    fill_surface(cpu, &target, target_rect, 0);
+                    drawn = true;
+                }
+                WHITENESS => {
+                    fill_surface(cpu, &target, target_rect, 0xFFFF_FFFF);
+                    drawn = true;
+                }
+                SRCCOPY => {
+                    if let Some(source) = source.as_ref() {
+                        let source_rect = read_rect(cpu, args[3]);
+                        let src_key = resolve_src_key(cpu, source, flags, fx);
+                        blit_surface(cpu, source, &target, source_rect, target_rect, src_key);
+                        drawn = true;
+                    }
+                }
+                _ => {
+                    if let Some(source) = source.as_ref() {
+                        let source_rect = read_rect(cpu, args[3]);
+                        let src_key = resolve_src_key(cpu, source, flags, fx);
+                        blit_surface(cpu, source, &target, source_rect, target_rect, src_key);
+                        drawn = true;
+                    }
+                }
+            }
+        } else if let Some(source) = source {
             let source_rect = read_rect(cpu, args[3]);
-            let target_rect = read_rect(cpu, args[1]);
-            copy_surface(cpu, &source, &target, source_rect, target_rect);
+            let src_key = resolve_src_key(cpu, &source, flags, fx);
+            blit_surface(cpu, &source, &target, source_rect, target_rect, src_key);
             drawn = true;
-        } else if args[4] & 0x400 != 0 && args[5] != 0 {
-            // DDBLT_COLORFILL: the surface takes the colour, the one in
-            // the structure the game passes.
-            let colour = cpu.mem.read_u32(args[5] + 80);
-            fill_surface(cpu, &target, read_rect(cpu, args[1]), colour);
+        } else if flags & DDBLT_COLORFILL != 0 && fx != 0 {
+            let colour = cpu.mem.read_u32(fx + 80);
+            fill_surface(cpu, &target, target_rect, colour);
             drawn = true;
         }
         if drawn && target.primary {
@@ -527,6 +663,17 @@ fn blt(cpu: &mut Cpu) -> u32 {
         }
     }
     finish(cpu, S_OK, continuation)
+}
+
+fn resolve_src_key(cpu: &Cpu, source: &Surface, flags: u32, fx: u32) -> Option<(u32, u32)> {
+    if flags & DDBLT_KEYSRCOVERRIDE != 0 && fx != 0 && cpu.mem.is_readable(fx, 100) {
+        // DDBLTFX::ddckSrcColorkey is at offset +92 (low) and +96 (high).
+        Some((cpu.mem.read_u32(fx + 92), cpu.mem.read_u32(fx + 96)))
+    } else if flags & DDBLT_KEYSRC != 0 {
+        source.src_blt_key
+    } else {
+        None
+    }
 }
 
 /// Copies a part of a surface on another one, the way the game
@@ -537,6 +684,7 @@ fn blt_fast(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
     let target = surface_of(cpu, args[0]);
     let source = surface_of(cpu, args[3]);
+    let trans = args[5];
     if let (Some(target), Some(source)) = (target, source) {
         let source_rect = read_rect(cpu, args[4]);
         let (left, top, right, bottom) = source_rect.unwrap_or((0, 0, source.width, source.height));
@@ -547,9 +695,109 @@ fn blt_fast(cpu: &mut Cpu) -> u32 {
             x.saturating_add(right.saturating_sub(left)),
             y.saturating_add(bottom.saturating_sub(top)),
         ));
-        copy_surface(cpu, &source, &target, source_rect, target_rect);
+        let src_key = if trans & DDBLTFAST_SRCCOLORKEY != 0 {
+            source.src_blt_key
+        } else {
+            None
+        };
+        blit_surface(cpu, &source, &target, source_rect, target_rect, src_key);
         if target.primary {
             dump_frame(cpu);
+        }
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_blt_status(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 2);
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_flip_status(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 2);
+    finish(cpu, S_OK, continuation)
+}
+
+fn is_lost(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 1);
+    finish(cpu, S_OK, continuation)
+}
+
+fn restore(cpu: &mut Cpu) -> u32 {
+    let (_, continuation) = pop_frame(cpu, 1);
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_surface_caps(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    let Some(surface) = surface_of(cpu, args[0]) else {
+        return finish(cpu, S_NOT_IMPLEMENTED, continuation);
+    };
+    if args[1] != 0 {
+        cpu.mem.write_u32(args[1], caps_of(&surface));
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_pixel_format(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 2);
+    let Some(surface) = surface_of(cpu, args[0]) else {
+        return finish(cpu, S_NOT_IMPLEMENTED, continuation);
+    };
+    if args[1] != 0 {
+        let pf = args[1];
+        let (red, green, blue) = masks(surface.bpp);
+        cpu.mem.write_u32(pf, 32);
+        cpu.mem.write_u32(pf + 4, 0x40);
+        cpu.mem.write_u32(pf + 8, 0);
+        cpu.mem.write_u32(pf + 12, surface.bpp);
+        cpu.mem.write_u32(pf + 16, red);
+        cpu.mem.write_u32(pf + 20, green);
+        cpu.mem.write_u32(pf + 24, blue);
+        cpu.mem.write_u32(pf + 28, 0);
+    }
+    finish(cpu, S_OK, continuation)
+}
+
+fn get_color_key(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 3);
+    let Some(surface) = surface_of(cpu, args[0]) else {
+        return finish(cpu, S_NOT_IMPLEMENTED, continuation);
+    };
+    let key = match args[1] {
+        f if f & DDCKEY_SRCBLT != 0 => surface.src_blt_key,
+        f if f & DDCKEY_DESTBLT != 0 => surface.dst_blt_key,
+        _ => None,
+    };
+    match key {
+        Some((low, high)) => {
+            if args[2] != 0 {
+                cpu.mem.write_u32(args[2], low);
+                cpu.mem.write_u32(args[2] + 4, high);
+            }
+            finish(cpu, S_OK, continuation)
+        }
+        None => finish(cpu, DDERR_NOCOLORKEY, continuation),
+    }
+}
+
+fn set_color_key(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 3);
+    if args[0] == 0 {
+        return finish(cpu, S_NOT_IMPLEMENTED, continuation);
+    }
+    let number = cpu.mem.read_u32(args[0] + 4) as usize;
+    let key = if args[2] != 0 && cpu.mem.is_readable(args[2], 8) {
+        Some((cpu.mem.read_u32(args[2]), cpu.mem.read_u32(args[2] + 4)))
+    } else {
+        None
+    };
+    if let Some(surface) = cpu.ddraw.surfaces.get_mut(number) {
+        if args[1] & DDCKEY_SRCBLT != 0 {
+            surface.src_blt_key = key;
+        }
+        if args[1] & DDCKEY_DESTBLT != 0 {
+            surface.dst_blt_key = key;
         }
     }
     finish(cpu, S_OK, continuation)
@@ -868,6 +1116,65 @@ fn read_rect(cpu: &Cpu, pointer: u32) -> Option<(u32, u32, u32, u32)> {
         cpu.mem.read_u32(pointer + 8) as i32 as u32,
         cpu.mem.read_u32(pointer + 12) as i32 as u32,
     ))
+}
+
+/// Copies or scales pixels from `source` to `target`, optionally skipping
+/// pixels inside `src_key` (`low..=high`).
+fn blit_surface(
+    cpu: &mut Cpu,
+    source: &Surface,
+    target: &Surface,
+    source_rect: Option<(u32, u32, u32, u32)>,
+    target_rect: Option<(u32, u32, u32, u32)>,
+    src_key: Option<(u32, u32)>,
+) {
+    let bytes = source.bpp / 8;
+    if bytes == 0 || source.bpp != target.bpp {
+        return;
+    }
+    let (sl, st, sr, sb) = source_rect.unwrap_or((0, 0, source.width, source.height));
+    let (tl, tt, tr, tb) = target_rect.unwrap_or((0, 0, target.width, target.height));
+    let sl = sl.min(source.width);
+    let st = st.min(source.height);
+    let sw = sr.min(source.width).saturating_sub(sl);
+    let sh = sb.min(source.height).saturating_sub(st);
+    let tl = tl.min(target.width);
+    let tt = tt.min(target.height);
+    let tw = tr.min(target.width).saturating_sub(tl);
+    let th = tb.min(target.height).saturating_sub(tt);
+    if sw == 0 || sh == 0 || tw == 0 || th == 0 {
+        return;
+    }
+    if src_key.is_none() && sw == tw && sh == th {
+        copy_surface(cpu, source, target, source_rect, target_rect);
+        return;
+    }
+    let read_pixel = |cpu: &Cpu, addr: u32| -> u32 {
+        match bytes {
+            2 => cpu.mem.read_u16(addr) as u32,
+            4 => cpu.mem.read_u32(addr),
+            _ => cpu.mem.read_u8(addr) as u32,
+        }
+    };
+    for dy in 0..th {
+        let sy = st + (dy as u64 * sh as u64 / th as u64) as u32;
+        for dx in 0..tw {
+            let sx = sl + (dx as u64 * sw as u64 / tw as u64) as u32;
+            let from = source.address + sy * source.pitch + sx * bytes;
+            let pixel = read_pixel(cpu, from);
+            if let Some((low, high)) = src_key {
+                if pixel >= low && pixel <= high {
+                    continue;
+                }
+            }
+            let to = target.address + (tt + dy) * target.pitch + (tl + dx) * bytes;
+            match bytes {
+                2 => cpu.mem.write_u16(to, pixel as u16),
+                4 => cpu.mem.write_u32(to, pixel),
+                _ => cpu.mem.write_u8(to, pixel as u8),
+            }
+        }
+    }
 }
 
 /// Copies the pixels of a surface on another one.
@@ -1496,6 +1803,186 @@ mod tests {
             cpu.mem.read_u16(surface.address + 3 * surface.pitch + 6),
             0
         );
+    }
+
+    #[test]
+    fn color_key_set_get_and_transparent_blt_and_blt_fast() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 2;
+        let dst = create_surface_of(&mut cpu, 0);
+        let src = create_surface_of(&mut cpu, 0);
+        let dst_s = surface_of(&cpu, dst).unwrap();
+        let src_s = surface_of(&cpu, src).unwrap();
+
+        fill_surface(&mut cpu, &dst_s, None, 0x1111);
+        cpu.mem.write_u16(src_s.address, 0xF81F);
+        cpu.mem.write_u16(src_s.address + 2, 0x2222);
+
+        let key = cpu.mem.alloc(8);
+        cpu.mem.write_u32(key, 0xF81F);
+        cpu.mem.write_u32(key + 4, 0xF81F);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [key, DDCKEY_SRCBLT, src] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 29), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+
+        let out_key = cpu.mem.alloc(8);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [out_key, DDCKEY_SRCBLT, src] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 16), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+        assert_eq!(cpu.mem.read_u32(out_key), 0xF81F);
+
+        // Unset dest key returns DDERR_NOCOLORKEY.
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [out_key, DDCKEY_DESTBLT, src] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 16), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), DDERR_NOCOLORKEY);
+
+        // BltFast with DDBLTFAST_SRCCOLORKEY preserves destination where key matches.
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [DDBLTFAST_SRCCOLORKEY, 0, src, 0, 0, dst] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 7), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u16(dst_s.address), 0x1111);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 2), 0x2222);
+
+        // Blt with DDBLT_KEYSRCOVERRIDE skips 0x2222 instead of 0xF81F.
+        fill_surface(&mut cpu, &dst_s, None, 0x3333);
+        let fx = cpu.mem.alloc(100);
+        cpu.mem.write_u32(fx, 100);
+        cpu.mem.write_u32(fx + 92, 0x2222);
+        cpu.mem.write_u32(fx + 96, 0x2222);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [fx, DDBLT_KEYSRCOVERRIDE, 0, src, 0, dst] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 5), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u16(dst_s.address), 0xF81F);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 2), 0x3333);
+    }
+
+    #[test]
+    fn scaled_blt_stretches_source_rect_to_target_rect() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 4;
+        let dst = create_surface_of(&mut cpu, 0);
+        let src = create_surface_of(&mut cpu, 0);
+        let dst_s = surface_of(&cpu, dst).unwrap();
+        let src_s = surface_of(&cpu, src).unwrap();
+        cpu.mem.write_u16(src_s.address, 0xAAAA);
+        cpu.mem.write_u16(src_s.address + 2, 0xBBBB);
+        let srect = cpu.mem.alloc(16);
+        cpu.mem.write_u32(srect + 8, 2);
+        cpu.mem.write_u32(srect + 12, 1);
+        let drect = cpu.mem.alloc(16);
+        cpu.mem.write_u32(drect + 8, 4);
+        cpu.mem.write_u32(drect + 12, 2);
+
+        let fx = cpu.mem.alloc(100);
+        cpu.mem.write_u32(fx, 100);
+        cpu.mem.write_u32(fx + 8, SRCCOPY);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [fx, DDBLT_ROP, srect, src, drect, dst] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 5), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u16(dst_s.address), 0xAAAA);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 2), 0xAAAA);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 4), 0xBBBB);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 6), 0xBBBB);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + dst_s.pitch + 4), 0xBBBB);
+    }
+
+    #[test]
+    fn surface_caps_pixel_format_and_lock_subrect() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let dd = new_object(&mut cpu);
+        let primary = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, primary).unwrap();
+
+        let caps = cpu.mem.alloc(4);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [caps, primary] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 14), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(caps), 0x200);
+
+        let pf = cpu.mem.alloc(32);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [pf, primary] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 21), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(pf), 32);
+        assert_eq!(cpu.mem.read_u32(pf + 12), 16);
+        assert_eq!(cpu.mem.read_u32(pf + 16), 0xF800);
+
+        let rect = cpu.mem.alloc(16);
+        cpu.mem.write_u32(rect, 3);
+        cpu.mem.write_u32(rect + 4, 2);
+        cpu.mem.write_u32(rect + 8, 10);
+        cpu.mem.write_u32(rect + 12, 8);
+        let desc = cpu.mem.alloc(108);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0, 0, desc, rect, primary] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 25), 0x0040_0001);
+        assert_eq!(
+            cpu.mem.read_u32(desc + 36),
+            surface.address + 2 * surface.pitch + 6
+        );
+        assert_eq!(cpu.mem.read_u32(desc + 12), 7);
+        assert_eq!(cpu.mem.read_u32(desc + 8), 6);
+
+        let gdi_out = cpu.mem.alloc(4);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [gdi_out, dd] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dd_method(&mut cpu, 15), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(gdi_out), primary);
+
+        let freq = cpu.mem.alloc(4);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [freq, dd] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dd_method(&mut cpu, 16), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(freq), 60);
+
+        let total = cpu.mem.alloc(4);
+        let free = cpu.mem.alloc(4);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [free, total, 0, dd] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(dd_method(&mut cpu, 23), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(total), VIDEO_MEMORY_BYTES);
+        assert_eq!(cpu.mem.read_u32(free), VIDEO_MEMORY_BYTES);
     }
 
 }

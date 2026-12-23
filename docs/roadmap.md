@@ -2430,6 +2430,30 @@ translated C library find the `catch`.
     `Release` (84). `cargo test --workspace --offline`: 186 tests (19
     launcher, 17 recompiler, 149 runtime unit and one integration).
 
+95. DirectDraw API fidelity audit and completion
+    (`crates/s3-runtime/src/ddraw.rs`). Live `RECOMP_TRACE_ONLY=surface`
+    traces on `target/bench/data-perf` recorded every call made by the
+    menu (`scenario-menu`: `GetDC`/`ReleaseDC` 103, `Lock`/`Unlock` 60,
+    `GetSurfaceDesc`/`Release` 6, `Blt` 5 all `0x1000600`,
+    `QueryInterface`/create 4, `BltFast` 3) and the tutorial
+    (`fps-probe`: `BltFast` 1805 all trans `0x10`, `Lock`/`Unlock` 791,
+    `GetDC`/`ReleaseDC` 44, `GetBltStatus` 16, `Release` 11,
+    `GetSurfaceDesc` 10, `Blt` 8: 6x `0x1000600` colorfill and 2x
+    `0x1020200` `DDBLT_WAIT|DDBLT_ROP|DDBLT_ASYNC` with `SRCCOPY`
+    `0xCC0020`, `QueryInterface`/create 7). `ddraw.rs` now implements
+    `IDirectDraw` `GetGDISurface`, `GetMonitorFrequency`, `GetScanLine`,
+    `GetVerticalBlankStatus`, `WaitForVerticalBlank`,
+    `GetAvailableVidMem`, and `dd_method` tracing; on surfaces it adds
+    `GetBltStatus`, `GetFlipStatus`, `GetCaps`, `GetPixelFormat`,
+    `GetColorKey`/`SetColorKey` (`DDCKEY_SRCBLT`, `DDCKEY_DESTBLT`,
+    `DDERR_NOCOLORKEY`), `IsLost`, `Restore`, sub-rectangle `Lock`
+    (`lpDestRect`), `Blt` `DDBLT_ROP` (`SRCCOPY`, `BLACKNESS`,
+    `WHITENESS`), `DDBLT_KEYSRC`, `DDBLT_KEYSRCOVERRIDE` (`ddbltfx`
+    offsets +92/+96), nearest-neighbor scaling, and `BltFast`
+    `DDBLTFAST_SRCCOLORKEY`. `cargo test --workspace --offline`: 189
+    tests (19 launcher, 17 recompiler, 152 runtime unit and one
+    integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
