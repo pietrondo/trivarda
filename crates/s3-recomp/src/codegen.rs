@@ -982,14 +982,26 @@ fn fpu_reversed(name: &str) -> bool {
         };
         let kind = &mnemonic[..mnemonic.len() - 1];
         match kind {
-            "movs" => Ok(Stmt::Code(vec![format!(
-                "cpu.string_move({size}, {count});"
-            )])),
+            "movs" => {
+                if mode == 0 {
+                    Ok(Stmt::Code(vec![format!("cpu.string_move_one({size});")]))
+                } else {
+                    Ok(Stmt::Code(vec![format!(
+                        "cpu.string_move({size}, {count});"
+                    )]))
+                }
+            }
             "stos" => {
                 let value = accumulator(size);
-                Ok(Stmt::Code(vec![format!(
-                    "cpu.string_store({size}, {count}, {value});"
-                )]))
+                if mode == 0 {
+                    Ok(Stmt::Code(vec![format!(
+                        "cpu.string_store_one({size}, {value});"
+                    )]))
+                } else {
+                    Ok(Stmt::Code(vec![format!(
+                        "cpu.string_store({size}, {count}, {value});"
+                    )]))
+                }
             }
             "scas" => {
                 let value = accumulator(size);
@@ -1661,5 +1673,48 @@ mod tests {
         assert!(core.contains("table_of(&blocks"));
         assert!(core.contains("ip.checked_sub(base)"));
         assert!(!core.contains("binary_search"));
+    }
+
+    #[test]
+    fn non_rep_movsb_preserves_ecx_helper() {
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: Vec::new(),
+            imports: Vec::new(),
+        };
+        let mut emitter = Emitter {
+            pe: &pe,
+            imports: HashMap::new(),
+            unsupported: Vec::new(),
+        };
+        let single = emitter
+            .emit_insn(&Insn {
+                addr: 0x0040_1000,
+                len: 1,
+                mnemonic: "movsb".into(),
+                op_str: String::new(),
+                ops: Vec::new(),
+            })
+            .unwrap();
+        let repeated = emitter
+            .emit_insn(&Insn {
+                addr: 0x0040_1001,
+                len: 2,
+                mnemonic: "rep movsb".into(),
+                op_str: String::new(),
+                ops: Vec::new(),
+            })
+            .unwrap();
+        match single {
+            Stmt::Code(lines) => assert_eq!(lines, vec!["cpu.string_move_one(1);"]),
+            _ => panic!("expected Code stmt for movsb"),
+        }
+        match repeated {
+            Stmt::Code(lines) => assert_eq!(lines, vec!["cpu.string_move(1, cpu.r(Reg::Ecx));"]),
+            _ => panic!("expected Code stmt for rep movsb"),
+        }
     }
 }

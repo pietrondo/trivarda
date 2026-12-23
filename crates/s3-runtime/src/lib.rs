@@ -439,6 +439,7 @@ pub struct Found {
     pub name: String,
     pub directory: bool,
     pub size: u32,
+    pub modified: u64,
 }
 
 /// A folder the game is looking at, and how far it has gone in it.
@@ -958,45 +959,55 @@ impl Cpu {
         result
     }
 
-    /// The move of the processor: copies bytes and steps both pointers.
-    pub fn string_move(&mut self, size: u8, count: u32) {
+    /// Moves a single element and steps both pointers without changing ECX.
+    pub fn string_move_one(&mut self, size: u8) {
         let step = size as u32;
         let direction = if self.flags.df { -1i64 } else { 1 };
-        for _ in 0..count {
-            let source = self.r(Reg::Esi);
-            let target = self.r(Reg::Edi);
-            match size {
-                1 => {
-                    let byte = self.mem.read_u8(source);
-                    self.mem.write_u8(target, byte);
-                }
-                2 => {
-                    let half = self.mem.read_u16(source);
-                    self.mem.write_u16(target, half);
-                }
-                _ => {
-                    let word = self.mem.read_u32(source);
-                    self.mem.write_u32(target, word);
-                }
+        let source = self.r(Reg::Esi);
+        let target = self.r(Reg::Edi);
+        match size {
+            1 => {
+                let byte = self.mem.read_u8(source);
+                self.mem.write_u8(target, byte);
             }
-            self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
-            self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+            2 => {
+                let half = self.mem.read_u16(source);
+                self.mem.write_u16(target, half);
+            }
+            _ => {
+                let word = self.mem.read_u32(source);
+                self.mem.write_u32(target, word);
+            }
+        }
+        self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
+        self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+    }
+
+    /// The move of the processor: copies bytes and steps both pointers.
+    pub fn string_move(&mut self, size: u8, count: u32) {
+        for _ in 0..count {
+            self.string_move_one(size);
         }
         self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(count));
     }
 
-    /// The store of the processor: writes a value and steps the pointer.
-    pub fn string_store(&mut self, size: u8, count: u32, value: u32) {
+    /// Stores a single element and steps EDI without changing ECX.
+    pub fn string_store_one(&mut self, size: u8, value: u32) {
         let step = size as u32;
         let direction = if self.flags.df { -1i64 } else { 1 };
+        let target = self.r(Reg::Edi);
+        match size {
+            1 => self.mem.write_u8(target, value as u8),
+            2 => self.mem.write_u16(target, value as u16),
+            _ => self.mem.write_u32(target, value),
+        }
+        self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+    }
+
+    /// The store of the processor: writes a value and steps the pointer.
+    pub fn string_store(&mut self, size: u8, count: u32, value: u32) {
         for _ in 0..count {
-            let target = self.r(Reg::Edi);
-            match size {
-                1 => self.mem.write_u8(target, value as u8),
-                2 => self.mem.write_u16(target, value as u16),
-                _ => self.mem.write_u32(target, value),
-            }
-            self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
+            self.string_store_one(size, value);
         }
         self.sr(Reg::Ecx, self.r(Reg::Ecx).wrapping_sub(count));
     }
@@ -1070,8 +1081,10 @@ impl Cpu {
             self.alu_sub(memory, value, size, false);
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
             left = left.wrapping_sub(1);
-            self.sr(Reg::Ecx, left);
-            if left == 0 {
+            if mode != 0 {
+                self.sr(Reg::Ecx, left);
+            }
+            if left == 0 || mode == 0 {
                 break;
             }
             let equal = self.flags.zf;
@@ -1289,8 +1302,10 @@ impl Cpu {
             self.sr(Reg::Esi, (source as i64 + direction * step as i64) as u32);
             self.sr(Reg::Edi, (target as i64 + direction * step as i64) as u32);
             left = left.wrapping_sub(1);
-            self.sr(Reg::Ecx, left);
-            if left == 0 {
+            if mode != 0 {
+                self.sr(Reg::Ecx, left);
+            }
+            if left == 0 || mode == 0 {
                 break;
             }
             let equal = self.flags.zf;
@@ -1976,6 +1991,42 @@ mod tests {
         assert_eq!(cpu.mem.read_cstr(0x0050_2000, 8), "abcd");
         assert_eq!(cpu.r(Reg::Ecx), 0);
         assert_eq!(cpu.r(Reg::Edi), 0x0050_2004);
+    }
+
+    #[test]
+    fn non_rep_string_ops_preserve_ecx() {
+        let mut cpu = cpu();
+        cpu.mem.write_bytes(0x0050_1000, b"XY");
+        cpu.mem.write_bytes(0x0050_2000, b"XZ");
+        cpu.sr(Reg::Ecx, 0x1234_5678);
+
+        cpu.sr(Reg::Esi, 0x0050_1000);
+        cpu.sr(Reg::Edi, 0x0050_3000);
+        cpu.string_move_one(1);
+        assert_eq!(cpu.mem.read_u8(0x0050_3000), b'X');
+        assert_eq!(cpu.r(Reg::Esi), 0x0050_1001);
+        assert_eq!(cpu.r(Reg::Edi), 0x0050_3001);
+        assert_eq!(cpu.r(Reg::Ecx), 0x1234_5678);
+
+        cpu.sr(Reg::Edi, 0x0050_3000);
+        cpu.string_store_one(2, 0xBEEF);
+        assert_eq!(cpu.mem.read_u16(0x0050_3000), 0xBEEF);
+        assert_eq!(cpu.r(Reg::Edi), 0x0050_3002);
+        assert_eq!(cpu.r(Reg::Ecx), 0x1234_5678);
+
+        cpu.sr(Reg::Edi, 0x0050_1000);
+        cpu.string_scan(1, 1, b'X' as u32, 0);
+        assert!(cpu.flags.zf);
+        assert_eq!(cpu.r(Reg::Edi), 0x0050_1001);
+        assert_eq!(cpu.r(Reg::Ecx), 0x1234_5678);
+
+        cpu.sr(Reg::Esi, 0x0050_1000);
+        cpu.sr(Reg::Edi, 0x0050_2000);
+        cpu.string_compare_repeat(1, 1, 0);
+        assert!(cpu.flags.zf);
+        assert_eq!(cpu.r(Reg::Esi), 0x0050_1001);
+        assert_eq!(cpu.r(Reg::Edi), 0x0050_2001);
+        assert_eq!(cpu.r(Reg::Ecx), 0x1234_5678);
     }
 
     #[test]

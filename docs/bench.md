@@ -182,6 +182,8 @@ open in this test. The mouse-state fix does not resolve that menu issue.
 |---|---|
 | `tools/bench/boot.txt` | boots the game, lets it run for a second, captures the screen and leaves |
 | `tools/bench/first-frame.txt` | waits for the first presented frame, captures it and leaves |
+| `tools/bench/save-game.txt` | starts a single-player Beginner map, opens the in-game Save/Quit panel, saves to Slot 1 (`{data}/saves/slot 1.sav`), and captures `saved.png` |
+| `tools/bench/load-game.txt` | opens Load Game from the 800x600 menu, lists saves from `{data}/saves/`, clicks Slot 1, waits for the map load, and captures `reloaded.png` |
 
 Today the game opens its two windows, starts its two threads and runs
 its message loop: the `boot` script ends with `completed`, `frames: 1`,

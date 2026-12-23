@@ -1,0 +1,10 @@
+# Open Load Game from the 800x600 main menu and list saved games from {data}/saves.
+timeout 90s
+wait 2f
+wait 350ms
+click 166 355
+wait 2s
+screenshot load-list
+click 400 124
+wait 25s
+screenshot reloaded

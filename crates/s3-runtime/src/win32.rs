@@ -607,15 +607,45 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "SetFilePointer") => set_file_pointer(cpu, args),
         ("kernel32.dll", "GetFileSize") => get_file_size(cpu, args),
         ("kernel32.dll", "GetFileTime") => {
+            let ft = cpu
+                .with_file(args[0], |file, _| {
+                    file.metadata().ok().map(|meta| meta_filetime(&meta)).unwrap_or(0)
+                })
+                .unwrap_or(0);
+            let low = ft as u32;
+            let high = (ft >> 32) as u32;
             for pointer in &args[1..4] {
                 if *pointer != 0 {
-                    cpu.mem.write_u32(*pointer, 0);
-                    cpu.mem.write_u32(*pointer + 4, 0);
+                    cpu.mem.write_u32(*pointer, low);
+                    cpu.mem.write_u32(*pointer + 4, high);
                 }
             }
             1
         }
-        ("kernel32.dll", "FileTimeToSystemTime") | ("kernel32.dll", "FileTimeToLocalFileTime") => 1,
+        ("kernel32.dll", "FileTimeToLocalFileTime") => {
+            if args[0] != 0 && args[1] != 0 {
+                let low = cpu.mem.read_u32(args[0]);
+                let high = cpu.mem.read_u32(args[0] + 4);
+                cpu.mem.write_u32(args[1], low);
+                cpu.mem.write_u32(args[1] + 4, high);
+                1
+            } else {
+                0
+            }
+        }
+        ("kernel32.dll", "FileTimeToSystemTime") => {
+            if args[0] != 0 && args[1] != 0 {
+                let low = cpu.mem.read_u32(args[0]) as u64;
+                let high = cpu.mem.read_u32(args[0] + 4) as u64;
+                let st = filetime_to_systemtime(low | (high << 32));
+                for (index, value) in st.iter().enumerate() {
+                    cpu.mem.write_u16(args[1] + index as u32 * 2, *value);
+                }
+                1
+            } else {
+                0
+            }
+        }
         ("kernel32.dll", "FileTimeToDosDateTime") => {
             if args[0] != 0 {
                 cpu.mem.write_u16(args[0], 0x4D21);
@@ -636,7 +666,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "GetFileAttributesA") => {
             let name = guest_path(cpu, args[0]);
             trace_file("attributes", &name);
-            match std::fs::metadata(&name) {
+            let path = overlay_path(&name);
+            match std::fs::metadata(&path) {
                 Ok(meta) => {
                     let mut attributes = 0;
                     if meta.is_dir() {
@@ -661,7 +692,9 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             }
         }
         ("kernel32.dll", "CreateDirectoryA") => {
-            let path = write_path(&guest_path(cpu, args[0]));
+            let name = guest_path(cpu, args[0]);
+            trace_file("mkdir", &name);
+            let path = write_path(&name);
             std::fs::create_dir_all(&path).is_ok() as u32
         }
         ("kernel32.dll", "DeleteFileA") => {
@@ -2349,35 +2382,75 @@ fn allocate_aligned(cpu: &mut Cpu, size: u32, who: &str, align: u32) -> u32 {
 /// writes into the data folder of the launcher, so the copy of the player
 /// stays untouched.
 fn create_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    let name = guest_path(cpu, args[0]);
+    let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let cwd = std::env::current_dir().unwrap_or_default();
+    create_file_with_roots(cpu, &name, args[1], args[4], &data, &cwd)
+}
+
+fn create_file_with_roots(
+    cpu: &mut Cpu,
+    name: &str,
+    access: u32,
+    disposition: u32,
+    data: &std::path::Path,
+    cwd: &std::path::Path,
+) -> u32 {
     const GENERIC_WRITE: u32 = 0x4000_0000;
     const GENERIC_READ: u32 = 0x8000_0000;
-    let name = guest_path(cpu, args[0]);
-    let access = args[1];
     let writing = access & GENERIC_WRITE != 0;
-    let mut path = std::path::PathBuf::from(&name);
-    if writing {
+    trace_file(if writing { "create_write" } else { "create_read" }, name);
+    let file = if writing {
         // The game writes in the data folder of the launcher: the copy
         // of the player stays untouched.
-        path = write_path(&name);
+        let path = write_path_for(name, data, cwd);
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-    }
-    let file = if writing {
-        std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(&path)
-    } else if access & GENERIC_READ != 0 {
-        std::fs::File::open(&path)
+        let mut opts = std::fs::OpenOptions::new();
+        opts.read(true).write(true);
+        match disposition {
+            1 => {
+                opts.create_new(true); // CREATE_NEW
+            }
+            2 => {
+                opts.create(true).truncate(true); // CREATE_ALWAYS
+            }
+            3 => {
+                opts.create(false).truncate(false); // OPEN_EXISTING
+            }
+            4 => {
+                opts.create(true).truncate(false); // OPEN_ALWAYS
+            }
+            5 => {
+                opts.create(false).truncate(true); // TRUNCATE_EXISTING
+            }
+            _ => {
+                opts.create(true).truncate(false);
+            }
+        }
+        opts.open(&path)
     } else {
-        std::fs::OpenOptions::new().read(true).open(&path)
+        let path = overlay_path_for(name, data, cwd);
+        if access & GENERIC_READ != 0 {
+            std::fs::File::open(&path)
+        } else {
+            std::fs::OpenOptions::new().read(true).open(&path)
+        }
     };
     match file {
-        Ok(file) => cpu.open_file(file),
-        Err(_) => 0xffff_ffff,
+        Ok(file) => {
+            cpu.last_error = 0;
+            cpu.open_file(file)
+        }
+        Err(error) => {
+            cpu.last_error = match error.kind() {
+                std::io::ErrorKind::NotFound => 2,      // ERROR_FILE_NOT_FOUND
+                std::io::ErrorKind::AlreadyExists => 80, // ERROR_FILE_EXISTS
+                _ => 5,                                  // ERROR_ACCESS_DENIED
+            };
+            0xffff_ffff
+        }
     }
 }
 
@@ -2559,14 +2632,107 @@ fn guest_path(cpu: &Cpu, pointer: u32) -> String {
 /// path are made again inside the data folder.
 fn write_path(name: &str) -> std::path::PathBuf {
     let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
-    let path = std::path::Path::new(name);
-    let mut parts: Vec<std::path::Component> = path.components().rev().take(2).collect();
-    parts.reverse();
-    let mut out = data;
-    for part in parts {
-        out.push(part.as_os_str());
+    let cwd = std::env::current_dir().unwrap_or_default();
+    write_path_for(name, &data, &cwd)
+}
+
+fn overlay_path(name: &str) -> std::path::PathBuf {
+    let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let cwd = std::env::current_dir().unwrap_or_default();
+    overlay_path_for(name, &data, &cwd)
+}
+
+fn overlay_path_for(
+    name: &str,
+    data: &std::path::Path,
+    cwd: &std::path::Path,
+) -> std::path::PathBuf {
+    let candidate = write_path_for(name, data, cwd);
+    if candidate.exists() {
+        candidate
+    } else {
+        std::path::PathBuf::from(name)
+    }
+}
+
+fn split_path_parts(path: &str) -> Vec<&str> {
+    path.split(['\\', '/'])
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect()
+}
+
+fn is_absolute_guest_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    path.starts_with(['\\', '/'])
+        || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+}
+
+fn write_path_for(
+    name: &str,
+    data: &std::path::Path,
+    cwd: &std::path::Path,
+) -> std::path::PathBuf {
+    let name_parts = split_path_parts(name);
+    let cwd_text = cwd.to_string_lossy();
+    let cwd_parts = split_path_parts(&cwd_text);
+
+    let relative: Vec<&str> = if !cwd_parts.is_empty()
+        && name_parts.len() > cwd_parts.len()
+        && name_parts[..cwd_parts.len()]
+            .iter()
+            .zip(cwd_parts.iter())
+            .all(|(a, b)| a.eq_ignore_ascii_case(b))
+    {
+        name_parts[cwd_parts.len()..].to_vec()
+    } else if !is_absolute_guest_path(name) && !name_parts.is_empty() {
+        name_parts
+    } else {
+        let len = name_parts.len();
+        name_parts[len.saturating_sub(2)..].to_vec()
+    };
+
+    let mut out = data.to_path_buf();
+    for (index, part) in relative.iter().enumerate() {
+        // Align S3.EXE's `Save\` folder with recomplauncher.json's `{data}/saves`.
+        if index == 0 && part.eq_ignore_ascii_case("save") {
+            out.push("saves");
+        } else {
+            out.push(part);
+        }
     }
     out
+}
+
+const FILETIME_UNIX_EPOCH_TICKS: u64 = 116_444_736_000_000_000;
+
+fn meta_filetime(meta: &std::fs::Metadata) -> u64 {
+    let Ok(modified) = meta.modified() else {
+        return 0;
+    };
+    let Ok(since_unix) = modified.duration_since(std::time::UNIX_EPOCH) else {
+        return 0;
+    };
+    let ticks = since_unix
+        .as_secs()
+        .saturating_mul(10_000_000)
+        .saturating_add((since_unix.subsec_nanos() / 100) as u64);
+    FILETIME_UNIX_EPOCH_TICKS.saturating_add(ticks)
+}
+
+fn filetime_to_systemtime(ft: u64) -> [u16; 8] {
+    let unix_ticks = ft.saturating_sub(FILETIME_UNIX_EPOCH_TICKS);
+    let total_ms = unix_ticks / 10_000;
+    let ms = (total_ms % 1_000) as u16;
+    let total_secs = total_ms / 1_000;
+    let sec = (total_secs % 60) as u16;
+    let total_mins = total_secs / 60;
+    let min = (total_mins % 60) as u16;
+    let total_hours = total_mins / 60;
+    let hour = (total_hours % 24) as u16;
+    let days = (total_hours / 24) as i64;
+    let (year, month, day) = civil_from_days(days);
+    let dow = (days + 4).rem_euclid(7) as u16; // 1970-01-01 was Thursday (4).
+    [year as u16, month as u16, dow, day as u16, hour, min, sec, ms]
 }
 
 /// Moves a file of the game into the data folder of the launcher.
@@ -2693,11 +2859,13 @@ fn write_found(cpu: &mut Cpu, pointer: u32, entry: &crate::Found) {
         attributes |= 0x0000_0010;
     }
     cpu.mem.write_u32(pointer, attributes);
-    // The times of the file: the runtime has no clock for them.
-    for offset in [4, 12, 20] {
+    for offset in [4, 12] {
         cpu.mem.write_u32(pointer + offset, 0);
         cpu.mem.write_u32(pointer + offset + 4, 0);
     }
+    // ftLastWriteTime sits at +20 (low DWORD) and +24 (high DWORD).
+    cpu.mem.write_u32(pointer + 20, entry.modified as u32);
+    cpu.mem.write_u32(pointer + 24, (entry.modified >> 32) as u32);
     cpu.mem.write_u32(pointer + 28, 0);
     cpu.mem.write_u32(pointer + 32, entry.size);
     cpu.mem.write_u32(pointer + 36, 0);
@@ -2710,6 +2878,16 @@ fn write_found(cpu: &mut Cpu, pointer: u32, entry: &crate::Found) {
 
 /// The entries of a folder that match the mask of the game.
 fn list_folder(pattern: &str) -> Vec<crate::Found> {
+    let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let cwd = std::env::current_dir().unwrap_or_default();
+    list_folder_with_roots(pattern, &data, &cwd)
+}
+
+fn list_folder_with_roots(
+    pattern: &str,
+    data: &std::path::Path,
+    cwd: &std::path::Path,
+) -> Vec<crate::Found> {
     let (folder, mask) = match pattern.rfind(['\\', '/']) {
         Some(at) => (&pattern[..at], &pattern[at + 1..]),
         None => (".", pattern),
@@ -2718,45 +2896,68 @@ fn list_folder(pattern: &str) -> Vec<crate::Found> {
     // The game asks for one file with its whole path: Windows gives the
     // file back, and not the folder it is in.
     if !mask.contains('*') && !mask.contains('?') {
-        let path = std::path::Path::new(pattern);
+        let path = overlay_path_for(pattern, data, cwd);
         if !path.is_file() {
             return found;
         }
-        let meta = std::fs::metadata(path).ok();
+        let meta = std::fs::metadata(&path).ok();
         found.push(crate::Found {
             name: mask.to_string(),
             directory: false,
             size: meta.as_ref().map(|meta| meta.len() as u32).unwrap_or(0),
+            modified: meta.as_ref().map(meta_filetime).unwrap_or(0),
         });
         return found;
     }
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return found;
+    let mut merged: std::collections::BTreeMap<String, crate::Found> =
+        std::collections::BTreeMap::new();
+    let game_dir = std::path::PathBuf::from(folder);
+    let overlay_dir = write_path_for(folder, data, cwd);
+    let dirs = if overlay_dir == game_dir {
+        vec![game_dir]
+    } else {
+        vec![game_dir, overlay_dir]
     };
-    // Directory pseudo-entries cannot satisfy an extension-only filter.
-    for name in [".", ".."] {
-        if matches_mask(name, mask) {
-            found.push(crate::Found {
-                name: name.to_string(),
-                directory: true,
-                size: 0,
-            });
-        }
-    }
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if !matches_mask(&name, mask) {
+    let mut added_pseudo = false;
+    for dir in dirs {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
+        };
+        if !added_pseudo {
+            added_pseudo = true;
+            for name in [".", ".."] {
+                if matches_mask(name, mask) {
+                    merged.insert(
+                        name.to_string(),
+                        crate::Found {
+                            name: name.to_string(),
+                            directory: true,
+                            size: 0,
+                            modified: 0,
+                        },
+                    );
+                }
+            }
         }
-        let meta = entry.metadata().ok();
-        found.push(crate::Found {
-            name,
-            directory: meta.as_ref().map(|meta| meta.is_dir()).unwrap_or(false),
-            size: meta.as_ref().map(|meta| meta.len() as u32).unwrap_or(0),
-        });
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !matches_mask(&name, mask) {
+                continue;
+            }
+            let meta = entry.metadata().ok();
+            let entry_found = crate::Found {
+                name: name.clone(),
+                directory: meta.as_ref().map(|meta| meta.is_dir()).unwrap_or(false),
+                size: meta.as_ref().map(|meta| meta.len() as u32).unwrap_or(0),
+                modified: meta.as_ref().map(meta_filetime).unwrap_or(0),
+            };
+            // Later `overlay_dir` entries override `game_dir` entries.
+            merged.insert(name.to_ascii_lowercase(), entry_found);
+        }
     }
-    found.sort_by(|a, b| a.name.cmp(&b.name));
-    found
+    let mut values: Vec<crate::Found> = merged.into_values().collect();
+    values.sort_by(|a, b| a.name.cmp(&b.name));
+    values
 }
 
 /// Says if a name matches the mask of the game, where * and ? count.
@@ -3326,6 +3527,7 @@ mod tests {
                 name: "Second.MAP".to_string(),
                 directory: false,
                 size: 12,
+                modified: 0,
             }],
             at: 0,
         });
@@ -3336,6 +3538,85 @@ mod tests {
         assert_eq!(cpu.last_error, 18); // ERROR_NO_MORE_FILES.
         assert_eq!(find_next_file(&mut cpu, &[0, output]), 0);
         assert_eq!(cpu.last_error, 6); // ERROR_INVALID_HANDLE.
+    }
+
+    #[test]
+    fn data_dir_overlay_supports_save_overwrite_list_and_reload() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("s3-save-overlay-{}-{nonce}", std::process::id()));
+        let game = root.join("game");
+        let data = root.join("data");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+
+        let save_guest = format!("{}\\Save\\slot1.sav", game.display());
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        // Write initial 10-byte save (GENERIC_WRITE, CREATE_ALWAYS = 2).
+        let h1 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game);
+        assert_ne!(h1, 0xffff_ffff);
+        let buf = cpu.mem.alloc_string("0123456789");
+        let written = cpu.mem.alloc(4);
+        write_file(&mut cpu, &[h1, buf, 10, written]);
+        cpu.close_file(h1);
+
+        // Overwrite with shorter 4-byte save and confirm truncation.
+        let h2 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game);
+        assert_ne!(h2, 0xffff_ffff);
+        let short = cpu.mem.alloc_string("ABCD");
+        write_file(&mut cpu, &[h2, short, 4, written]);
+        cpu.close_file(h2);
+
+        // Save must live under {data}/saves/slot1.sav and never touch game dir.
+        assert!(!game.join("Save").exists());
+        assert!(data.join("saves").join("slot1.sav").is_file());
+
+        // List sees the save with exact size 4 and a non-zero FILETIME.
+        let pattern = format!("{}\\Save\\*.sav", game.display());
+        let found = list_folder_with_roots(&pattern, &data, &game);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "slot1.sav");
+        assert_eq!(found[0].size, 4);
+        assert!(found[0].modified > FILETIME_UNIX_EPOCH_TICKS);
+
+        // Read back through overlay returns exact 4 bytes ("ABCD").
+        let hr = create_file_with_roots(&mut cpu, &save_guest, 0x8000_0000, 3, &data, &game);
+        assert_ne!(hr, 0xffff_ffff);
+        let out = cpu.mem.alloc(16);
+        let read_n = cpu.mem.alloc(4);
+        read_file(&mut cpu, &[hr, out, 16, read_n]);
+        cpu.close_file(hr);
+        assert_eq!(cpu.mem.read_u32(read_n), 4);
+        assert_eq!(cpu.mem.read_bytes(out, 4), b"ABCD");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn file_time_helpers_convert_valid_timestamp() {
+        // 2024-01-01T12:34:56.789Z (Monday = 1).
+        let secs = 19_723u64 * 86_400 + 12 * 3_600 + 34 * 60 + 56;
+        let ft = FILETIME_UNIX_EPOCH_TICKS + secs * 10_000_000 + 789 * 10_000;
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let src = cpu.mem.alloc(8);
+        let local = cpu.mem.alloc(8);
+        let st = cpu.mem.alloc(16);
+        cpu.mem.write_u32(src, ft as u32);
+        cpu.mem.write_u32(src + 4, (ft >> 32) as u32);
+        assert_eq!(
+            dispatch(&mut cpu, "kernel32.dll", "FileTimeToLocalFileTime", &[src, local], 0),
+            1
+        );
+        assert_eq!(cpu.mem.read_u32(local), ft as u32);
+        assert_eq!(cpu.mem.read_u32(local + 4), (ft >> 32) as u32);
+        assert_eq!(
+            dispatch(&mut cpu, "kernel32.dll", "FileTimeToSystemTime", &[local, st], 0),
+            1
+        );
+        let fields: Vec<u16> = (0..8).map(|i| cpu.mem.read_u16(st + i * 2)).collect();
+        assert_eq!(fields, [2024, 1, 1, 1, 12, 34, 56, 789]);
     }
 
     #[test]

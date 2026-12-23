@@ -1,0 +1,70 @@
+# Start Beginner I, open the Save/Quit tab, and save the game into {data}/saves.
+timeout 240s
+wait 2f
+wait 350ms
+move 166 232
+wait 400ms
+mouse_down 166 232
+wait 250ms
+mouse_up 166 232
+wait 2s
+move 179 154
+wait 250ms
+mouse_down 179 154
+wait 180ms
+mouse_up 179 154
+wait 3s
+move 145 275
+wait 250ms
+mouse_down 145 275
+wait 200ms
+mouse_up 145 275
+wait 2s
+move 626 466
+wait 240ms
+mouse_down 626 466
+wait 200ms
+mouse_up 626 466
+wait 2s
+move 731 564
+wait 240ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 4s
+move 731 564
+wait 300ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 2s
+wait 8s
+wait 17s
+move 731 564
+wait 300ms
+mouse_down 731 564
+wait 200ms
+mouse_up 731 564
+wait 20s
+screenshot before-save
+# Open the Save/Quit panel via the bottom-left system icon and click Save Game.
+move 18 462
+wait 250ms
+mouse_down 18 462
+wait 180ms
+mouse_up 18 462
+wait 1s
+screenshot sys-menu
+move 72 226
+wait 250ms
+mouse_down 72 226
+wait 180ms
+mouse_up 72 226
+wait 4s
+screenshot after-save
+# Click Slot 1 (-----------) in the Save Game panel.
+click 45 244
+wait 20f
+screenshot slot1
+wait 150f
+screenshot saved

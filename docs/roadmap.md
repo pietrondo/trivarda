@@ -2454,6 +2454,32 @@ translated C library find the `catch`.
     tests (19 launcher, 17 recompiler, 152 runtime unit and one
     integration).
 
+96. End-to-end saving and reloading in the launcher data directory
+    (`crates/s3-runtime/src/lib.rs`, `win32.rs`,
+    `crates/s3-recomp/src/codegen.rs`, `tools/bench/save-game.txt`,
+    `tools/bench/load-game.txt`). `write_path_for` strips the game
+    root prefix and maps `Save\` to `{data}/saves` so the GOG folder
+    stays untouched; `create_file_with_roots` honours
+    `dwCreationDisposition` and reads `{data}` before falling back to
+    the install folder; `GetFileAttributesA` and `FindFirstFileA`
+    merge the overlay with real `FILETIME` metadata, alongside
+    `GetFileTime`, `FileTimeToLocalFileTime` and
+    `FileTimeToSystemTime`. Testing the live save revealed a CPU bug:
+    non-`rep` string instructions (`movsb`, `stos*`, `scas*`, `cmps*`)
+    decremented `ECX` unconditionally, corrupting `&save_file` in the
+    save routine (`0x0050AA23`), causing `SetFilePointer(0x8F00)` and
+    skipping the checksum writeback (`u32[0] = 0`). Adding
+    `string_move_one`/`string_store_one` and preserving `ECX` when
+    `mode == 0` fixed the save checksum (`0x292B41E7`, `5,898,297`
+    bytes, `"Game Saved"` shown in `saved.png`, zero files written to
+    the GOG `Save` folder) and `load-game.txt` reloaded the identical
+    Beginner II map (`status: completed`, 270 frames, 28.89s). Note:
+    the Load Game screen still shows garbled clock punctuation beside
+    the date (`GetLocaleInfo`/`FileTimeToDosDateTime` formatting is a
+    minor follow-up). `cargo test --workspace --offline`: 193 tests
+    (19 launcher, 18 recompiler, 155 runtime unit and one
+    integration).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

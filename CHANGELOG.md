@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Save and load now work end-to-end inside `{data}/saves` without
+  writing to the GOG install folder (`crates/s3-runtime/src/win32.rs`,
+  `lib.rs`, `crates/s3-recomp/src/codegen.rs`, `docs/roadmap.md` entry
+  96): overlay-aware `CreateFileA` (`dwCreationDisposition`),
+  `GetFileAttributesA`, and `FindFirstFileA` with real `FILETIME`
+  metadata; `GetFileTime`, `FileTimeToLocalFileTime`, and
+  `FileTimeToSystemTime`; and preserving `ECX` on non-`rep` string
+  instructions (`string_move_one`/`string_store_one`, `mode == 0` in
+  `string_scan`/`string_compare_repeat`), which fixed the save
+  checksum writeback. Verified with `tools/bench/save-game.txt` and
+  `tools/bench/load-game.txt`.
 - DirectDraw API fidelity (`crates/s3-runtime/src/ddraw.rs`,
   `docs/roadmap.md` entry 95): audited menu and tutorial surface traces
   (including `Blt` `DDBLT_ROP` `SRCCOPY` `0x1020200` and `GetBltStatus`)
@@ -34,8 +45,8 @@
   button events so the game never reads a button with the previous
   cursor position (`crates/s3-runtime/src/bench.rs`, `docs/roadmap.md`
   entry 92).
-- Tests: 19 launcher, 17 recompiler, 152 runtime unit and one
-  integration (189).
+- Tests: 19 launcher, 18 recompiler, 155 runtime unit and one
+  integration (193).
 
 ## 0.1.2, 23 December 2026
 

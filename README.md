@@ -49,8 +49,8 @@ The whole game is translated: 30036 functions, 161046 basic blocks and
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 409 instructions are still not
 translated, and they are mostly the data of the program, which is never
-run. The workspace has 189 tests: 19 of the launcher, 17 of the
-recompiler, 152 runtime unit tests and one integration test.
+run. The workspace has 193 tests: 19 of the launcher, 18 of the
+recompiler, 155 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
 
@@ -70,8 +70,12 @@ recompiler, 152 runtime unit tests and one integration test.
   with the preview of the island, and its OK button at (731,564) loads
   the map of Beginner I (the Cancel button at (610,565) returns to the
   main menu),
-- no first objective of a scenario or the tutorial has been completed,
-  and nothing has been saved or reloaded.
+- saving and loading work in the launcher data directory (`{data}/saves`),
+  leaving the GOG `Save` folder untouched: `tools/bench/save-game.txt`
+  writes a checksummed `slot 1.sav` and `tools/bench/load-game.txt`
+  reloads it to the same map (the Load Game clock text still has minor
+  formatting glitches),
+- no first objective of a scenario or the tutorial has been completed.
 
 The runtime answers the calls of Windows as Windows does:
 
@@ -113,7 +117,7 @@ program of the game is built, so it can be started by hand too.
 800×600 menu, the list of the single-player maps opens, and the scripted
 tutorial reaches message 57, the battle instructions at the enemy Guard
 Tower. None of that is a finished scenario: winning the tutorial battle,
-starting a scenario, playing an objective and saving a game are still
+starting a scenario, and playing an objective are still
 unverified. See the [menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
 [tutorial script](docs/bench.md#scripts-in-the-repository).
