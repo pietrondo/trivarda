@@ -33,9 +33,9 @@ Wine. Start with `docs/README.md`.
   allowed. At session start run `bd prime` and `bd list --label trivarda
   --status open` (or `bd ready`), pick a task, claim it with `bd update <id>
   --claim`, implement it, then close it with `bd close <id> --reason "..."`.
-  If `bd` reports a schema skew between the database and the binary, pass
-  `--ignore-schema-skew` (or set `BD_IGNORE_SCHEMA_SKEW=1`). The current
-  roadmap epic is `pietr-3vub` (children `pietr-3vub.1` .. `.20`):
+  The tool is `bd` v1.4.2 and the database schema is v74: if a machine has
+  an older `bd`, update it instead of bypassing the schema check. The current
+  roadmap epic is `pietr-3vub` (children `pietr-3vub.1`) .. `.20`:
   each task has description and acceptance criteria; follow its
   dependencies. Sync work with `bd export` / `bd dolt push` when the owner
   allows it.
