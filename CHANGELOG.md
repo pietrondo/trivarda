@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.1.3, 24 December 2026
+
+- What is not verified in this release: the launcher screen modes
+  (`fullscreen`/`windowed`), the widescreen stretch, the live volume and
+  the mute, the remappable keys and the XInput gamepad support all
+  arrived after 0.1.2 and no bench run exercises them; the battle at the
+  enemy Guard Tower and the final sequence of the tutorial are not
+  verified either, the headless bench still stops at message 57.
+
 - Tutorial bench run v27 repeats the march with the click on the measured
   ground contact of the tower and a wider selection drag: four soldiers
   reach the Egyptian camp, the tower is still standing and the tutorial
