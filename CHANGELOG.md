@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The tutorial script of the bench places the three Guard Towers of the
+  west expansion on the westernmost valid spot of their view and
+  retries the placements that used a fixed spot: in The Settlers 3 a
+  click on a tile where a settler stands is refused, so the outcome of
+  a placement depends on where the settlers are.
+
 - The tutorial script of the bench now waits in frames instead of
   seconds: the game advances one frame at a time and the bench runs at
   a speed that changes with the load of the machine (the run v27 did

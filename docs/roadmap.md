@@ -2854,6 +2854,21 @@ depend on where the spots of the view happen to be, and retries the
 two placements that use a fixed spot (the second woodcutter and the
 barracks).
 
+109. The run v33 places the towers of the west expansion on the
+     westernmost valid spot of their view and retries the two placements
+     that used a fixed spot. It passes the message 22 (the second
+     woodcutter) and the message 28 (the geologists) and it places the first
+     Guard Tower of the west expansion (the capture t1dots has 50 green
+     spots, the capture t1scan has none: the tower stands), on the same
+     tile as the run v27 (152,203 against 152,202). The run was stopped at
+     the end of the session, with the T2 and T3 towers and the battle still
+     to run. The panel of the recruitment is the third button of the row
+     under the Settlers tab (the tooltip Recruitment is on it) and its
+     content was empty in the state of the run v32: the colony has three
+     Swordsmen and one Bowman (Strength 67 %) against the six Egyptian
+     soldiers of the camp, and the barracks of the message 47 was still at
+     0 % when the message appeared (it needs 4 planks and 5 stone).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
