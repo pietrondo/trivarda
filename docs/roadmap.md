@@ -2626,6 +2626,43 @@ translated C library find the `catch`.
     --workspace --offline`: 220 tests (23 launcher, 22 recompiler, 174
     runtime unit and one integration).
 
+101. The official tutorial script reaches messages 56 and 57 in run
+    `tutorial-sem1-v25` (launcher built from HEAD, guest rebuilt in
+    `target/bench/data-bunny`; `status: completed`, `reason: script
+    complete`, `last_address: 0x0051F0E0`, 137895 frames, 4901.68s,
+    exit 0). Message 56 is "Excellent! That should help your warriors to
+    defeat the enemy..." and message 57 is "Are you in enemy territory
+    yet?..." (`msg56.png` c9bdbcc7a123, `msg57.png` a7f2bde712a2);
+    `msg58.png`, `msg59.png` and `final.png` still show message 57, so
+    the battle at the enemy Guard Tower and the end sequence remain
+    open (pietr-3vub.3). The third Guard Tower was placed on the green
+    dot (426,69), tile (95,161), covering 7 gold piles (score 172 >=
+    0xaa 170); the next dots (450,78)/(458,87) cover 6 (score 168).
+    Root cause of the v24 failure: the old T1/T2 `dot ... tolerance 40`
+    also matched bright green ground, so the T2 position varied per
+    run. Mapping green dots to T1.MAP Area bytes (byte0 is the tile
+    height): screen x = 8*(2X-Y)+194 and y = 9Y - byte0(X,Y) - 1379 in
+    the T3 view (75,99); all 58 upper dots of v24 match. v22 and v24
+    share the same dot lattice where tiles are owned (there was no
+    camera shift; the +48,+12 shift was a misreading of the dot cloud).
+    In v24 T2 landed at ground dot (482,194), tile (132,176) (sign at
+    (483,180)); its 3500-tile footprint does not own (95,161), so the
+    v24 T3 view had no dot covering 7 piles (best (466,114), tile
+    (100,166), 6 piles, score 168). In v22 T2 was at tile (122,190)
+    (dot (210,318)), which owns (95,161), and the view showed the only
+    7-pile dot (426,69). `tools/bench/tutorial-sem1.txt` now uses exact
+    tolerance-14 `dotnear` clicks retried while the placement stays
+    open: T1 target (210,113) region 195..230,95..140; T2 target
+    (210,297) region 160..280,220..340 (all T1-owned tiles there own
+    (95,161)); T3 target (426,69) region 400..445,45..100 (repeated
+    every 80 s; T1/T2 every 12 s), preceded by a move to (320,240), 1 s
+    wait and `t1dots`/`t2dots` captures; timeout 5600s. In v25
+    `t2dots.png` (864da8749fbb) shows the exact dots and `dotnear`
+    picked (218,288), tile (121,187) (`t2scan.png` 095bc9d28d44);
+    `t3scan.png` (088d55567b00) shows the (426,69) dot. No runtime or
+    recompiler code changed. `cargo check --workspace --offline` ok;
+    `cargo test --workspace --offline`: 220 tests in 6 suites.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

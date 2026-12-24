@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 5200s
+timeout 5600s
 wait 2f
 wait 350ms
 screenshot menu
@@ -1271,22 +1271,29 @@ screenshot msg55b
 # Tower stamps an elliptical footprint of 3500 tiles (the same shape as
 # the player's starting territory in T1.MAP, rotated 45 degrees: long
 # radius 43.9, short radius 25.4), centred at its building record x,y.
-# The forced-state probe used tiles (150,192), (129,177) and (96,163),
-# but the real tutorial has already built its town and trees over those
-# spots. The building mode shows a green dot at every valid placement
-# tile of the real state; click those dots: T1 (220,145) in the town
-# view (102,115), T2 (268,274) in view (88,99) after the first tower,
-# T3 (444,87) in view (75,99) after the second tower; runs v20 and v21
-# placed it on the (452,77) dot, tile (97,162), which covers 6 gold piles
-# and leaves the score at 168. Run v22 (placement left open) shows the
-# only green dot that covers enough piles: (426,69), tile (95,161), 7
-# piles; the next dots at (450,78)/(458,87) cover 6. Run v23 did not have
-# the (426,69) dot and placed (452,77). Below the rocks only yellow dots
-# exist at tiles 108..112 (< 7 piles), and tolerance 40 also matches green
-# ground. Click only the (426,69) dot, with tolerance 14, and repeat the
-# click every 80 s while the placement stays open (dots disappear once a
-# tower is placed, so the later clicks do nothing). An invalid click
-# keeps the slot selected; the first valid dot places the tower.
+# T1.MAP bytes measured against the v22/v24 captures: the green dot at
+# screen (x,y) is tile (X,Y) with x = 8*(2X-Y)+194 and
+# y = 9Y - byte0(X,Y) - 1379 in the T3 view (75,99) (byte0 is the tile
+# height; the same lattice maps all 58 upper dots of v24). T1 view
+# (102,115) dots sit at x = 8*(2X-Y)-670, y = 9Y - byte0 - 1648 and T2
+# view (88,99) dots at x = 8*(2X-Y)-222, y = 9Y - byte0 - 1379.
+# The building mode shows a green dot at every valid placement tile of
+# the real state. Tolerance 40 also matches bright green ground, so the
+# old `dot` chose terrain pixels: in v24 T2 landed at ground dot
+# (482,194) (sign at 483,180), tile (132,176), whose 3500-tile
+# footprint does NOT own tile (95,161),
+# so the T3 view had no dot covering 7 gold piles (best was (100,166)
+# with 6, score 168). The captures show no camera shift: the valid dot
+# lattice is identical in v22 and v24 on the tiles owned. Place T1 on
+# its exact dot (210,113) -> tile (153,196); T2 on the nearest exact dot
+# to (210,297) inside 160..280,220..340 (v25 picked (218,288), tile
+# (121,187)) whose footprint owns (95,161); every T1-owned tile there owns
+# (95,161). Place T3 only on the exact (426,69) dot -> tile (95,161),
+# the only dot of this view covering 7 gold piles (score 172 >= 170);
+# (450,78) and (458,87) cover 6 (score 168), so the T3 region stops at
+# x 445. Exact dotnear clicks are retried while the placement stays
+# open: dots vanish once a tower is placed, so later clicks do nothing,
+# and an invalid click keeps the slot selected.
 move 102 115
 wait 200ms
 mouse_down 102 115
@@ -1311,9 +1318,22 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dot 200 0 638 330 56 252 136 40
+move 320 240
+wait 1s
+screenshot t1dots
+dotnear 210 113 195 95 230 140 56 252 136 14
 wait 900ms
 screenshot t1scan
+wait 12s
+dotnear 210 113 195 95 230 140 56 252 136 14
+wait 12s
+dotnear 210 113 195 95 230 140 56 252 136 14
+wait 12s
+dotnear 210 113 195 95 230 140 56 252 136 14
+wait 12s
+dotnear 210 113 195 95 230 140 56 252 136 14
+wait 12s
+dotnear 210 113 195 95 230 140 56 252 136 14
 wait 420s
 screenshot t1done
 # T2 view (88,99), clear grass near the mercenary clearing.
@@ -1341,9 +1361,22 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dot 200 0 638 330 56 252 136 40
+move 320 240
+wait 1s
+screenshot t2dots
+dotnear 210 297 160 220 280 340 56 252 136 14
 wait 900ms
 screenshot t2scan
+wait 12s
+dotnear 210 297 160 220 280 340 56 252 136 14
+wait 12s
+dotnear 210 297 160 220 280 340 56 252 136 14
+wait 12s
+dotnear 210 297 160 220 280 340 56 252 136 14
+wait 12s
+dotnear 210 297 160 220 280 340 56 252 136 14
+wait 12s
+dotnear 210 297 160 220 280 340 56 252 136 14
 wait 600s
 screenshot t2done
 # T3 view (75,99), the clear tile west of the gold cache.
@@ -1371,30 +1404,30 @@ mouse_down 40 235
 wait 150ms
 mouse_up 40 235
 wait 500ms
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 900ms
 screenshot t3scan
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
-dotnear 426 69 412 56 440 86 56 252 136 14
+dotnear 426 69 400 45 445 100 56 252 136 14
 wait 80s
 screenshot msg56
 # Message 56 (state 0x244) after the score reaches 170: the arrow goes to

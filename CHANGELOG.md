@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Tutorial bench run v25 reaches messages 56 and 57 with the third Guard
+  Tower on tile (95,161) covering 7 gold piles (`msg56.png`,
+  `msg57.png`; `status: completed`, 137895 frames, 4901.68s).
+  `tools/bench/tutorial-sem1.txt` now clicks exact tolerance-14
+  `dotnear` dots for T1 (210,113), T2 (210,297 inside 160..280,220..340)
+  and T3 (426,69 inside 400..445,45..100), retried while placement is
+  open, because tolerance 40 matched bright green ground and v24 placed
+  T2 at tile (132,176), whose footprint does not own (95,161)
+
 - Added persistent launcher settings for window mode (`fullscreen`/
   `windowed`), widescreen stretch scaling, live sound volume and mute
   (`RECOMP_AUDIO_VOLUME` + live `input.txt` `v` command), mouse wheel
