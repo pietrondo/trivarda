@@ -12,10 +12,13 @@
   camera of the right button drags ended in another place, the explored
   territory and the valid spots of the tower were another ones and the
   fixed windows of dotnear found no dot (20 green dots where the run v27
-  had 52, and the camera over the fog). The 599 waits of
+  had 52, and the camera over the fog). The 593 waits of
   tools/bench/tutorial-sem1.txt are now the frames of the run v27 (25.7
-  fps), the timeout is 300000 frames and every tower has a second,
-  wider dotnear as a fallback.
+  fps), with the only exception of the six waits of the menu block: at
+  the main menu the game presents only three frames in 24 s and then
+  stops (bench diag-menuframes of 24 December), so a wait in frames
+  there blocks forever, as it happened to the run v29, which produced no
+  screenshot in nine minutes.
 
 - What the tutorial expects at the battle, read with rea and Ghidra
   12.1.2 on S3.EXE: the message 57 is the state 0x24e of FUN_00511c50 and

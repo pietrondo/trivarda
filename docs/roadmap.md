@@ -2804,6 +2804,32 @@ translated C library find the `catch`.
      300000 frames and each tower has a second, wider dotnear as a
      fallback.
 
+107. The run v29 never moved and the run v30 stopped at the message 28:
+     the waits of the bench script must be frames, but not at the menu.
+     At the main menu the game presents only THREE frames in 24 s and then
+     stops (bench diag-menuframes of 24 December), so a wait in frames
+     before the tutorial map is loaded blocks forever: the run v29 waited
+     eleven frames before its first screenshot and produced nothing in nine
+     minutes (the guest used 43 s of CPU in nine minutes). The six waits
+     of the menu block stay in wall clock, every other wait of
+     tools/bench/tutorial-sem1.txt is a number of frames (commit e1f17f2,
+     593 frame waits, the frames of the run v27 at 25.7 fps). The run v30
+     (short waits in time, long waits in frames) finished with 172060
+     frames in 2189.06 s but stopped at the message 28: its captures
+     msg35b, msg47try, msg55b, msg56 and msg57 all show the text of the
+     message 28, so the geologists never reached the rocks. The two runs
+     differ by one tile: the east view of the stonecutter has one valid
+     spot more in the run v30, at (258,391), and from there the fixed
+     coordinates of the script land on other tiles, the valid spots of the
+     three Guard Towers of the west expansion are other ones (t1dots: 52
+     spots in the run v27, 48 in the run v30, none of them in the window
+     140..280 x 40..180 of the run v30) and the towers are not placed
+     (t1scan of the run v30 still shows the 48 spots). The cause is the
+     short waits: in wall clock they let the game advance by a different
+     number of frames in every run (50 frames for 900 ms at 78 fps, 23
+     frames at 25.7 fps).
+
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
