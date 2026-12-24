@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Tutorial bench run v26 reaches the enemy camp of the tutorial map: the
+  army is selected with the bench `drag` command and marches north into
+  the unexplored ground, which lights up and shows the Egyptian Guard
+  Tower (ground contact (395,243) of the view of the minimap click
+  (108,32)). The run v25 clicked a guessed pixel 148 px below the tower,
+  so nothing moved. The tutorial still stops at message 57: the colony
+  has two free soldiers at that point and they lose against the six
+  Egyptian soldiers that defend the tower.
+
 - Tutorial bench run v25 reaches messages 56 and 57 with the third Guard
   Tower on tile (95,161) covering 7 gold piles (`msg56.png`,
   `msg57.png`; `status: completed`, 137895 frames, 4901.68s).

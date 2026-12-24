@@ -1,0 +1,56 @@
+# Diagnostic: can the bench order units into unexplored (black) terrain?
+timeout 900s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 10s
+screenshot t0
+# Camera to the town (minimap 102,115 -> centre tile (166,208)).
+move 102 115
+wait 200ms
+mouse_down 102 115
+wait 150ms
+mouse_up 102 115
+wait 1600ms
+screenshot town0
+# Select every unit with a selection rectangle over the whole map area.
+move 200 140
+wait 200ms
+mouse_down 200 140
+wait 400ms
+move 620 440
+wait 400ms
+mouse_up 620 440
+wait 900ms
+screenshot sel
+# Camera to the northern frontier of the explored area (minimap 119,93).
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1600ms
+screenshot north0
+# Right click on an unexplored tile north of the frontier (screen 320,100).
+click 320 100 right
+wait 1500ms
+screenshot order0
+wait 30s
+screenshot d30
+wait 30s
+screenshot d60
+click 320 100 right
+wait 1500ms
+screenshot order1
+wait 60s
+screenshot d120
+wait 60s
+screenshot d180
+wait 60s
+screenshot d240
+quit

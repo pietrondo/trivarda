@@ -1,0 +1,58 @@
+# Diagnostic 6: select the army with the bench drag command (and a
+# shift-click fallback), then order the attack on the enemy guard tower.
+timeout 900s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 10s
+screenshot t0
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1600ms
+screenshot n1
+key_down SHIFT
+click 318 446
+wait 250ms
+click 368 442
+wait 250ms
+click 463 424
+wait 250ms
+click 566 438
+wait 250ms
+click 258 284
+wait 250ms
+key_up SHIFT
+wait 900ms
+screenshot probe
+drag 160 200 630 478 left 8
+wait 1200ms
+screenshot sel
+move 108 32
+wait 200ms
+mouse_down 108 32
+wait 150ms
+mouse_up 108 32
+wait 1600ms
+screenshot e0
+click 392 59 right
+wait 1500ms
+screenshot o1
+wait 30s
+screenshot a30
+wait 60s
+screenshot a90
+wait 60s
+screenshot a150
+wait 120s
+screenshot a270
+wait 120s
+screenshot a390
+quit

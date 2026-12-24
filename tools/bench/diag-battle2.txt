@@ -1,0 +1,52 @@
+# Diagnostic 2: select units with shift-clicks, then order them into the
+# unexplored (black) region of the north view.
+timeout 900s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 10s
+screenshot t0
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1600ms
+screenshot n1
+key_down SHIFT
+click 217 470
+wait 250ms
+click 325 465
+wait 250ms
+click 370 460
+wait 250ms
+click 468 465
+wait 250ms
+click 570 470
+wait 250ms
+click 240 325
+wait 250ms
+click 345 330
+wait 250ms
+click 508 333
+wait 250ms
+key_up SHIFT
+wait 900ms
+screenshot s2
+click 500 100 right
+wait 1500ms
+screenshot o1
+wait 30s
+screenshot f30
+wait 60s
+screenshot f90
+wait 60s
+screenshot f150
+wait 60s
+screenshot f210
+quit

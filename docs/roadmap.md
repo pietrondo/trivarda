@@ -2663,6 +2663,49 @@ translated C library find the `catch`.
     recompiler code changed. `cargo check --workspace --offline` ok;
     `cargo test --workspace --offline`: 220 tests in 6 suites.
 
+102. The run v26 of the official tutorial script reaches the enemy camp of
+    the tutorial map but not the end of the tutorial, and the short
+    diagnostic runs of target/bench/out/diag-* say why the run v25 did
+    not move at all. The view of the enemy Guard Tower (the minimap click
+    (108,32)) is not the tower: it is the unexplored ground north of the
+    colony, and the minimap shows only the colony lit with the camera
+    box in the black. The right click of run v25 at (396,207) was a
+    guess, 148 px below the tower, so the order went nowhere. The camera
+    geometry, measured on three independent views of the run of 23
+    December (the dot at (210,113) is the tile (153,196), the dot
+    (218,288) is (121,187), the dot (426,69) is (95,161)): a minimap
+    click (mx,my) puts the camera on the tile with 2X-Y = 4*mx-284 and
+    Y = 1.75*my+6.75, and a tile (X,Y) is drawn at the screen
+    x = 8*(2X-Y)+C, y = 9Y-height+D, with C and D fixed by the camera.
+    Two facts were needed for the battle and both come from the short
+    diagnostics: the right click on unexplored ground is accepted and
+    the soldiers walk north, revealing the ground on the way (diag-battle2:
+    the whole north view lit 30 s after the order; diag-attack2: the
+    enemy camp and the fight with the Egyptian soldiers 90 s after the
+    order), and the army needs the `drag` command of the bench: the
+    shift click grid of run v25 and a manual mouse_down/move/mouse_up
+    drag select one soldier only, while `drag 160 200 630 478 left 8`
+    selects all of them (the left panel then shows the military roster
+    with 1 Swordsman, 2 Bowmen and 2 Spearmen). The run v26 therefore
+    selects the army in the north view (minimap 119,93), moves the camera
+    to the enemy view (minimap 108,32) and clicks the ground of the
+    tower: the ground north of the colony lights up 45 s later
+    (attack3.png) and the Egyptian Guard Tower appears (bbox
+    347..425, 116..242, ground contact (395,243)). The tutorial does not
+    advance, because the state 0x24e waits for the flag DAT_00730f64,
+    set by FUN_00511c50 case 99 when the enemy player 1 has no building
+    of type 0x0f/0x10/0x12 and the player 0 has one: part 8 of T1.MAP
+    has only two buildings, our Castle at (181,204) and the enemy Guard
+    Tower at (100,43), both of type 0x0f, and part 7 has the six
+    Egyptian soldiers around (91..115,37..49). At message 57 the colony
+    has two free soldiers (the left panel says Strength 67%, 1 Swordsman
+    and 1 Bowman), the rest of the garrison sits in the towers, and the
+    two that marched north die against the six Egyptian soldiers (no
+    soldier is visible from attack3 to attack17 and the tower is
+    intact). So the next step is an army: the barracks of message 47
+    must train before the battle (the run v27 waits 600 s at message 57)
+    and the click must be the measured ground contact (395,243). No
+    runtime or recompiler code changed.
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

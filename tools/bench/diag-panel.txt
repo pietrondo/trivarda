@@ -1,0 +1,34 @@
+# Diagnostic 3: what does the Settlers panel of the tutorial offer?
+timeout 600s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 10s
+screenshot t0
+move 105 169
+wait 300ms
+mouse_down 105 169
+wait 150ms
+mouse_up 105 169
+wait 1200ms
+screenshot panel1
+move 26 172
+wait 300ms
+mouse_down 26 172
+wait 150ms
+mouse_up 26 172
+wait 1200ms
+screenshot panel2
+move 16 344
+wait 300ms
+mouse_down 16 344
+wait 150ms
+mouse_up 16 344
+wait 1200ms
+screenshot panel3
+quit

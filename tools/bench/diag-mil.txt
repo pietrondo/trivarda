@@ -1,0 +1,20 @@
+# Diagnostic 4: open the military roster tab of the left panel.
+timeout 600s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 10s
+screenshot t0
+move 80 200
+wait 300ms
+mouse_down 80 200
+wait 150ms
+mouse_up 80 200
+wait 1500ms
+screenshot mpanel
+quit
