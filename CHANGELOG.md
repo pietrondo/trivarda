@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Tutorial bench run v27 repeats the march with the click on the measured
+  ground contact of the tower and a wider selection drag: four soldiers
+  reach the Egyptian camp, the tower is still standing and the tutorial
+  still stops at message 57, so the colony needs more soldiers.
+
 - Tutorial bench run v26 reaches the enemy camp of the tutorial map: the
   army is selected with the bench `drag` command and marches north into
   the unexplored ground, which lights up and shows the Egyptian Guard

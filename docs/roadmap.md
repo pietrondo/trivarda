@@ -2706,6 +2706,16 @@ translated C library find the `catch`.
     must train before the battle (the run v27 waits 600 s at message 57)
     and the click must be the measured ground contact (395,243). No
     runtime or recompiler code changed.
+    The run v27 (5236.84 s, 134468 frames) repeats the march with the
+    click on the measured ground contact (395,243) of the tower and a
+    wider selection drag: the army is four soldiers this time (the panel
+    says 3 Swordsmen and 1 Bowman, Strength 67%), the camp lights up
+    90 s after the order and the Egyptian soldiers patrol around the
+    tower, but the tower is still standing at the end and the message
+    58 shows the text of message 57. The wait of 600 s meant for the
+    barracks never ran in that run: the line had ended up inside a
+    comment, so the run v28 puts it in its place (900 s) and keeps the
+    measured click and the wider drag.
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

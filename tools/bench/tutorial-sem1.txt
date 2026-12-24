@@ -15,7 +15,7 @@
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
 # The timeout stops the run if the game keeps going without ending.
-timeout 7200s
+timeout 8400s
 wait 2f
 wait 350ms
 screenshot menu
@@ -1441,7 +1441,13 @@ wait 200ms
 mouse_up 149 462
 wait 2s
 screenshot msg57
-# Wait for the barracks to train soldiers: the colony has only two# free soldiers at message 57, the rest of the garrison sits in the# towers. The tutorial waits for the flag, so the pause is free.wait 600s
+# Wait for the barracks of message 47 to train soldiers: at message 57 the
+# colony has only two to four free soldiers, the rest of the garrison sits
+# in the towers, and the ones that march north lose against the six
+# Egyptian soldiers of the camp. The tutorial waits for the flag, so the
+# pause is free.
+wait 900s
+
 # Message 57 (state 0x24e) waits for the enemy guard tower at tile (100,43)
 # of the map file: FUN_00511c50 case 99 sets the flag when the enemy player
 # 1 has no building of type 0x0f/0x10/0x12 and the player 0 has one.
