@@ -142,13 +142,23 @@ the community and the other recomps do are in
 - [x] The home page of the launcher, for the browser.
 - [x] The setup step for RecompLauncher: no window, lines of progress, the
       build is kept and the copy is not asked for again.
-- [ ] The settings of the game in the launcher.
+- [x] The settings of the game in the launcher: the window mode
+      (`fullscreen`/`windowed`), the stretch of the widescreen, the live
+      volume and the mute, the mouse wheel, the remappable keys with a
+      WASD camera preset and the optional XInput gamepad are stored in
+      the `settings.toml` of the launcher and set from its window (entry
+      100). No bench run exercises them, so they are not verified.
 
 ## The packages
 
-- [ ] A package for Windows.
-- [ ] A package for Linux.
-- [ ] The release workflow that builds both.
+- [x] A package for Windows.
+- [x] A package for Linux.
+- [x] The release workflow that builds both.
+- [x] The packages of the release 0.1.3 of 24 December 2026: the
+      Windows x64 zip, the Linux x64 tarball and AppImage and the
+      checksums of the three files, on the GitHub release of the tag
+      `v0.1.3`. The same three packages are submitted to VirusTotal.
+- [ ] The packages on the stores of the game, and a package for macOS.
 
 ## How far the translation gets
 
@@ -2716,6 +2726,38 @@ translated C library find the `catch`.
     barracks never ran in that run: the line had ended up inside a
     comment, so the run v28 puts it in its place (900 s) and keeps the
     measured click and the wider drag.
+103. The run v28 of the official tutorial script waits 900 s for the
+    barracks of message 47 to train, with the click on the measured
+    ground contact (395,243) of the tower and the wider selection drag
+    of run v27, and it places no Guard Tower at all: the panel of the
+    tower keeps the count 3 from the first placement phase to the end
+    (`t1scan.png`, `t2scan.png`, `t3scan.png`, `msg57.png`, `final.png`),
+    the score never reaches 170 and the tutorial never leaves the
+    message "Expand to the west and find the gold." (every frame
+    from `msg55b.png` to `final.png` shows it). The dot windows of the
+    script (T1 210,113, T2 210,297, T3 426,69) are tuned to one scroll
+    offset and the drags of the right button scroll by a distance that
+    changes from run to run (the header of the script says so), so the
+    placement of the three towers is still fragile: the runs v25, v26
+    and v27 placed them and reached messages 56 and 57. The hypothesis
+    of the 900 s wait (a bigger army from the barracks) is therefore
+    not tested yet (`status: completed`, `reason: script complete`,
+    291861 frames, 6133.60s, exit 0).
+
+104. The release 0.1.3 of 24 December 2026 is published on the GitHub
+    releases of the tag `v0.1.3`: the Windows x64 zip, the Linux x64
+    tarball and AppImage, and the checksums of the three files. The
+    release workflow of the tag built them (run 51616486476, the jobs
+    `build-windows`, `build-linux` and `release` all green; the
+    workflow runs `cargo test --locked` and `cargo build --release
+    --locked` before packaging) and the tests of the workspace are
+    green: 220 tests (23 launcher, 22 recompiler, 174 runtime unit and
+    one integration). What the release does not carry: the launcher
+    screen modes, the widescreen stretch, the volume, the remappable
+    keys and the gamepad arrived after 0.1.2 and no bench run
+    exercises them, and the battle at the enemy Guard Tower and the
+    final sequence of the tutorial are not verified.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

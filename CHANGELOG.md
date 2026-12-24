@@ -9,7 +9,23 @@
   the mute, the remappable keys and the XInput gamepad support all
   arrived after 0.1.2 and no bench run exercises them; the battle at the
   enemy Guard Tower and the final sequence of the tutorial are not
-  verified either, the headless bench still stops at message 57.
+  verified either: the bench reaches messages 56 and 57 and stops there,
+  and the last run (v28) placed no Guard Tower at all and stops one
+  message earlier.
+
+- Tutorial bench run v28 waits 900 s for the barracks of message 47 to
+  train, with the click on the measured ground contact (395,243) and the
+  wider selection drag of run v27, but it places no Guard Tower at all:
+  the panel keeps the count 3 from the first placement phase to the end,
+  the score never reaches 170 and the tutorial never leaves the message
+  "Expand to the west and find the gold." (every frame from
+  `msg55b.png` to `final.png` shows it; `status: completed`, 291861
+  frames, 6133.60s). The dot windows of the script (T1 210,113, T2
+  210,297, T3 426,69) are tuned to one scroll offset and the drags of
+  the right button scroll by a distance that changes from run to run, so
+  the placement of the three towers is still fragile: the runs v25, v26
+  and v27 placed them and reached messages 56 and 57. The hypothesis of
+  the 900 s wait (a bigger army from the barracks) is not tested yet.
 
 - Tutorial bench run v27 repeats the march with the click on the measured
   ground contact of the tower and a wider selection drag: four soldiers
