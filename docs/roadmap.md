@@ -2830,6 +2830,30 @@ translated C library find the `catch`.
      frames at 25.7 fps).
 
 
+108. The run v32 (every wait in frames, the commit e1f17f2) is
+deterministic but its state is poorer than the state of the run v27,
+and the reason is the timing of the placements, not the clicks: in
+The Settlers 3 a click on a tile where a settler stands is refused,
+so the outcome of a placement depends on where the settlers are, and
+they move with the wall clock. The run v27 ran at 25.7 fps, the speed
+the game was designed for, and the tutorial advanced to the messages
+56 and 57; the run v30 (78 fps) stopped at the message 28 and the run
+v32 (50 fps and more) stopped at the message 22, where the second
+woodcutter hut of the tutorial has no valid spot: the yellow spots
+near the click (579,375) are twelve in the run v27, seven in the run
+v30 and none in the run v32, and the game view of the run v32 has
+twice as much fog as the run v27 (3371 near black samples against
+1676). The run v32 shows also where the Soldiers panel is: the third
+button of the row under the Settlers tab (105,169), the one with the
+tooltip Recruitment, and its panel is empty in that state. The
+barracks of the message 47 is at 0 % when the message appears: it
+needs 4 planks and 5 stone. The next run (v33) places the three Guard
+Towers of the west expansion on the westernmost valid spot of their
+view (the op dot 180 150 640 480 56 252 136 14), which does not
+depend on where the spots of the view happen to be, and retries the
+two placements that use a fixed spot (the second woodcutter and the
+barracks).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
