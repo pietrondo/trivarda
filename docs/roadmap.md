@@ -2762,6 +2762,48 @@ translated C library find the `catch`.
     exercises them, and the battle at the enemy Guard Tower and the
     final sequence of the tutorial are not verified.
 
+105. What the tutorial expects at the battle (rea with Ghidra 12.1.2 on
+     S3.EXE, sha256
+     00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b).
+     The message 57 is the state 0x24e of FUN_00511c50 and its case is the
+     99: FUN_00514a00(local_3b4); if (local_3b4[1] == 0) { DAT_00730f64 =
+     1; } if (local_3b4[0] != 0) goto end; DAT_00730f64 = 0; end: return
+     DAT_00730f64 & 0xff. FUN_00514a00 counts for every player the
+     buildings still standing of the type 0x0f (Guard Tower), 0x10 and
+     0x12: it walks the list of the buildings of the world (world+0x3a0,
+     the records of 0x3a bytes), takes the owner byte (world+0x1499e64),
+     skips the owner 0xff, skips the buildings whose byte
+     world+0x1499e85 is not zero, keeps the type byte (world+0x1499e6a)
+     0x0f, 0x10 or 0x12 and counts it for the player when the slot of
+     the player (world+0x11943dc + owner*0x148) is not empty. The battle
+     of the tutorial therefore ends when the Egyptian Guard Tower is
+     destroyed and the colony still has a Guard Tower standing: the flag
+     DAT_00730f64 is the condition of the message 57, and the messages
+     58 and 59 are timers after it. The map T1.MAP has two buildings
+     (part 8, the records of 16 bytes: owner, type, x, y): our Castle
+     (181,204) and the enemy Guard Tower (100,43), both of type 0x0f;
+     the enemy has no other tower.
+
+106. The run v28 placed no Guard Tower because the script waited in
+     seconds while the game advances in frames, and the bench runs at a
+     speed that changes with the load of the machine: the run v27 did
+     134468 frames in 5236.84 s (25.7 fps) and the run v28 did 291861
+     frames in the same 5233 s of script (55.8 fps), so the game had
+     advanced twice as far in v28 and the choreography desynchronized.
+     The first big difference between the two runs is the message 22
+     (more than 6000 sampled pixels different, where the animations
+     alone give 500 to 1900), and the camera views eastview.png and
+     southview.png differ too: the camera of the right button drags
+     ended in another place, the territory explored by the camera was
+     another one, the valid spots of the tower were another ones and the
+     fixed windows of dotnear (T1 210,113, T2 210,297, T3 426,69) found
+     no dot at all (the run v28 had 20 green dots where the run v27 had
+     52, and the camera of the run v28 was over the fog). The script
+     tools/bench/tutorial-sem1.txt now waits in frames: the 599 waits of
+     the script are the frames of the run v27 (25.7 fps), the timeout is
+     300000 frames and each tower has a second, wider dotnear as a
+     fallback.
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 

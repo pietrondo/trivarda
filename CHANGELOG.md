@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- The tutorial script of the bench now waits in frames instead of
+  seconds: the game advances one frame at a time and the bench runs at
+  a speed that changes with the load of the machine (the run v27 did
+  134468 frames in 5236.84 s, 25.7 fps, and the run v28 did 291861
+  frames in the same 5233 s of script, 55.8 fps), so a wait in
+  seconds let the game advance by a different number of frames in every
+  run. The run v28 placed no Guard Tower at all for that reason: the
+  camera of the right button drags ended in another place, the explored
+  territory and the valid spots of the tower were another ones and the
+  fixed windows of dotnear found no dot (20 green dots where the run v27
+  had 52, and the camera over the fog). The 599 waits of
+  tools/bench/tutorial-sem1.txt are now the frames of the run v27 (25.7
+  fps), the timeout is 300000 frames and every tower has a second,
+  wider dotnear as a fallback.
+
+- What the tutorial expects at the battle, read with rea and Ghidra
+  12.1.2 on S3.EXE: the message 57 is the state 0x24e of FUN_00511c50 and
+  its case is the 99, which calls FUN_00514a00 to count for every player
+  the buildings still standing of the type 0x0f (Guard Tower), 0x10 and
+  0x12 (the list of the world+0x3a0, the records of 0x3a bytes, the owner
+  byte at world+0x1499e64, the type byte at world+0x1499e6a, the byte at
+  world+0x1499e85 that skips the destroyed buildings). The battle ends
+  when the Egyptian Guard Tower is destroyed and the colony still has a
+  Guard Tower standing: the flag DAT_00730f64 is the condition of the
+  message 57, and the messages 58 and 59 are timers after it.
+
+
 ## 0.1.3, 24 December 2026
 
 - What is not verified in this release: the launcher screen modes
