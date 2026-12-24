@@ -14,437 +14,446 @@
 # the minimap is a fixed picture of the map and a click on it puts the
 # view on the same place of the map every time, while the drags of the
 # right button scroll by a distance that changes from run to run.
+# The waits below are in frames, not in seconds: the game advances one frame
+# at a time and the bench runs at a speed that changes with the load of the
+# machine. The run v27 did 134468 frames in 5236.84 s (25.7 fps) and the run
+# v28 did 291861 frames in the same 5233 s of script (55.8 fps), so a wait
+# in seconds let the game advance by a different number of frames in every
+# run: the choreography desynchronized, the run v28 placed no Guard Tower
+# at all and stopped at the message Expand to the west and find the gold.
+# The frame counts are the frames of the run v27, the run that reached the
+# messages 56 and 57 (25.7 fps).
 # The timeout stops the run if the game keeps going without ending.
-timeout 8400s
+timeout 300000f
 wait 2f
-wait 350ms
+wait 9f
 screenshot menu
 move 166 34
-wait 400ms
+wait 10f
 mouse_down 166 34
-wait 250ms
+wait 6f
 mouse_up 166 34
-wait 100ms
+wait 3f
 screenshot a
-wait 200ms
+wait 5f
 screenshot b
-wait 300ms
+wait 8f
 screenshot c
-wait 5s
+wait 128f
 screenshot d
-wait 10s
+wait 257f
 screenshot last
 move 149 427
-wait 400ms
+wait 10f
 mouse_down 149 427
-wait 250ms
+wait 6f
 mouse_up 149 427
-wait 100ms
+wait 3f
 screenshot next
-wait 500ms
+wait 13f
 screenshot next2
-wait 2s
+wait 51f
 screenshot next3
 key F1
-wait 700ms
+wait 18f
 screenshot f1
 move 149 445
-wait 200ms
+wait 5f
 mouse_down 149 445
-wait 200ms
+wait 5f
 mouse_up 149 445
-wait 900ms
+wait 23f
 screenshot msg3
 move 149 409
-wait 200ms
+wait 5f
 mouse_down 149 409
-wait 200ms
+wait 5f
 mouse_up 149 409
-wait 900ms
+wait 23f
 screenshot msg4
 move 149 427
-wait 200ms
+wait 5f
 mouse_down 149 427
-wait 200ms
+wait 5f
 mouse_up 149 427
-wait 900ms
+wait 23f
 screenshot msg5
 move 149 445
-wait 200ms
+wait 5f
 mouse_down 149 445
-wait 200ms
+wait 5f
 mouse_up 149 445
-wait 900ms
+wait 23f
 screenshot msg6
 # Hold the right mouse button and move: the view leaves the HQ, then the
 # drag back returns to the HQ and the tutorial advances to message 7.
 drag 320 240 450 240 right 8
-wait 500ms
+wait 13f
 screenshot rmb1
 drag 450 240 320 240 right 8
-wait 800ms
+wait 21f
 screenshot rmb2
 move 149 445
-wait 200ms
+wait 5f
 mouse_down 149 445
-wait 200ms
+wait 5f
 mouse_up 149 445
-wait 900ms
+wait 23f
 screenshot msg8
 # Message 8: the Buildings menu on the upper left, the house symbol.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 screenshot msg9
 # Message 9: the four categories, Resource Buildings is the first one.
 move 22 199
-wait 300ms
+wait 8f
 mouse_down 22 199
-wait 150ms
+wait 4f
 mouse_up 22 199
-wait 800ms
+wait 21f
 screenshot msg10
 # Message 10: the woodcutter's hut is the top left building in the list.
 move 38 234
-wait 300ms
+wait 8f
 mouse_down 38 234
-wait 150ms
+wait 4f
 mouse_up 38 234
-wait 800ms
+wait 21f
 screenshot msg11
 # Message 11: the green dots. Click the minimap at (100, 100): the
 # view goes to the field north of the forest at the same place every
 # time; then click the green dot at (443, 266).
 move 100 100
-wait 200ms
+wait 5f
 mouse_down 100 100
-wait 150ms
+wait 4f
 mouse_up 100 100
-wait 1600ms
+wait 41f
 screenshot woodview
 move 443 266
-wait 300ms
+wait 8f
 mouse_down 443 266
-wait 150ms
+wait 4f
 mouse_up 443 266
-wait 900ms
+wait 23f
 screenshot placed
-wait 2s
+wait 51f
 screenshot msg12
 # Message 12: the hut is built in about two minutes; then message 13
 # asks to watch the woodcutter, arrow at (149, 427); the arrow of
 # message 14 is at (149, 462).
-wait 180s
+wait 4626f
 screenshot msg13
 move 149 427
-wait 200ms
+wait 5f
 mouse_down 149 427
-wait 200ms
+wait 5f
 mouse_up 149 427
-wait 900ms
+wait 23f
 screenshot msg14
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg15
 # Message 15: the Sawmill is the top right icon of the Resource Buildings
 # list at (100, 235); place it on the yellow dot at (515, 200),
 # northeast of the woodcutter's hut.
 move 100 235
-wait 300ms
+wait 8f
 mouse_down 100 235
-wait 150ms
+wait 4f
 mouse_up 100 235
-wait 800ms
+wait 21f
 screenshot sawmill
 move 515 200
-wait 300ms
+wait 8f
 mouse_down 515 200
-wait 150ms
+wait 4f
 mouse_up 515 200
-wait 900ms
+wait 23f
 screenshot sawplaced
-wait 2s
+wait 51f
 screenshot msg16
 # Message 16: the Stonecutter's Hut is the second icon on the left of the
 # list at (40, 271); the minimap at (120, 100) goes to the eastern rocks;
 # place the hut on the green dot at (258, 412).
 move 40 271
-wait 300ms
+wait 8f
 mouse_down 40 271
-wait 150ms
+wait 4f
 mouse_up 40 271
-wait 800ms
+wait 21f
 move 120 100
-wait 200ms
+wait 5f
 mouse_down 120 100
-wait 150ms
+wait 4f
 mouse_up 120 100
-wait 1600ms
+wait 41f
 screenshot eastview
 move 258 412
-wait 300ms
+wait 8f
 mouse_down 258 412
-wait 150ms
+wait 4f
 mouse_up 258 412
-wait 900ms
+wait 23f
 screenshot stoneplaced
-wait 2s
+wait 51f
 screenshot msg17
 # Message 17: Military Buildings is the third category icon at (82, 199)
 # and the Guard Tower the top left icon of its list at (40, 235): three
 # towers at (227, 224), (283, 264) and (195, 295).
 move 82 199
-wait 300ms
+wait 8f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 screenshot guardtowers
 move 227 224
-wait 300ms
+wait 8f
 mouse_down 227 224
-wait 150ms
+wait 4f
 mouse_up 227 224
-wait 900ms
+wait 23f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 700ms
+wait 18f
 move 283 264
-wait 300ms
+wait 8f
 mouse_down 283 264
-wait 150ms
+wait 4f
 mouse_up 283 264
-wait 900ms
+wait 23f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 700ms
+wait 18f
 move 195 295
-wait 300ms
+wait 8f
 mouse_down 195 295
-wait 150ms
+wait 4f
 mouse_up 195 295
-wait 900ms
+wait 23f
 screenshot msg18
 # Message 18: the arrow at (149, 427) to message 19.
 move 149 427
-wait 200ms
+wait 5f
 mouse_down 149 427
-wait 200ms
+wait 5f
 mouse_up 149 427
-wait 900ms
+wait 23f
 screenshot msg19
 # Message 19: Misc. Buildings is the fourth category icon at (108, 199),
 # the Small Residence the top left icon of its list at (40, 235); the
 # minimap at (109, 118) goes south of the HQ; green dot at (320, 214).
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 move 109 118
-wait 200ms
+wait 5f
 mouse_down 109 118
-wait 150ms
+wait 4f
 mouse_up 109 118
-wait 1600ms
+wait 41f
 screenshot southview
 move 320 214
-wait 300ms
+wait 8f
 mouse_down 320 214
-wait 150ms
+wait 4f
 mouse_up 320 214
-wait 900ms
+wait 23f
 screenshot resplaced
-wait 2s
+wait 51f
 screenshot msg20
 # Message 20: Resource Buildings at (22, 199), the Forester's Hut at
 # (99, 270); the minimap at (95, 100) goes to the forest; green dot at
 # (451, 321).
 move 22 199
-wait 300ms
+wait 8f
 mouse_down 22 199
-wait 150ms
+wait 4f
 mouse_up 22 199
-wait 800ms
+wait 21f
 move 99 270
-wait 300ms
+wait 8f
 mouse_down 99 270
-wait 150ms
+wait 4f
 mouse_up 99 270
-wait 800ms
+wait 21f
 move 95 100
-wait 200ms
+wait 5f
 mouse_down 95 100
-wait 150ms
+wait 4f
 mouse_up 95 100
-wait 1600ms
+wait 41f
 screenshot forestview
 move 451 321
-wait 300ms
+wait 8f
 mouse_down 451 321
-wait 150ms
+wait 4f
 mouse_up 451 321
-wait 900ms
+wait 23f
 screenshot foresterplaced
-wait 2s
+wait 51f
 screenshot msg21
 # Message 21: the guard towers are built and garrisoned by the swordsmen
 # in about four minutes: message 22 arrives between 180 s and 240 s after
 # this message in the probes (tutorial-probe-w5), but the official run of
 # 19 December was still at message 21 after 280 s (msg22.png), so wait
 # 420 s.
-wait 580s
+wait 14906f
 screenshot msg22
 # Message 22: the second woodcutter's hut. The Woodcutter's Hut is the
 # top left icon of the Resource Buildings list at (38, 234); in the
 # forest view the dots are yellow in the bottom right corner; place the
 # hut on the yellow dot at (579, 375).
 move 38 234
-wait 300ms
+wait 8f
 mouse_down 38 234
-wait 150ms
+wait 4f
 mouse_up 38 234
-wait 800ms
+wait 21f
 screenshot wood2dots
 dot 540 380 640 440 248 224 120 24
-wait 900ms
+wait 23f
 screenshot wood2placed
-wait 2s
+wait 51f
 screenshot msg23
 # Message 23: the arrow at (149, 462) to message 24; message 24 has its
 # arrow at (149, 427) and goes to message 25.
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg24
 move 149 427
-wait 200ms
+wait 5f
 mouse_down 149 427
-wait 200ms
+wait 5f
 mouse_up 149 427
-wait 900ms
+wait 23f
 screenshot msg25
-wait 1s
+wait 26f
 screenshot msg25b
 # Message 25: the geologists. The Settlers tab at (105, 169), the
 # Occupations button at (51, 198) and the double arrow next to the top
 # left specialists at (53, 342): message 26 appears.
 move 105 169
-wait 300ms
+wait 8f
 mouse_down 105 169
-wait 150ms
+wait 4f
 mouse_up 105 169
-wait 800ms
+wait 21f
 move 51 198
-wait 300ms
+wait 8f
 mouse_down 51 198
-wait 150ms
+wait 4f
 mouse_up 51 198
-wait 800ms
+wait 21f
 move 53 342
-wait 300ms
+wait 8f
 mouse_down 53 342
-wait 150ms
+wait 4f
 mouse_up 53 342
-wait 900ms
+wait 23f
 screenshot msg26
 # Message 26: the arrow button of the message box, at the bottom left of the
 # text (the zone x 136..186, y 270..480 of the 640x480 screen), sets the
 # tutorial timer to 1 (S3.EXE 0x00532FD5); state 0xaa of FUN_0053fbb0 advances
 # when the timer is zero, so the click at (149, 462) goes to message 27.
 # Wait for the geologists to arrive before clicking.
-wait 3s
+wait 77f
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg27
 # Message 27: select the geologists with the small button at (16, 344), go
 # to the mountain with the minimap at (105, 84) and send them there with a
 # right click at (480, 240); then the arrow at (149, 427) goes to message 28.
 move 16 344
-wait 300ms
+wait 8f
 mouse_down 16 344
-wait 150ms
+wait 4f
 mouse_up 16 344
-wait 900ms
+wait 23f
 move 105 84
-wait 200ms
+wait 5f
 mouse_down 105 84
-wait 150ms
+wait 4f
 mouse_up 105 84
-wait 1600ms
+wait 41f
 screenshot mountview
 click 480 240 right
-wait 900ms
+wait 23f
 screenshot order
-wait 2s
+wait 51f
 move 149 427
-wait 200ms
+wait 5f
 mouse_down 149 427
-wait 200ms
+wait 5f
 mouse_up 149 427
-wait 900ms
+wait 23f
 screenshot msg28
 # Message 28: the geologists walk to the rocks; about 45 s after the order
 # click Find Resources at (45, 420) and wait 30 s for the signs and message 29.
-wait 60s
+wait 1542f
 move 45 420
-wait 300ms
+wait 8f
 mouse_down 45 420
-wait 150ms
+wait 4f
 mouse_up 45 420
-wait 900ms
+wait 23f
 screenshot findres
-wait 45s
+wait 1156f
 screenshot msg29
 # Message 29: the arrow at (149, 462) goes to message 30 and the arrow at
 # (149, 462) of message 30 goes to message 31 (state 0xc8 and 0xd2 of
 # FUN_0053fbb0 both use FUN_00515b00, the timer of the arrow).
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg30
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg31
 # Message 31: state 0xdc waits for FUN_00515850(0, 7) and FUN_00515850(0, 9),
 # a Coal Mine and an Iron Ore Mine. Buildings tab (26, 163), Resource
@@ -456,47 +465,47 @@ screenshot msg31
 # of 20 December); once the coal mine stands the iron ore dots of
 # `msg32.png` include (356, 396).
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 22 199
-wait 300ms
+wait 8f
 mouse_down 22 199
-wait 150ms
+wait 4f
 mouse_up 22 199
-wait 800ms
+wait 21f
 move 38 375
-wait 300ms
+wait 8f
 mouse_down 38 375
-wait 150ms
+wait 4f
 mouse_up 38 375
-wait 800ms
+wait 21f
 screenshot coalmine
 move 516 333
-wait 300ms
+wait 8f
 mouse_down 516 333
-wait 150ms
+wait 4f
 mouse_up 516 333
-wait 900ms
+wait 23f
 screenshot coalplaced
-wait 2s
+wait 51f
 move 38 305
-wait 300ms
+wait 8f
 mouse_down 38 305
-wait 150ms
+wait 4f
 mouse_up 38 305
-wait 800ms
+wait 21f
 screenshot ironmine
 move 356 396
-wait 300ms
+wait 8f
 mouse_down 356 396
-wait 150ms
+wait 4f
 mouse_up 356 396
-wait 900ms
+wait 23f
 screenshot ironplaced
-wait 2s
+wait 51f
 screenshot msg32
 # Message 32: state 0xe1 waits for FUN_00515850(0, 0xb), (0, 0xc) and
 # (0, 0xd): Iron Smelter (Resource list row 3 right, 100,305), Tool Smith
@@ -512,121 +521,121 @@ screenshot msg32
 # mediumdots3.png (the dots after the three smiths; the top right dots of
 # mediumdots2.png are gone once the Tool Smith stands).
 move 100 305
-wait 300ms
+wait 8f
 mouse_down 100 305
-wait 150ms
+wait 4f
 mouse_up 100 305
-wait 800ms
+wait 21f
 move 467 464
-wait 300ms
+wait 8f
 mouse_down 467 464
-wait 150ms
+wait 4f
 mouse_up 467 464
-wait 900ms
+wait 23f
 screenshot smelterplaced
 move 82 199
-wait 300ms
+wait 8f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 800ms
+wait 21f
 move 38 305
-wait 300ms
+wait 8f
 mouse_down 38 305
-wait 150ms
+wait 4f
 mouse_up 38 305
-wait 800ms
+wait 21f
 screenshot weaponsmithdots3
 move 635 471
-wait 300ms
+wait 8f
 mouse_down 635 471
-wait 150ms
+wait 4f
 mouse_up 635 471
-wait 900ms
+wait 23f
 screenshot weaponsmithplaced
 move 109 118
-wait 200ms
+wait 5f
 mouse_down 109 118
-wait 150ms
+wait 4f
 mouse_up 109 118
-wait 1600ms
+wait 41f
 screenshot southview2
 move 22 199
-wait 300ms
+wait 8f
 mouse_down 22 199
-wait 150ms
+wait 4f
 mouse_up 22 199
-wait 800ms
+wait 21f
 move 100 375
-wait 300ms
+wait 8f
 mouse_down 100 375
-wait 150ms
+wait 4f
 mouse_up 100 375
-wait 800ms
+wait 21f
 screenshot toolsmithdots4
 move 531 163
-wait 300ms
+wait 8f
 mouse_down 531 163
-wait 150ms
+wait 4f
 mouse_up 531 163
-wait 900ms
+wait 23f
 screenshot toolsmithplaced2
-wait 2s
+wait 51f
 screenshot msg33
 # Message 33 (state 0xe6): wait 180 s for the smiths to be finished and for
 # the residence dots to appear (msg35.png); then Misc. Buildings (108, 199),
 # Medium Residence (row 1 right, 100, 235), dot (444, 58) of msg35.png.
-wait 250s
+wait 6425f
 screenshot waitdots
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 100 235
-wait 300ms
+wait 8f
 mouse_down 100 235
-wait 150ms
+wait 4f
 mouse_up 100 235
-wait 800ms
+wait 21f
 screenshot mediumdots4
 move 444 58
-wait 300ms
+wait 8f
 mouse_down 444 58
-wait 150ms
+wait 4f
 mouse_up 444 58
-wait 900ms
+wait 23f
 screenshot mediumplaced2
-wait 2s
+wait 51f
 screenshot msg34b
 # Message 34 (state 0xf0): FUN_005158a0(0, 0xb), (0, 0xc) and (0, 0xd),
 # the three smiths finished; after 150 s more look at message 35. If they
 # are finished the state goes to 0xfa (message 35) and the arrow at
 # (149, 462) (timer of 0xfa) goes to message 36.
-wait 210s
+wait 5397f
 screenshot msg35b
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg36b
 # Message 36 (state 0x140): Grain Farm (0x18), Food Buildings (50, 199) and
 # the row 1 right slot (100, 235): photograph the valid spots.
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 100 235
-wait 300ms
+wait 8f
 mouse_down 100 235
-wait 150ms
+wait 4f
 mouse_up 100 235
-wait 800ms
+wait 21f
 screenshot graindots
 # Message 36: move the camera to the east with the minimap (120, 100) and
 # reopen Food Buildings (50, 199) and the Grain Farm (100, 235): read the
@@ -634,103 +643,103 @@ screenshot graindots
 # and (428, 285), then photograph the spots of the Pig Farm (38, 270), the
 # Slaughterhouse (38, 305) and the Waterworks (38, 340) in this view.
 move 120 100
-wait 200ms
+wait 5f
 mouse_down 120 100
-wait 150ms
+wait 4f
 mouse_up 120 100
-wait 1600ms
+wait 41f
 screenshot east2
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 100 235
-wait 300ms
+wait 8f
 mouse_down 100 235
-wait 150ms
+wait 4f
 mouse_up 100 235
-wait 800ms
+wait 21f
 screenshot graindots2
 move 444 298
-wait 300ms
+wait 8f
 mouse_down 444 298
-wait 150ms
+wait 4f
 mouse_up 444 298
-wait 900ms
+wait 23f
 screenshot graintry
 move 428 285
-wait 300ms
+wait 8f
 mouse_down 428 285
-wait 150ms
+wait 4f
 mouse_up 428 285
-wait 900ms
+wait 23f
 screenshot graintry2
-wait 2s
+wait 51f
 screenshot msg37try
 # Message 37 (state 0x14a): Pig Farm (0x17), Food list row 2 left (38, 270).
 # The list is closed after the Grain Farm: Buildings tab (26, 163), Food
 # Buildings (50, 199), Pig Farm, the dots photographed in pigdots3.png, then
 # the dot (531, 102) of graindots2.png.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 38 270
-wait 300ms
+wait 8f
 mouse_down 38 270
-wait 150ms
+wait 4f
 mouse_up 38 270
-wait 800ms
+wait 21f
 screenshot pigdots3
 move 531 102
-wait 300ms
+wait 8f
 mouse_down 531 102
-wait 150ms
+wait 4f
 mouse_up 531 102
-wait 900ms
+wait 23f
 screenshot pigplaced
-wait 2s
+wait 51f
 screenshot msg38try
 # Message 38 (state 0x154): Slaughterhouse (0x15), Buildings (26, 163), Food
 # Buildings (50, 199), Food list row 3 left (38, 305); dot (404, 65) of
 # graindots2.png; dots in slaughterdots3.png.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 38 305
-wait 300ms
+wait 8f
 mouse_down 38 305
-wait 150ms
+wait 4f
 mouse_up 38 305
-wait 800ms
+wait 21f
 screenshot slaughterdots3
 move 404 65
-wait 300ms
+wait 8f
 mouse_down 404 65
-wait 150ms
+wait 4f
 mouse_up 404 65
-wait 900ms
+wait 23f
 screenshot slaughterplaced
-wait 2s
+wait 51f
 screenshot msg39try
 # Message 39 (state 0x15e): Waterworks (0x1e), Buildings (26, 163), Food
 # Buildings (50, 199), Food list row 4 left (38, 340), finished
@@ -740,88 +749,88 @@ screenshot msg39try
 # target/bench/out/diag31), look at message 40, then select the waterworks
 # on the map to photograph the menu of the working area symbol.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 38 340
-wait 300ms
+wait 8f
 mouse_down 38 340
-wait 150ms
+wait 4f
 mouse_up 38 340
-wait 800ms
+wait 21f
 screenshot waterdots3
 move 379 163
-wait 300ms
+wait 8f
 mouse_down 379 163
-wait 150ms
+wait 4f
 mouse_up 379 163
-wait 900ms
+wait 23f
 screenshot waterplaced
-wait 580s
+wait 14906f
 screenshot msg40check
 move 379 163
-wait 300ms
+wait 8f
 mouse_down 379 163
-wait 150ms
+wait 4f
 mouse_up 379 163
-wait 900ms
+wait 23f
 screenshot waterpanel
 move 72 225
-wait 300ms
+wait 8f
 mouse_down 72 225
-wait 150ms
+wait 4f
 mouse_up 72 225
-wait 900ms
+wait 23f
 screenshot msg41try
-wait 1s
+wait 26f
 screenshot msg41b
 # Messages 41, 42 and 43 (states 0x168, 0x172, 0x17c) are timers: the
 # arrow at (149, 462) goes from 41 to 42, from 42 to 43 and from 43 to 44
 # (state 0x186).
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg42try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg43try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg44try
 # Two extra clicks: in a slower run the states 41..43 can still need a
 # click before the loop reaches message 44 (state 0x186).
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg44b
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg44c
 # Message 44 (state 0x186): leave the working area mode (a click at the
 # Waterworks tile (379, 163) sets [0x2d298] = 3), select the eastern most
@@ -830,34 +839,34 @@ screenshot msg44c
 # and message 46 appears with the confirmation dialog "Do you really want
 # to crush..." YES at (19, 416), NO at (78, 416).
 move 379 163
-wait 300ms
+wait 8f
 mouse_down 379 163
-wait 150ms
+wait 4f
 mouse_up 379 163
-wait 800ms
+wait 21f
 screenshot afterexit
 move 283 264
-wait 300ms
+wait 8f
 mouse_down 283 264
-wait 150ms
+wait 4f
 mouse_up 283 264
-wait 900ms
+wait 23f
 screenshot towerpanel2
 move 112 225
-wait 300ms
+wait 8f
 mouse_down 112 225
-wait 150ms
+wait 4f
 mouse_up 112 225
-wait 900ms
+wait 23f
 screenshot msg46check
-wait 1s
+wait 26f
 screenshot msg46b
 move 19 416
-wait 300ms
+wait 8f
 mouse_down 19 416
-wait 150ms
+wait 4f
 mouse_up 19 416
-wait 900ms
+wait 23f
 screenshot afteryes
 # Message 46 (state 0x190) waits for FUN_00515850(0,0x18) (Grain Farm, built),
 # (0,0x11) Grain Mill (Food list row 2 right, 100, 270) and (0,0x14) Bakery
@@ -865,60 +874,60 @@ screenshot afteryes
 # milldots.png and bakerydots.png: (308, 138) for the Grain Mill and
 # (612, 256) for the Bakery.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 100 270
-wait 300ms
+wait 8f
 mouse_down 100 270
-wait 150ms
+wait 4f
 mouse_up 100 270
-wait 800ms
+wait 21f
 screenshot milldots
 move 308 138
-wait 300ms
+wait 8f
 mouse_down 308 138
-wait 150ms
+wait 4f
 mouse_up 308 138
-wait 900ms
+wait 23f
 screenshot millplaced
-wait 2s
+wait 51f
 screenshot msg47try
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 50 199
-wait 300ms
+wait 8f
 mouse_down 50 199
-wait 150ms
+wait 4f
 mouse_up 50 199
-wait 800ms
+wait 21f
 move 100 305
-wait 300ms
+wait 8f
 mouse_down 100 305
-wait 150ms
+wait 4f
 mouse_up 100 305
-wait 800ms
+wait 21f
 screenshot bakerydots
 move 612 256
-wait 300ms
+wait 8f
 mouse_down 612 256
-wait 150ms
+wait 4f
 mouse_up 612 256
-wait 900ms
+wait 23f
 screenshot bakeryplaced
-wait 2s
+wait 51f
 screenshot msg47try2
 # Message 47 (state 0x1f4) waits for FUN_00515850(0,0x13) Barracks:
 # Military Buildings (82, 199), Military list row 4 left (38, 340) (the
@@ -930,43 +939,43 @@ screenshot msg47try2
 # mediumdots_res3.png. Message 49 (state 0x1fe) is a timer: the arrow at
 # (149,462) goes to message 50 (state 0x208).
 move 95 115
-wait 200ms
+wait 5f
 mouse_down 95 115
-wait 150ms
+wait 4f
 mouse_up 95 115
-wait 1600ms
+wait 41f
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 82 199
-wait 300ms
+wait 8f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 800ms
+wait 21f
 move 38 340
-wait 300ms
+wait 8f
 mouse_down 38 340
-wait 150ms
+wait 4f
 mouse_up 38 340
-wait 800ms
+wait 21f
 screenshot barrackdots_w1c
 dot 480 230 638 360 248 224 120 24
-wait 900ms
+wait 23f
 screenshot barrackplaced2
-wait 1500ms
+wait 39f
 screenshot barrackplaced3
-wait 2s
+wait 51f
 screenshot msg48try
 move 109 118
-wait 200ms
+wait 5f
 mouse_down 109 118
-wait 150ms
+wait 4f
 mouse_up 109 118
-wait 1600ms
+wait 41f
 screenshot msg48view
 # State 0x1f9 waits for the sum of the residences 0x1b+0x1a+0x1c over 2:
 # any residence counts (the Small Residence is 0x1a). The Medium
@@ -978,224 +987,224 @@ screenshot msg48view
 # placed the residence the next click hits the building and places
 # nothing.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 screenshot smallsel
 move 185 215
-wait 300ms
+wait 8f
 mouse_down 185 215
-wait 150ms
+wait 4f
 mouse_up 185 215
-wait 1500ms
+wait 39f
 screenshot smalltry1
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 screenshot smallsel2
 move 185 215
-wait 300ms
+wait 8f
 mouse_down 185 215
-wait 150ms
+wait 4f
 mouse_up 185 215
-wait 1500ms
+wait 39f
 screenshot smalltry2
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 screenshot smallsel3
 move 210 245
-wait 300ms
+wait 8f
 mouse_down 210 245
-wait 150ms
+wait 4f
 mouse_up 210 245
-wait 1500ms
+wait 39f
 screenshot smalltry3
 # Small Residence candidate spots on the open grass in the same view.
 # Saplings planted by the forester can block (185,215) and passing
 # settlers cancel the placement mode, so reselect the slot for each try.
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 move 235 245
-wait 300ms
+wait 8f
 mouse_down 235 245
-wait 150ms
+wait 4f
 mouse_up 235 245
-wait 1500ms
+wait 39f
 screenshot smalltry4
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 move 250 250
-wait 300ms
+wait 8f
 mouse_down 250 250
-wait 150ms
+wait 4f
 mouse_up 250 250
-wait 1500ms
+wait 39f
 screenshot smalltry5
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 move 225 265
-wait 300ms
+wait 8f
 mouse_down 225 265
-wait 150ms
+wait 4f
 mouse_up 225 265
-wait 1500ms
+wait 39f
 screenshot smalltry6
 move 26 163
-wait 300ms
+wait 8f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 800ms
+wait 21f
 move 108 199
-wait 300ms
+wait 8f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 800ms
+wait 21f
 move 40 235
-wait 300ms
+wait 8f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 800ms
+wait 21f
 move 245 268
-wait 300ms
+wait 8f
 mouse_down 245 268
-wait 150ms
+wait 4f
 mouse_up 245 268
-wait 1500ms
+wait 39f
 screenshot smalltry7
 # The south view may have no free flat residence tile left once a
 # forester has planted saplings. The east farm view has many flat green
 # dots; select Small Residence there and click a few of them.
 move 120 100
-wait 200ms
+wait 5f
 mouse_down 120 100
-wait 150ms
+wait 4f
 mouse_up 120 100
-wait 1600ms
+wait 41f
 move 26 163
-wait 250ms
+wait 6f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 350ms
+wait 9f
 move 108 199
-wait 250ms
+wait 6f
 mouse_down 108 199
-wait 150ms
+wait 4f
 mouse_up 108 199
-wait 350ms
+wait 9f
 move 40 235
-wait 250ms
+wait 6f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 500ms
+wait 13f
 dot 150 130 638 320 56 252 136 40
-wait 900ms
+wait 23f
 screenshot smalltry8
-wait 2s
+wait 51f
 screenshot msg49try2
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg50try2
 # Message 50 (state 0x208) waits for FUN_00515a30(0,0x17) != 0: a thief
 # from the Occupations panel. In the run of 01:02 the click at (55,406)
@@ -1208,63 +1217,63 @@ screenshot msg50try2
 # (149,462) walks to message 55 (state 0x23a, "Expand to the west and
 # find the gold.").
 move 120 100
-wait 200ms
+wait 5f
 mouse_down 120 100
-wait 150ms
+wait 4f
 mouse_up 120 100
-wait 1600ms
+wait 41f
 screenshot carrierview
 move 105 169
-wait 300ms
+wait 8f
 mouse_down 105 169
-wait 150ms
+wait 4f
 mouse_up 105 169
-wait 800ms
+wait 21f
 move 51 198
-wait 300ms
+wait 8f
 mouse_down 51 198
-wait 150ms
+wait 4f
 mouse_up 51 198
-wait 800ms
+wait 21f
 screenshot occ50
 move 55 406
-wait 300ms
+wait 8f
 mouse_down 55 406
-wait 150ms
+wait 4f
 mouse_up 55 406
-wait 900ms
+wait 23f
 screenshot thief1
-wait 2s
+wait 51f
 screenshot msg51try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg52try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg53try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg54try
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 900ms
+wait 23f
 screenshot msg55try
-wait 2s
+wait 51f
 screenshot msg55b
 # Message 55 (state 0x23a) waits for [world+0x119445c] >= 0xaa: expand
 # the territory to the west until the gold cache is inside. A Guard
@@ -1295,158 +1304,161 @@ screenshot msg55b
 # open: dots vanish once a tower is placed, so later clicks do nothing,
 # and an invalid click keeps the slot selected.
 move 102 115
-wait 200ms
+wait 5f
 mouse_down 102 115
-wait 150ms
+wait 4f
 mouse_up 102 115
-wait 1600ms
+wait 41f
 move 26 163
-wait 250ms
+wait 6f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 350ms
+wait 9f
 move 82 199
-wait 250ms
+wait 6f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 350ms
+wait 9f
 move 40 235
-wait 250ms
+wait 6f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 500ms
+wait 13f
 move 320 240
-wait 1s
+wait 26f
 screenshot t1dots
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 900ms
+dotnear 210 113 170 80 250 160 56 252 136 14
+wait 23f
 screenshot t1scan
-wait 12s
+wait 308f
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 113 195 95 230 140 56 252 136 14
-wait 420s
+wait 10794f
 screenshot t1done
 # T2 view (88,99), clear grass near the mercenary clearing.
 move 88 99
-wait 200ms
+wait 5f
 mouse_down 88 99
-wait 150ms
+wait 4f
 mouse_up 88 99
-wait 1500ms
+wait 39f
 move 26 163
-wait 250ms
+wait 6f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 350ms
+wait 9f
 move 82 199
-wait 250ms
+wait 6f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 350ms
+wait 9f
 move 40 235
-wait 250ms
+wait 6f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 500ms
+wait 13f
 move 320 240
-wait 1s
+wait 26f
 screenshot t2dots
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 900ms
+dotnear 210 297 150 200 300 360 56 252 136 14
+wait 23f
 screenshot t2scan
-wait 12s
+wait 308f
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 12s
+wait 308f
 dotnear 210 297 160 220 280 340 56 252 136 14
-wait 600s
+wait 15420f
 screenshot t2done
 # T3 view (75,99), the clear tile west of the gold cache.
 move 75 99
-wait 200ms
+wait 5f
 mouse_down 75 99
-wait 150ms
+wait 4f
 mouse_up 75 99
-wait 1500ms
+wait 39f
 move 26 163
-wait 250ms
+wait 6f
 mouse_down 26 163
-wait 150ms
+wait 4f
 mouse_up 26 163
-wait 350ms
+wait 9f
 move 82 199
-wait 250ms
+wait 6f
 mouse_down 82 199
-wait 150ms
+wait 4f
 mouse_up 82 199
-wait 350ms
+wait 9f
 move 40 235
-wait 250ms
+wait 6f
 mouse_down 40 235
-wait 150ms
+wait 4f
 mouse_up 40 235
-wait 500ms
+wait 13f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 900ms
+dotnear 426 69 380 30 470 120 56 252 136 14
+wait 23f
 screenshot t3scan
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 dotnear 426 69 400 45 445 100 56 252 136 14
-wait 80s
+wait 2056f
 screenshot msg56
 # Message 56 (state 0x244) after the score reaches 170: the arrow goes to
 # message 57 (state 0x24e), which waits for the tutorial mission flag
 # DAT_00730f64 = 1: the enemy player 1 must have no towers and player 0
 # at least one (FUN_00511c50 case 0x63).
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 2s
+wait 51f
 screenshot msg57
 # Wait for the barracks of message 47 to train soldiers: at message 57 the
 # colony has only two to four free soldiers, the rest of the garrison sits
 # in the towers, and the ones that march north lose against the six
 # Egyptian soldiers of the camp. The tutorial waits for the flag, so the
 # pause is free.
-wait 900s
+wait 23130f
 
 # Message 57 (state 0x24e) waits for the enemy guard tower at tile (100,43)
 # of the map file: FUN_00511c50 case 99 sets the flag when the enemy player
@@ -1465,87 +1477,87 @@ wait 900s
 # drag over the lower half of the view selects them all (the shift click
 # grid of the run of 24 December selected only one soldier).
 move 119 93
-wait 200ms
+wait 5f
 mouse_down 119 93
-wait 150ms
+wait 4f
 mouse_up 119 93
-wait 1600ms
+wait 41f
 screenshot armyview
 drag 155 200 639 478 left 8
-wait 1200ms
+wait 31f
 screenshot armyselected
 move 108 32
-wait 200ms
+wait 5f
 mouse_down 108 32
-wait 150ms
+wait 4f
 mouse_up 108 32
-wait 1500ms
+wait 39f
 screenshot northview
 # The tower stands on the ground line between (350,217) and (399,238) of
 # this view; the click on the ground of the tower is the attack order.
 click 395 243 right
-wait 5s
+wait 128f
 screenshot attack1
-wait 45s
+wait 1156f
 click 395 243 right
 screenshot attack2
-wait 45s
+wait 1156f
 click 395 243 right
 screenshot attack3
-wait 45s
+wait 1156f
 click 395 243 right
 screenshot attack4
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack5
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack6
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack7
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack8
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack9
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack10
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack11
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack12
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack13
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack14
-wait 55s
+wait 1414f
 click 395 243 right
 screenshot attack15
-wait 120s
+wait 3084f
 screenshot attack16
-wait 120s
+wait 3084f
 screenshot attack17
 # The tower is gone: the tutorial goes to message 58 and 59.
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 2s
+wait 51f
 screenshot msg58
 move 149 462
-wait 200ms
+wait 5f
 mouse_down 149 462
-wait 200ms
+wait 5f
 mouse_up 149 462
-wait 2s
+wait 51f
 screenshot msg59
-wait 10s
+wait 257f
 screenshot final
