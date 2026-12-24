@@ -1480,6 +1480,63 @@ screenshot msg57
 # pause is free.
 wait 900s
 
+# The recruitment: the colony has three Swordsmen and one Bowman (Strength
+# 67 %) against the six Egyptian soldiers of the camp, so it needs more
+# soldiers. The panel of the recruitment is the third button of the row
+# under the Settlers tab (105,169), the one with the tooltip Recruitment.
+# Its section has a row for the Swordsmen, the Bowmen and the Spearmen
+# with the arrows that set the order of the recruits, and the Automatic
+# switch at the bottom of it. The manual screenshot
+# MANUAL/images/screens/buildup/MRecruit.GIF puts the single up arrow at
+# 14 % of the width of the panel and the three rows at 59 %, 70 % and 80 %
+# of its height: the panel is the column x 0..169, y 150..449.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 2s
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 2s
+screenshot milpanel
+click 24 326
+wait 1s
+click 24 326
+wait 1s
+click 24 326
+wait 1s
+screenshot recruit_swords
+click 24 359
+wait 1s
+click 24 359
+wait 1s
+click 24 359
+wait 1s
+screenshot recruit_bows
+click 24 389
+wait 1s
+click 24 389
+wait 1s
+click 24 389
+wait 1s
+screenshot recruit_spears
+click 140 435
+wait 1s
+screenshot recruit_auto
+# back to the Buildings tab and let the barracks train the soldiers
+move 26 163
+wait 400ms
+mouse_down 26 163
+wait 250ms
+mouse_up 26 163
+wait 2s
+wait 600s
+screenshot armybefore
+
 # Message 57 (state 0x24e) waits for the enemy guard tower at tile (100,43)
 # of the map file: FUN_00511c50 case 99 sets the flag when the enemy player
 # 1 has no building of type 0x0f/0x10/0x12 and the player 0 has one.
