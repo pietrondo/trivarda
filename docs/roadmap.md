@@ -158,6 +158,10 @@ the community and the other recomps do are in
       Windows x64 zip, the Linux x64 tarball and AppImage and the
       checksums of the three files, on the GitHub release of the tag
       `v0.1.3`. The same three packages are submitted to VirusTotal.
+      The screenshots of the submission (the main menu, the colony with
+      the army, the tutorial message and the Egyptian Guard Tower) and
+      the square icon of the brand are in `target/submission/`, taken
+      from the frames of the bench run `tutorial-sem1-v27`.
 - [ ] The packages on the stores of the game, and a package for macOS.
 
 ## How far the translation gets
