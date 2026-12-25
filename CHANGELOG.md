@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- What the tutorial checks, read with rea and Ghidra 12.1.2 on S3.EXE: every
+  step of the tutorial asks the same question, FUN_00514bf0(row, column,
+  size, type, owner), which walks the list of the world at world+0x110a58c
+  and looks for a building of the given type, owned by the given player, on
+  the tile (row+row_offset, column+column_offset) of the grid of the world
+  (the record of 0x18 bytes at world+0x6744f, the index row*0x300+column).
+  The table of the steps is in the roadmap (entry 110): the state 0x44 wants
+  three Guard Towers of the type 0x0f of the player 0, the state 0x45 wants
+  seventeen buildings (two of the type 0x0f, fourteen of the type 0x10 and
+  one of the type 0x12), and the state of the tutorial is not a constant of
+  the program: the scenario file carries it in its text, after the token
+  "Single".
+
 
 - The tutorial script of the bench places the three Guard Towers of the
   west expansion on the westernmost valid spot of their view and

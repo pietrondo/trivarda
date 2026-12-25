@@ -2869,6 +2869,55 @@ barracks).
      soldiers of the camp, and the barracks of the message 47 was still at
      0 % when the message appeared (it needs 4 planks and 5 stone).
 
+110. What the tutorial checks, read with rea and Ghidra 12.1.2 on S3.EXE
+     (sha256
+     00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b):
+     the state of the tutorial is DAT_007dfdb0 and FUN_00511c50 switches on
+     it. Every step asks the same question, FUN_00514bf0(row, column,
+     size, type, owner): it walks the list of the world at world+0x110a58c
+     (the records of 0x10 bytes), takes the tile (row+row_offset,
+     column+column_offset) of the grid of the world (the record of 0x18
+     bytes at world+0x6744f, the index row*0x300+column, the rows of the
+     map at world+0x2d2d0) and answers true when that tile carries a
+     building whose type byte (world+0x1499e6a) is the type, whose state
+     byte (world+0x1499e85) is zero and whose owner byte
+     (world+0x1499e64) is the owner (any owner when the owner is -1). The
+     table of the steps is:
+     - the state 0x24: one building of the type 0x12 at (0x165,0x124) of
+       size 0x19;
+     - the state 0x26: the type 0x19 at (0x21c,0x2f) of size 0x28;
+     - the state 0x27: the type 0x0f (Guard Tower) at (0xfb,0x4a),
+       (0x238,0x183), (0x154,0x240) and (0x43,0x13f) of size 10;
+     - the state 0x28: the type 0x29 at (0x25b,0x22) and (0x38,0x25f) of
+       size 0xc;
+     - the state 0x30: the type 0x2d at (0x1d4,0x1fa) of size 0x3c;
+     - the state 0x37: the type 0x2d at (0x1fc,0x1cf) of size 5, of any
+       owner;
+     - the state 0x3b: the types 0x29 and 0x2a at five regions of size 5,
+       of the player 3;
+     - the state 0x42: the type 0x32 at (0xf3,0x21c) and (0x104,0x227) of
+       size 1, of any owner;
+     - the state 0x44: three Guard Towers of the type 0x0f of the player 0
+       at (0xb4,0x1e3), (0xeb,0x1f1) and (0xee,0x21e) of size 1: the three
+       Guard Towers of the west expansion must stand, they must be of the
+       type 0x0f and they must be ours;
+     - the state 0x45: seventeen buildings of the player 0, two of the type
+       0x0f, fourteen of the type 0x10 and one of the type 0x12, at the
+       fixed table of the offsets (0x10b,0x218,0x12), (0x112,0x20a,0x10),
+       (0x125,0x1fc,0x10) and the fourteen that follow;
+     - the case 99: the message 57, as the entry 105 says.
+     The offsets are relative to the records of the list of the world at
+     world+0x110a58c, whose content is not known yet, so the state 0x44 is
+     the three Guard Towers of the player 0 only by the shape of its
+     condition (three buildings of the type of the Guard Tower, ours). The
+     state is not a constant of the program: the text of the scenario, read
+     by the tokenizer FUN_004142d0, carries it, the token "Single" followed
+     by the code of the state (a letter and a digit: 'j' is 0x28, 'e' is
+     0x20, 'r' is 0x18, 'Z' is 0x30, 'G' is 0x3c), and the states 0x44 and
+     0x45 are the two that the game treats as an objective with an end (the
+     branch that waits for the flag of the objective and for a counter of
+     the scenario before it ends it).
+
 The gap against ReSettlered IV and ReSettlered II, feature by feature,
 is in [docs/benchmark.md](benchmark.md).
 
