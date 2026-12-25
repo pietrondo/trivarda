@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- The README no longer says that the game is not playable. It states what is
+  playable today (the menu of the game, the list of the single-player maps, the
+  Beginner maps, the tutorial up to the battle instructions at the enemy Guard
+  Tower, saving and reloading in `{data}/saves`) and what is still unfinished.
 - What the tutorial checks, read with rea and Ghidra 12.1.2 on S3.EXE: every
   step of the tutorial asks the same question, FUN_00514bf0(row, column,
   size, type, owner), which walks the list of the world at world+0x110a58c

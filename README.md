@@ -117,12 +117,12 @@ preset), and optional zero-dependency Windows XInput gamepad support in
 `settings.toml`. It also prints where the translated program is built so
 it can be started by hand too.
 
-**The game is not playable yet.** The translated game displays its own
-800×600 menu, the list of the single-player maps opens, and the scripted
-tutorial reaches message 57, the battle instructions at the enemy Guard
-Tower. None of that is a finished scenario: winning the tutorial battle,
-starting a scenario, and playing an objective are still
-unverified. See the [menu test](docs/bench.md#menu-click), the
+**The game is playable in the parts that are finished.** The translated
+game displays its own 800×600 menu, the list of the single-player maps
+opens, the Beginner maps load, the scripted tutorial runs to message 57,
+the battle instructions at the enemy Guard Tower, and games save and
+reload in `{data}/saves`. The parts that are still unfinished are listed
+below. See the [menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
 [tutorial script](docs/bench.md#scripts-in-the-repository).
 
