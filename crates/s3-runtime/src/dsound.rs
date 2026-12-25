@@ -661,7 +661,12 @@ mod tests {
     fn lock_unlock_play_mix_and_stop_round_trip() {
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         let ds_obj = new_object(&mut cpu);
-        let sb = make_secondary(&mut cpu, ds_obj, 16, OUTPUT_RATE, 1, 16);
+        // The buffer is long enough that the play cursor cannot wrap: with
+        // no audio device the cursor advances with the wall clock (the poll
+        // of the status and of the position), so a buffer of eight frames
+        // wraps on every poll and the read of the position answers zero.
+        const BYTES: u32 = 65_536;
+        let sb = make_secondary(&mut cpu, ds_obj, BYTES, OUTPUT_RATE, 1, 16);
 
         assert_eq!(call_method(&mut cpu, buffer_method, 15, &[sb, (-300i32) as u32]), S_OK);
         assert_eq!(call_method(&mut cpu, buffer_method, 16, &[sb, (-10_000i32) as u32]), S_OK);
@@ -672,15 +677,15 @@ mod tests {
         let p2 = cpu.mem.alloc(4);
         let l2 = cpu.mem.alloc(4);
         assert_eq!(
-            call_method(&mut cpu, buffer_method, 11, &[sb, 0, 16, p1, l1, p2, l2, 0]),
+            call_method(&mut cpu, buffer_method, 11, &[sb, 0, BYTES, p1, l1, p2, l2, 0]),
             S_OK
         );
         let ptr1 = cpu.mem.read_u32(p1);
         let len1 = cpu.mem.read_u32(l1);
-        assert_eq!(len1, 16);
+        assert_eq!(len1, BYTES);
         assert_eq!(cpu.mem.read_u32(l2), 0);
 
-        for i in 0..8u32 {
+        for i in 0..BYTES / 2 {
             cpu.mem.write_u16(ptr1 + i * 2, 12_000);
         }
         assert_eq!(call_method(&mut cpu, buffer_method, 19, &[sb, ptr1, len1, 0, 0]), S_OK);
@@ -699,6 +704,7 @@ mod tests {
         let write_pos = cpu.mem.alloc(4);
         assert_eq!(call_method(&mut cpu, buffer_method, 4, &[sb, play_pos, write_pos]), S_OK);
         assert!(cpu.mem.read_u32(play_pos) > 0);
+        assert!(cpu.mem.read_u32(play_pos) < len1);
 
         assert_eq!(call_method(&mut cpu, buffer_method, 18, &[sb]), S_OK);
         assert_eq!(call_method(&mut cpu, buffer_method, 9, &[sb, status_out]), S_OK);
