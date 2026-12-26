@@ -8,6 +8,9 @@ pub struct Settings {
     pub ui_language: String,
     /// The language the game runs in: "auto" or a language name.
     pub game_language: String,
+    /// The mode of the screen the game starts with: "auto",
+    /// "640x480", "800x600" or "1024x768".
+    pub game_resolution: String,
     /// The folder of the player's copy of the game.
     pub game_folder: String,
     /// "fullscreen" or "windowed".
@@ -34,6 +37,7 @@ impl Settings {
         Settings {
             ui_language: "en".to_string(),
             game_language: "en".to_string(),
+            game_resolution: "auto".to_string(),
             game_folder: String::new(),
             screen_mode: "fullscreen".to_string(),
             screen_scale: "fit".into(),
@@ -64,6 +68,7 @@ impl Settings {
             for (key, target) in [
                 ("ui_language", &mut settings.ui_language),
                 ("game_language", &mut settings.game_language),
+                ("game_resolution", &mut settings.game_resolution),
                 ("game_folder", &mut settings.game_folder),
                 ("screen_mode", &mut settings.screen_mode),
                 ("screen_scale", &mut settings.screen_scale),
@@ -107,6 +112,7 @@ impl Settings {
             match key.trim() {
                 "ui_language" => settings.ui_language = value.to_string(),
                 "game_language" => settings.game_language = value.to_string(),
+                "game_resolution" => settings.game_resolution = value.to_string(),
                 "game_folder" => settings.game_folder = value.to_string(),
                 "screen_mode" => settings.screen_mode = value.to_string(),
                 "screen_scale" => settings.screen_scale = value.to_string(),
@@ -142,9 +148,10 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_resolution = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
+            toml_string(&self.game_resolution),
             toml_string(&self.game_folder),
             toml_string(&self.screen_mode),
             toml_string(&self.screen_scale),
@@ -224,6 +231,7 @@ mod tests {
         let settings = Settings {
             ui_language: "it".to_string(),
             game_language: "German".to_string(),
+            game_resolution: "1024x768".to_string(),
             game_folder: "C:\\Games\\Settlers 3".to_string(),
             screen_mode: "windowed".into(),
             screen_scale: "stretch".into(),
@@ -245,6 +253,7 @@ mod tests {
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.game_language, "German");
+        assert_eq!(read.game_resolution, "1024x768");
         assert_eq!(read.screen_mode, "windowed");
         assert_eq!(read.screen_scale, "stretch");
         assert_eq!(read.screen_filter, "smooth");
@@ -273,6 +282,7 @@ mod tests {
         assert_eq!(read.screen_mode, "fullscreen");
         assert_eq!(read.screen_scale, "fit");
         assert_eq!(read.screen_filter, "sharp");
+        assert_eq!(read.game_resolution, "auto");
         assert_eq!(read.audio_volume, 100);
         assert!(!read.audio_muted);
         assert!(!read.gamepad_enabled);

@@ -11,6 +11,7 @@ mod audio;
 mod bench;
 mod config;
 mod copy;
+mod game_menu;
 mod gamepad;
 mod gui;
 mod home;
@@ -308,6 +309,7 @@ fn start(
         .current_dir(&game.root)
         .env("RECOMP_DATA_DIR", data_dir)
         .env("TRIVARDA_GAME_LANGUAGE", &settings.game_language)
+        .env("TRIVARDA_GAME_RESOLUTION", &settings.game_resolution)
         .env("RECOMP_AUDIO_VOLUME", settings.effective_audio_volume().to_string())
         .status()
         .map_err(|error| error.to_string())?;

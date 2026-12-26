@@ -14,6 +14,7 @@ use eframe::egui;
 
 use crate::config;
 use crate::copy;
+use crate::game_menu;
 use crate::i18n;
 use crate::setup;
 use crate::toolchain;
@@ -54,6 +55,24 @@ fn pointer_at_corner(pos: Option<egui::Pos2>, origin: egui::Pos2) -> bool {
     pos.is_some_and(|pos| pos.x - origin.x < 300.0 && pos.y - origin.y < 110.0)
 }
 
+/// The languages of the game: the name the runtime knows and the key of
+/// the word for the player.
+const GAME_LANGUAGES: [(&str, &str); 6] = [
+    ("English", "lang_english"),
+    ("German", "lang_german"),
+    ("French", "lang_french"),
+    ("Italian", "lang_italian"),
+    ("Spanish", "lang_spanish"),
+    ("Polish", "lang_polish"),
+];
+/// The modes of the screen of the game: the mode the game starts with and
+/// the key of the word for the player.
+const GAME_RESOLUTIONS: [(&str, &str); 4] = [
+    ("auto", "resolution_auto"),
+    ("640x480", "resolution_640x480"),
+    ("800x600", "resolution_800x600"),
+    ("1024x768", "resolution_1024x768"),
+];
 /// What the work in the background sends to the window.
 enum Message {
     Log(String),
@@ -77,6 +96,8 @@ struct Game {
     frame_seq: u64,
     /// Reusable buffer holding the latest raw frame copied from `frame_shm`.
     frame_buf: Vec<u8>,
+    /// The free place of the menu of the game, in the pixels of the game.
+    menu_slot: Option<egui::Rect>,
     /// Where the mouse was the last time.
     mouse: (i32, i32),
     mouse_down: [bool; 3],
@@ -200,14 +221,6 @@ fn game_rect(
         egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
     );
     (rect, scale.max(0.0001))
-}
-
-fn options_button_rect(game: egui::Rect) -> egui::Rect {
-    let width = game.width().min(104.0);
-    let height = game.height().min(28.0);
-    let right = game.right() - ((game.width() - width) / 2.0).clamp(0.0, 8.0);
-    let top = game.top() + ((game.height() - height) / 2.0).clamp(0.0, 8.0);
-    egui::Rect::from_min_size(egui::pos2(right - width, top), egui::vec2(width, height))
 }
 
 #[cfg(test)]
@@ -797,6 +810,7 @@ impl Launcher {
             .current_dir(&game.root)
             .env("RECOMP_DATA_DIR", &self.data_dir)
             .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
+            .env("TRIVARDA_GAME_RESOLUTION", &self.settings.game_resolution)
             .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -839,6 +853,7 @@ impl Launcher {
             frame_shm,
             frame_seq: 0,
             frame_buf: Vec::new(),
+            menu_slot: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -893,12 +908,21 @@ impl Launcher {
             });
             ui.end_row();
             ui.label(tr("game_language"));
-            ui.horizontal(|ui| {
-                if ui.selectable_label(self.settings.game_language != "it", "English").clicked() {
-                    self.settings.game_language = "en".into();
-                    changed = true;
+            ui.horizontal_wrapped(|ui| {
+                for (name, key) in GAME_LANGUAGES {
+                    changed |= ui
+                        .selectable_value(&mut self.settings.game_language, name.to_string(), tr(key))
+                        .changed();
                 }
-                changed |= ui.selectable_value(&mut self.settings.game_language, "it".into(), "Italiano").changed();
+            });
+            ui.end_row();
+            ui.label(tr("game_resolution"));
+            ui.horizontal_wrapped(|ui| {
+                for (value, key) in GAME_RESOLUTIONS {
+                    changed |= ui
+                        .selectable_value(&mut self.settings.game_resolution, value.to_string(), tr(key))
+                        .changed();
+                }
             });
             ui.end_row();
             ui.label(tr("screen_mode"));
@@ -1054,6 +1078,7 @@ impl Launcher {
         let back_label = tr("gui_back");
         let mut stop = false;
         let mut back = false;
+        let mut options = false;
         let mut blocked = self.game_options;
 
         // When the game stops, the launcher comes back.
@@ -1100,7 +1125,9 @@ impl Launcher {
             }
         }
         if let Some((image, size, seq, stamp)) = fresh_frame {
+            let slot = game_menu::free_slot(&image);
             if let Some(game) = self.game.as_mut() {
+                game.menu_slot = slot;
                 if let Some(texture) = &mut game.texture {
                     texture.set(image, filter);
                 } else {
@@ -1132,6 +1159,9 @@ impl Launcher {
                         if ui.button(back_label.clone()).clicked() {
                             back = true;
                         }
+                        if ui.button(tr("game_options")).clicked() {
+                            options = true;
+                        }
                         if let Some(logo) = &self.logo {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 show_logo(ui, logo, egui::vec2(74.0, 40.0));
@@ -1141,6 +1171,12 @@ impl Launcher {
                 });
         }
 
+        if options {
+            self.game_options = true;
+            blocked = true;
+        }
+        let option_label = game_menu::option_word(&self.settings.game_language).to_string();
+        let menu_slot = self.game.as_ref().and_then(|game| game.menu_slot);
         let mut picture_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::ZERO);
         let mut scale = 1.0f32;
         let mut dimensions = (0usize, 0usize);
@@ -1211,13 +1247,22 @@ impl Launcher {
                         );
                     }
                 }
-                if !self.fullscreen {
-                    let control = options_button_rect(rect);
-                    if ui.put(control, egui::Button::new(tr("game_options"))).clicked() {
+                if let Some(slot) = menu_slot {
+                    let across = picture_rect.width() / dimensions.0 as f32;
+                    let down = picture_rect.height() / dimensions.1 as f32;
+                    let button = egui::Rect::from_min_max(
+                        picture_rect.min + egui::vec2(slot.min.x * across, slot.min.y * down),
+                        picture_rect.min + egui::vec2(slot.max.x * across, slot.max.y * down),
+                    );
+                    game_menu::draw(ui.painter(), button, &option_label, 12.0 * down);
+                    if ui
+                        .interact(button, ui.id().with("game-menu-options"), egui::Sense::click())
+                        .clicked()
+                    {
                         self.game_options = true;
                         blocked = true;
                     }
-                    controls.push(control);
+                    controls.push(button);
                 }
                 painted = true;
             });
@@ -1790,7 +1835,7 @@ mod tests {
     #[test]
     fn in_game_options_capture_clicks_without_stranding_guest_buttons() {
         let game = egui::Rect::from_min_size(egui::pos2(16.0, 48.0), egui::vec2(800.0, 600.0));
-        let options = options_button_rect(game);
+        let options = egui::Rect::from_min_size(egui::pos2(300.0, 300.0), egui::vec2(80.0, 24.0));
         let point = options.center();
         assert!(game.contains(point));
         assert!(!send_game_button(game, options, false, point, true, false));
@@ -1822,6 +1867,7 @@ mod tests {
             frame_shm: None,
             frame_seq: 0,
             frame_buf: Vec::new(),
+            menu_slot: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -1913,6 +1959,7 @@ mod tests {
             frame_shm: None,
             frame_seq: 0,
             frame_buf: Vec::new(),
+            menu_slot: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -2060,6 +2107,7 @@ mod tests {
             frame_shm: None,
             frame_seq: 0,
             frame_buf: Vec::new(),
+            menu_slot: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],

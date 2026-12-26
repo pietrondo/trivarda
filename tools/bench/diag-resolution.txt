@@ -1,0 +1,16 @@
+timeout 40s
+wait 2f
+wait 350ms
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 100ms
+screenshot a
+wait 3s
+screenshot b
+wait 5s
+screenshot last
+quit

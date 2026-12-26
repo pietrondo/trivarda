@@ -30,15 +30,44 @@ const ROOTS: &[(u32, &str)] = &[
 /// The key of the game, with the settings it reads.
 const GAME_KEY: &str = "HKEY_LOCAL_MACHINE\\Software\\BlueByte\\Siedler3\\1.0";
 
+/// The mode of the screen the game starts with.
+///
+/// The game knows three modes: 640x480, 800x600 and 1024x768, and reads
+/// the number of the one it wants in the value Resolution of the registry.
+/// The launcher can ask for one of them with the variable
+/// TRIVARDA_GAME_RESOLUTION; zero leaves the choice to the game, which
+/// starts with the mode of 800x600.
+///
+/// The numbers are the ones the game counts with, measured on it: one
+/// gives the mode of 800x600, two the mode of 1024x768 (the widest the
+/// game has, with its own pictures) and three the mode of 640x480.
+pub fn resolution_setting() -> u32 {
+    resolution_number(&std::env::var("TRIVARDA_GAME_RESOLUTION").unwrap_or_default())
+}
+
+/// The number the game counts the modes with.
+pub fn resolution_number(mode: &str) -> u32 {
+    match mode.trim().to_lowercase().as_str() {
+        "640x480" => 3,
+        "800x600" => 1,
+        "1024x768" => 2,
+        _ => 0,
+    }
+}
 /// The number the game knows a language by.
 ///
 /// The game keeps the texts of every language in the same file of the
 /// pictures (GFX\\Siedler3_09.dat) and picks the block of the one the
-/// registry names. Nine is English, the language of the copy of GOG,
-/// and sixteen is Italian.
+/// registry names. The numbers are the ones of Windows: seven is German,
+/// nine English, ten Spanish, twelve French, sixteen Italian and
+/// thirty-one Polish.
 pub fn language_id(language: &str) -> u32 {
-    match language {
-        "it" => 16,
+    match language.trim().to_lowercase().as_str() {
+        "german" | "de" => 7,
+        "spanish" | "es" => 10,
+        "french" | "fr" => 12,
+        "italian" | "it" => 16,
+        "polish" | "pl" => 31,
         _ => 9,
     }
 }
@@ -120,7 +149,7 @@ impl Registry {
             ("SingleNumber", Value::text("")),
             ("SerialNumber", Value::text("")),
             ("Font", Value::text("MS Sans Serif")),
-            ("Resolution", Value::number(0)),
+            ("Resolution", Value::number(resolution_setting())),
             ("NoAlpha", Value::number(0)),
             ("NoFlip", Value::number(0)),
             ("FogSpeed", Value::number(1)),
@@ -394,6 +423,16 @@ mod tests {
         assert_eq!(language_id("en"), 9);
         assert_eq!(language_id("it"), 16);
         assert_eq!(language_id(""), 9);
+        // The other languages of the copy of GOG.
+        assert_eq!(language_id("German"), 7);
+        assert_eq!(language_id("Spanish"), 10);
+        assert_eq!(language_id("French"), 12);
+        assert_eq!(language_id("Polish"), 31);
+        // The modes of the screen: the numbers the game counts with.
+        assert_eq!(resolution_number("640x480"), 3);
+        assert_eq!(resolution_number("800x600"), 1);
+        assert_eq!(resolution_number("1024x768"), 2);
+        assert_eq!(resolution_number(""), 0);
         for (language, id) in [("en", 9u32), ("it", 16)] {
             let mut registry = Registry::with_language(language);
             let handle = registry
