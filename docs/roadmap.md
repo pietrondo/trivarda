@@ -90,7 +90,7 @@ that is being worked on comes first.
 - [x] The files of the game: the runtime opens them, reads them and
       writes them, with the folder of the game as the reads and the data
       folder as the writes.
-- [ ] The formats of the files of the game: the pictures in `GFX`, the maps
+- [x] The formats of the files of the game: the pictures in `GFX`, the maps
       and the data in `S3` and `S3QOTA`.
 - [ ] The campaigns of *The Settlers III* and of *Quest of the Amazons* from
       the beginning to the end.
@@ -3097,3 +3097,38 @@ that is not translated: the report of the last run says `not translated:
      game traces its commands of MCI (MCI: %i %s), so the next run of the
      bench says which commands it sends and whether the device answers
      them; the bead 3vub.28 asks for that run.
+
+116. The formats of the files of the game are written down in
+     docs/formats.md, with a checker that proves them: the item is
+     closed. The pictures of GFX are 92 files with a header of 96 bytes:
+     the magic 267012, twelve fields that are the same in every file, the
+     width (31744 or 63488), the height (992 or 2016), the number of the
+     set (31), the size of the file, five pointers inside the file, the
+     offset of the index and the constant 6404. The suffix of the name
+     carries the width, the height and the number in hexadecimal
+     (7c003e01f, f8007e01f), so the game can ask for the set of the
+     resolution it wants: 91 files of the 92 follow the rule. One file of
+     GFX is not a container at all: the file GFX/Siedler3_18.f8007e01f.dat
+     is a 32 bit program (MZ, PE, five sections), and the game names its
+     path among the other GFX names, so a loader has to look at the magic
+     before it reads the file.
+     The sounds are two files with a header of 28 bytes and the magic
+     70980; the index that starts at 28 is a list of numbers whose
+     meaning is not known yet. The maps are 250 files: four bytes that
+     change in every file, the version (10 in 214 files, 11 in 36) and
+     another number; the body has 5.7 to 7.7 bits of entropy per byte,
+     it is neither text nor a zlib stream (the copy of the game has zlib
+     1.1.3 inside and no stream was found in the body of any of the 250
+     maps), and the game checks the checksum of the map ("DLG: Invalid
+     map checksum. Map: %x  Expected: %x"). The voices are RIFF/WAVE,
+     one channel, 22050 Hz, 16 bits; the films are RIFF/AVI with hdrl,
+     movi and idx1; the music is 13 Ogg tracks that the shim of the GOG
+     (_inmm.dll) reads and that the runtime answers by itself.
+     The checker (tools/check-formats.py) reads a copy of the game and
+     checks these rules: it prints one line per family of files and fails
+     when a rule does not hold. Nothing of the game is copied out of the
+     copy: only its structure is written down.
+     What is not done: the body of the pictures, the pictures themselves
+     and the body of the maps are not decoded. The loader of the game is
+     the source to read for them, with REA, when the machine is free;
+     they are also what the HD pictures need (bead 3vub.26).
