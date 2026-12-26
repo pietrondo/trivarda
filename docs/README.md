@@ -11,6 +11,7 @@ changes, the text where it stands is replaced, never added to with a date.
 | [improvements.md](improvements.md) | what a 2026 version can be: picture, sound, speed, texts |
 | [compatibility.md](compatibility.md) | the launcher ecosystems a recomp can plug into |
 | [gog.md](gog.md) | the GOG release: its files, its versions, its languages |
+| [antivirus.md](antivirus.md) | when the antivirus marks the release, and what to do |
 | [languages.md](languages.md) | the languages of the launcher and of the game |
 | [recomplauncher.md](recomplauncher.md) | the file that lets RecompLauncher set the game up |
 | [development.md](development.md) | how to build and how to work on it |

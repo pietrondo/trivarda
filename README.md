@@ -174,6 +174,18 @@ find. The [roadmap](docs/roadmap.md) says what is still open, and the
 [translation report](docs/roadmap.md#how-far-the-translation-gets) says
 how far the translation gets with the current build.
 
+## If your antivirus warns
+
+Some antivirus programs mark the Linux AppImage of a release with the
+machine learning of Microsoft Defender (Trojan:Script/Wacatac.C!ml). It
+is a false positive: the AppImage is the self-extracting folder of the
+launcher, built by the workflow of the release, and it holds no file of
+the game. The tarball of the same release has the same launcher without
+the self-extracting part and is not marked. Check the digest of the file
+against the checksums of the release before you run it, and
+[docs/antivirus.md](docs/antivirus.md) says how to report the false
+positive.
+
 ## The test bench
 
 The translated game also runs headless from a script of input, without
@@ -310,6 +322,8 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/formats.md](docs/formats.md): the files of the game: the pictures, the maps, the voices
 - [docs/graphics.md](docs/graphics.md): the picture of the game, and what
   can be done with it
+- [docs/antivirus.md](docs/antivirus.md): when the antivirus marks the release, and
+  what to do about it
 - [docs/improvements.md](docs/improvements.md): what a 2026 version can be,
   for the picture, the sound, the speed and the texts
 - [docs/compatibility.md](docs/compatibility.md): the launcher ecosystems a
