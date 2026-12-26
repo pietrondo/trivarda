@@ -51,6 +51,8 @@ pub struct Music {
     notify: bool,
     /// The tracks that wait to be played.
     queue: Arc<Mutex<VecDeque<u32>>>,
+    /// The tracks that the last command of the game asked to play.
+    range: Arc<Mutex<(u32, u32)>>,
     /// The voice of the mixer that plays the music.
     voice: Arc<Mutex<Option<usize>>>,
     /// The track that plays now.
@@ -59,6 +61,10 @@ pub struct Music {
     stop: Arc<AtomicBool>,
     /// The music is over and the window has to hear it.
     finished: Arc<AtomicBool>,
+    /// The game stopped the music: the window hears nothing.
+    cancelled: Arc<AtomicBool>,
+    /// The music waits.
+    paused_flag: Arc<AtomicBool>,
     /// The thread that plays the tracks.
     worker: Option<JoinHandle<()>>,
     /// The mixer of the game.
@@ -75,10 +81,13 @@ impl Music {
             notify_window: 0,
             notify: false,
             queue: Arc::new(Mutex::new(VecDeque::new())),
+            range: Arc::new(Mutex::new((0, 0))),
             voice: Arc::new(Mutex::new(None)),
             current: Arc::new(AtomicU32::new(0)),
             stop: Arc::new(AtomicBool::new(false)),
             finished: Arc::new(AtomicBool::new(false)),
+            cancelled: Arc::new(AtomicBool::new(false)),
+            paused_flag: Arc::new(AtomicBool::new(false)),
             worker: None,
             mixer: None,
         }
@@ -90,35 +99,42 @@ impl Music {
         let Some(folder) = crate::data_dir() else {
             return Vec::new();
         };
-        let folder = folder.join(MUSIC_FOLDER);
-        let Ok(entries) = std::fs::read_dir(&folder) else {
-            return Vec::new();
-        };
-        let mut found: Vec<(u32, PathBuf)> = Vec::new();
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            let Some(number) = name
-                .strip_prefix("Track")
-                .and_then(|rest| rest.strip_suffix(".pcm"))
-                .and_then(|digits| digits.parse::<u32>().ok())
-            else {
-                continue;
-            };
-            found.push((number, path));
-        }
-        found.sort_by_key(|(number, _)| *number);
-        // The last track of the CD is the highest number: the tracks that are
-        // missing are the ones the copy of the game does not have.
-        let count = found.last().map(|(number, _)| *number).unwrap_or(0);
-        let mut tracks: Vec<Option<PathBuf>> = vec![None; count as usize];
-        for (number, path) in found {
-            tracks[(number - 1) as usize] = Some(path);
-        }
-        tracks
+        tracks_in(&folder.join(MUSIC_FOLDER))
     }
+}
+
+/// The tracks of the music that are in a folder.
+///
+/// The tracks are numbered by the name of their file, the number that the
+/// game uses for the CD: the last track of the CD is the highest number of
+/// the files, and the tracks that are missing are the ones the copy of the
+/// game does not have.
+fn tracks_in(folder: &std::path::Path) -> Vec<Option<PathBuf>> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(u32, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(number) = name
+            .strip_prefix("Track")
+            .and_then(|rest| rest.strip_suffix(".pcm"))
+            .and_then(|digits| digits.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        found.push((number, path));
+    }
+    found.sort_by_key(|(number, _)| *number);
+    let count = found.last().map(|(number, _)| *number).unwrap_or(0);
+    let mut tracks: Vec<Option<PathBuf>> = vec![None; count as usize];
+    for (number, path) in found {
+        tracks[(number - 1) as usize] = Some(path);
+    }
+    tracks
 }
 
 impl Drop for Music {
@@ -197,14 +213,15 @@ fn play(cpu: &mut Cpu, words: &[String]) -> u32 {
     }
     cpu.music.notify = words.iter().any(|word| word == "notify");
     cpu.music.finished.store(false, Ordering::Release);
+    cpu.music.cancelled.store(false, Ordering::Release);
     {
         let Ok(mut queue) = cpu.music.queue.lock() else {
             return MCIERR_INVALID_PARAMETER;
         };
         queue.clear();
-        for number in from..=to {
-            queue.push_back(number);
-        }
+    }
+    if let Ok(mut range) = cpu.music.range.lock() {
+        *range = (from, to);
     }
     cpu.music.playing = true;
     cpu.music.paused = false;
@@ -214,6 +231,7 @@ fn play(cpu: &mut Cpu, words: &[String]) -> u32 {
 
 /// Stops the music.
 fn stop(cpu: &mut Cpu) -> u32 {
+    cpu.music.cancelled.store(true, Ordering::Release);
     if let Ok(mut queue) = cpu.music.queue.lock() {
         queue.clear();
     }
@@ -237,6 +255,15 @@ fn pause(cpu: &mut Cpu) -> u32 {
         return MCIERR_DEVICE_NOT_OPEN;
     }
     cpu.music.paused = true;
+    cpu.music.paused_flag.store(true, Ordering::Release);
+    // The music waits where it is.
+    if let Some(voice) = voice_of(cpu) {
+        if let Some(mixer) = cpu.music.mixer.clone() {
+            if let Ok(mut state) = mixer.lock() {
+                state.stop(voice);
+            }
+        }
+    }
     MCI_NO_ERROR
 }
 
@@ -246,7 +273,23 @@ fn resume(cpu: &mut Cpu) -> u32 {
         return MCIERR_DEVICE_NOT_OPEN;
     }
     cpu.music.paused = false;
+    cpu.music.paused_flag.store(false, Ordering::Release);
+    // The music goes on from the place it stopped at.
+    if let Some(voice) = voice_of(cpu) {
+        if let Some(mixer) = cpu.music.mixer.clone() {
+            if let Ok(mut state) = mixer.lock() {
+                let (bytes, _) = state.cursors(voice);
+                state.set_position(voice, bytes);
+                state.play(voice, false);
+            }
+        }
+    }
     MCI_NO_ERROR
+}
+
+/// The voice of the mixer that plays the music.
+fn voice_of(cpu: &Cpu) -> Option<usize> {
+    cpu.music.voice.lock().ok().and_then(|slot| *slot)
 }
 
 /// Goes to a place of the music, in milliseconds.
@@ -379,13 +422,29 @@ fn start_worker(cpu: &mut Cpu) {
     };
     let tracks = cpu.music.tracks.clone();
     let queue = Arc::clone(&cpu.music.queue);
+    let range = Arc::clone(&cpu.music.range);
     let voice = Arc::clone(&cpu.music.voice);
     let current = Arc::clone(&cpu.music.current);
     let stop = Arc::clone(&cpu.music.stop);
     let finished = Arc::clone(&cpu.music.finished);
+    let cancelled = Arc::clone(&cpu.music.cancelled);
+    let paused = Arc::clone(&cpu.music.paused_flag);
     cpu.music.worker = std::thread::Builder::new()
         .name("s3-music".to_string())
-        .spawn(move || worker(tracks, queue, voice, current, mixer, stop, finished))
+        .spawn(move || {
+            worker(
+                tracks,
+                queue,
+                range,
+                voice,
+                current,
+                mixer,
+                stop,
+                finished,
+                cancelled,
+                paused,
+            )
+        })
         .ok();
 }
 
@@ -393,15 +452,34 @@ fn start_worker(cpu: &mut Cpu) {
 fn worker(
     tracks: Vec<Option<PathBuf>>,
     queue: Arc<Mutex<VecDeque<u32>>>,
+    range: Arc<Mutex<(u32, u32)>>,
     voice: Arc<Mutex<Option<usize>>>,
     current: Arc<AtomicU32>,
     mixer: Arc<Mutex<MixerState>>,
     stop: Arc<AtomicBool>,
     finished: Arc<AtomicBool>,
+    cancelled: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
 ) {
     while !stop.load(Ordering::Acquire) {
         let next = queue.lock().ok().and_then(|mut queue| queue.pop_front());
         let Some(number) = next else {
+            // The game asked for other tracks: they wait their turn.
+            let asked = range.lock().ok().map(|mut range| {
+                let (from, to) = *range;
+                *range = (0, 0);
+                (from, to)
+            });
+            if let Some((from, to)) = asked {
+                if from > 0 {
+                    if let Ok(mut queue) = queue.lock() {
+                        for number in from..=to {
+                            queue.push_back(number);
+                        }
+                    }
+                    continue;
+                }
+            }
             std::thread::sleep(Duration::from_millis(20));
             continue;
         };
@@ -428,10 +506,16 @@ fn worker(
                 .lock()
                 .map(|state| state.voice_playing(id))
                 .unwrap_or(false);
-            if !playing {
-                break;
+            if playing {
+                std::thread::sleep(Duration::from_millis(20));
+                continue;
             }
-            std::thread::sleep(Duration::from_millis(20));
+            // The voice is still: the music waits, or the track is over.
+            if paused.load(Ordering::Acquire) {
+                std::thread::sleep(Duration::from_millis(20));
+                continue;
+            }
+            break;
         }
         if let Ok(mut state) = mixer.lock() {
             state.stop(id);
@@ -440,7 +524,7 @@ fn worker(
             *slot = None;
         }
         let empty = queue.lock().map(|queue| queue.is_empty()).unwrap_or(true);
-        if empty {
+        if empty && !cancelled.load(Ordering::Acquire) {
             finished.store(true, Ordering::Release);
         }
     }
@@ -513,26 +597,20 @@ mod tests {
     #[test]
     fn the_commands_of_the_cd_are_answered() {
         let root = folder_with_tracks("commands");
-        std::env::set_var("RECOMP_DATA_DIR", &root);
         let mut cpu = cpu();
         assert_eq!(send_string(&mut cpu, "open cdaudio", 0, 0), MCI_NO_ERROR);
+        // The device finds the tracks of the copy of the game: the test
+        // gives them to it.
+        cpu.music.tracks = tracks_in(&root.join(MUSIC_FOLDER));
         assert_eq!(
             send_string(&mut cpu, "play cdaudio from 2 to 3 notify", 0, 0),
             MCI_NO_ERROR
         );
-        let queued = cpu
-            .music
-            .queue
-            .lock()
-            .unwrap()
-            .iter()
-            .copied()
-            .collect::<Vec<u32>>();
-        assert_eq!(queued, vec![2, 3]);
+        let asked = *cpu.music.range.lock().unwrap();
+        assert_eq!(asked, (2, 3));
         assert!(cpu.music.notify);
         assert_eq!(send_string(&mut cpu, "stop cdaudio", 0, 0), MCI_NO_ERROR);
         assert!(cpu.music.queue.lock().unwrap().is_empty());
-        std::env::remove_var("RECOMP_DATA_DIR");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -546,32 +624,28 @@ mod tests {
     #[test]
     fn the_tracks_of_the_music_are_the_files_of_the_data_folder() {
         let root = folder_with_tracks("tracks");
-        std::env::set_var("RECOMP_DATA_DIR", &root);
-        let mut cpu = cpu();
-        assert_eq!(send_string(&mut cpu, "open cdaudio", 0, 0), MCI_NO_ERROR);
+        let tracks = tracks_in(&root.join(MUSIC_FOLDER));
         // The last track of the CD is the highest number: the track 1 is
         // missing, the way the copy of the GOG has it.
-        assert_eq!(cpu.music.tracks.len(), 3);
-        assert!(cpu.music.tracks[0].is_none());
-        assert!(cpu.music.tracks[1].is_some());
-        assert!(cpu.music.tracks[2].is_some());
-        std::env::remove_var("RECOMP_DATA_DIR");
+        assert_eq!(tracks.len(), 3);
+        assert!(tracks[0].is_none());
+        assert!(tracks[1].is_some());
+        assert!(tracks[2].is_some());
         std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
     fn the_status_of_the_cd_tells_the_number_of_the_tracks() {
         let root = folder_with_tracks("status");
-        std::env::set_var("RECOMP_DATA_DIR", &root);
         let mut cpu = cpu();
-        send_string(&mut cpu, "open cdaudio", 0, 0);
+        cpu.music.tracks = tracks_in(&root.join(MUSIC_FOLDER));
+        cpu.music.open = true;
         let buffer = cpu.mem.alloc(64);
         assert_eq!(
             send_string(&mut cpu, "status cdaudio number of tracks", buffer, 64),
             MCI_NO_ERROR
         );
         assert_eq!(cpu.mem.read_cstr(buffer, 64), "3");
-        std::env::remove_var("RECOMP_DATA_DIR");
         std::fs::remove_dir_all(&root).ok();
     }
 
