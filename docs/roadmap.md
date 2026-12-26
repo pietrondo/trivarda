@@ -123,10 +123,14 @@ the community and the other recomps do are in
       Other builds keep the bitmap fallback.
 - [ ] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window.
-- [ ] The modes of the game: 640x480, 800x600 and 1024x768.
+- [ ] The modes of the game: 640x480, 800x600 and 1024x768, and the
+      16:9 of the widescreen (bead pietr-3vub.25).
 - [ ] The widescreen modes, by changing the resolution the game believes
-      it has while it is translated.
+      it has while it is translated (bead pietr-3vub.25).
 - [ ] The side panel and the small map grow with the screen.
+- [ ] The images of the game, derived and enlarged on the machine of the
+      player, never in the repository or in a release (bead
+      pietr-3vub.26).
 - [ ] The surface goes to the graphics card, so the scaling is free.
 - [ ] The Miles sound system, translated like the rest.
 
