@@ -92,6 +92,46 @@ scaling when source/destination sizes differ), and `BltFast`
 (`DDBLTFAST_SRCCOLORKEY`). Live traces of menu and tutorial paths are
 recorded in `docs/roadmap.md` entry 95.
 
+## What the game believes its resolution is
+
+The game of 1998 has three resolutions and a table of numbers for each of
+them. The table is in FUN_004c7490 (S3.EXE, read with rea and Ghidra
+12.1.2): it takes the index of the chosen item and writes the globals of
+the layout.
+
+| Mode | Screen | World area | Side panel | Minimap |
+|---|---|---|---|---|
+| 1 | 640x480 | 504 | 136 | 128 |
+| 2 | 800x600 | 624 | 176 | 160 |
+| 3 | 1024x768 | 808 | 216 | 208 |
+
+The width of the screen is DAT_00730f0c, the height is DAT_00730f10,
+the width of the world area is DAT_00730f18, the side panel is
+DAT_00730f24, the minimap is DAT_00730f28 and the right edge of the
+world area is DAT_00730f20.
+
+The switch to the screen of the game is FUN_0042ce90: it reads the
+current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the
+mode asked is not the current one, sends the message 0x804 to the window
+of the game. The message carries the index of the mode and not its size:
+2 for 1024, 1 for 800, 0 for 640.
+
+The layout follows the globals: the world area starts at the side panel
+and ends at DAT_00730f20, the minimap is centred with DAT_00730f28, and
+the mouse is clamped to the width and the height of the screen. The
+index of the mode (DAT_00730f08) is the index of the tables of the
+animations of that mode.
+
+### The 16:9
+
+A fourth mode needs a fourth branch of the table (the width 1280, the
+height 720, the side panel, the minimap and the other numbers), a
+fourth value of the message 0x804 and a way to reach it (the cycle with
+F1 or the item of the menu). The game is translated to Rust, so the
+branch is ours to write in the translated code; the runtime already
+declares 1280x720 when RECOMP_WIDESCREEN is set
+(`crates/s3-runtime/src/ddraw.rs`, modes()).
+
 ## What the community did
 
 Two projects patch the original program, and both show what is possible:

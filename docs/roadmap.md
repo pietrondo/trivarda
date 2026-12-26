@@ -3157,3 +3157,51 @@ that is not translated: the report of the last run says `not translated:
      barracks), the music of the game has not been heard yet (the bead
      3vub.28 asks for that run) and the output of the sound on Linux has
      not been run, because there is no Linux here.
+
+118. Where the game decides its resolution is read (rea and Ghidra 12.1.2
+     on S3.EXE, sha256
+     00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b):
+     the table of the modes is FUN_004c7490, the switch of the screen is
+     FUN_0042ce90 and the caller is FUN_004b26c0.
+     The table takes the index of the chosen item (the item of the menu
+     at +0xa0) and writes the globals of the layout: the index of the
+     mode (DAT_00730f08), the width of the screen (DAT_00730f0c), the
+     height (DAT_00730f10), the depth of the pixels (DAT_00730f14,
+     always 16), the width of the world area (DAT_00730f18), the side
+     panel (DAT_00730f24), the minimap (DAT_00730f28) and eight more
+     numbers that go with them. The three modes are:
+     640x480 (world area 504, panel 136, minimap 128), 800x600 (624,
+     176, 160) and 1024x768 (808, 216, 208).
+     The switch reads the current mode (FUN_005bed70), writes the string
+     "GFX: Old display mode: %ux%ux%u" and, when the mode asked is not
+     the current one, sends the message 0x804 to the window of the game:
+     the message carries the index of the mode and not its size (2 for
+     1024, 1 for 800, 0 for 640). So a fourth mode needs a fourth value
+     of that message, not only a fourth branch of the table.
+     The layout follows the globals: the world area starts at the side
+     panel and ends at DAT_00730f20, the minimap is centred with
+     DAT_00730f28, the mouse is clamped to the width and the height, and
+     the index of the mode is the index of the tables of the animations
+     (FUN_005faaf0 with 0x40001 and 0x40003).
+     This is the first step of the lever A (bead 3vub.25): the branch of
+     the 16:9 goes in the translated code, because the game is Rust now,
+     and the runtime already declares 1280x720 when RECOMP_WIDESCREEN is
+     set (crates/s3-runtime/src/ddraw.rs, modes()).
+     For the lever C (bead 3vub.26) the path of the pictures is read
+     too: the folder GFX is scanned with FindFirstFileA and the pattern
+     "siedler3_??.dat" (FUN_005f6a10 and FUN_005f6c3d, the name is
+     built from the format "siedler3_"), the files are detached from the
+     medium when the game runs from a CD ("GFX: Preparing DAT files for
+     detach", FUN_005f6fd0, which also names the two files that the
+     game copies by hand, Gfx\Siedler3_18.f8007e01f.dat and
+     Gfx\Siedler3_60.f8007e01f.dat), and the pictures are loaded as
+     animations ("GFX: Animation not found", "GFX: Invalid Animation",
+     the color indexed animations and the shadow animations). The read
+     of the file goes through the calls of the runtime, so a derived
+     picture can be served at the source: what is still missing is the
+     parser of the container, to rebuild it with the bigger pictures
+     (bead 3vub.29).
+     The scripts of the bench (tools/bench/diag-video.txt) and the traces
+     are in target/bench/audit: rea-display-mode.txt,
+     rea-resolution-menu.txt, rea-mode-switcher.txt, rea-gfx-detach.txt,
+     rea-gfx-loader.txt.
