@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The manifest says that Play opens the game and not the window of the
+  launcher (`opens`), so the box of the page of the recomp has all four
+  rows: Easy Setup, Straight to Game, Game Settings and Cloud Saves.
 - The manifest of RecompLauncher now declares where the game keeps its
   saves (`saves`), so the launcher backs them up and carries them to the
   account of the player: the cloud saves of the page of the recomp.

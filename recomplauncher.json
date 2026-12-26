@@ -30,7 +30,8 @@
   },
   "start": {
     "program": ["s3-launcher.exe", "s3-launcher", "usr/bin/s3-launcher"],
-    "args": ["play", "--game={input:game}"]
+    "args": ["play", "--game={input:game}"],
+    "opens": "game"
   },
   "config": [
     {

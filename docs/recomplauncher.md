@@ -12,7 +12,7 @@ the one of the
 |---|---|
 | `inputs` | The one input is the folder GOG installed the game in. The launcher checks that `S3.EXE` is in it |
 | `prepare` | The setup step: `s3-launcher prepare --game=...` translates the copy and builds it, with no window |
-| `start` | The game: `s3-launcher play --game=...` starts the translated game in its window |
+| `start` | The game: `s3-launcher play --game=...` starts the translated game in its window, and `opens` says that the player sees the game, not the window of the launcher |
 | `config` | The settings of the launcher, in `{data}/settings.toml`, with the folder of the copy in `game_folder` |
 | `settings` | The language of the launcher and the language of the game, in the launcher's page |
 | `folders` | The build, the saves and the logs of the player |
