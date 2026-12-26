@@ -2,6 +2,50 @@
 
 ## Unreleased
 
+## 0.1.6, 26 December 2026
+
+- What is not verified in this release: the battle at the enemy Guard Tower
+  and the final sequence of the tutorial are still open (the run v39 of the
+  bench is at the recruitment of the soldiers of the barracks). The music of
+  the game has not been heard yet: the device of MCI is in the runtime, but
+  no run of the bench has listened to a track. The audio output of Linux has
+  not been run, because there is no Linux here: the code compiles for
+  x86_64-unknown-linux-gnu and nothing more is known.
+
+- The music of the game is in the runtime: the device of MCI (open, close,
+  play, stop, pause, resume, seek, status, set and window) answers the
+  commands of the game and sends the message MM_MCINOTIFY to its window,
+  so the game waits for the end of a track the way it does with the CD. The
+  samples of a track are PCM and the game has no decoder, so the launcher
+  decodes the thirteen OGG tracks of the copy of the player with lewton
+  (MIT) when it prepares the game, and writes them in the data folder: the
+  copy of the player stays untouched. The setup takes 52 seconds more and
+  the data folder grows of 301 MB, the samples of the thirteen tracks. On
+  Linux the samples go to the sound server through paplay (PulseAudio) or
+  aplay (ALSA), with the same mixer of Windows.
+
+- The calls the game makes through a pointer have been audited: the
+  translated guest has 2,593 calls with no name (2,088 tables of methods,
+  430 of the register, 47 global variables, 50 and 25 other loads, 3 with
+  an index) and 5,939 different destinations, all of them the start of a
+  translated block, with three exceptions that no jump of the guest
+  reaches. The tool that does the audit is tools/bench/audit-calls.py.
+
+- The formats of the files of the game are written down in docs/formats.md
+  and checked by tools/check-formats.py, which reads the copy of the
+  player and fails when a rule does not hold: the header of the pictures
+  of GFX and the name that carries their size, the header of the sounds,
+  the header of the maps, the chunks of the voices and of the films and
+  the magic of the music. The bodies of the pictures and of the maps are
+  not decoded yet.
+
+- The manifest of RecompLauncher declares where the game keeps its saves
+  (`saves`), so the launcher backs them up and carries them to the account
+  of the player: the cloud saves of the page of the recomp. It also says
+  that Play opens the game and not the window of the launcher (`opens`),
+  so the box of the page of the recomp has all four rows: Easy Setup,
+  Straight to Game, Game Settings and Cloud Saves.
+
 - The manifest says that Play opens the game and not the window of the
   launcher (`opens`), so the box of the page of the recomp has all four
   rows: Easy Setup, Straight to Game, Game Settings and Cloud Saves.
