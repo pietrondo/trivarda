@@ -143,6 +143,9 @@ pub fn is_cd_audio(command: &str) -> bool {
 
 /// Runs an MCI command of the game.
 pub fn send_string(cpu: &mut Cpu, command: &str, reply: u32, reply_len: u32) -> u32 {
+    if crate::win32::trace_enabled() {
+        eprintln!("mci {command}");
+    }
     let words: Vec<String> = command
         .split_whitespace()
         .map(|word| word.to_lowercase())

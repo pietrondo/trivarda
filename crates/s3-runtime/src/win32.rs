@@ -1731,6 +1731,15 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             cpu.registry.close(args[0]);
             0
         }
+        ("kernel32.dll", "OutputDebugStringA") => {
+            // The game writes its own trace in the debug output: the bench
+            // reads it.
+            if trace_enabled() {
+                let text = cpu.mem.read_cstr(args[0], 512);
+                eprintln!("game {text}");
+            }
+            0
+        }
         ("rpcrt4.dll", "UuidToStringA") => cpu.mem.alloc_string("{00000000-0000-0000-0000-000000000000}"),
         ("_inmm.dll", "mciGetErrorStringA") => {
             if args[1] != 0 {
