@@ -6,10 +6,11 @@
 
 - The launcher is now built without the symbols: the file of the release is
   smaller and plainer, and the next release is a new file for the antivirus.
-- Microsoft Defender marks the AppImage of the release 0.1.6 with its machine
-  learning (Trojan:Script/Wacatac.C!ml): it is a false positive. The AppImage of
-  0.1.3 and 0.1.4, the tarball and the zip of 0.1.6 are not marked, and
-  docs/antivirus.md says what we checked and how to report it.
+- Microsoft Defender marks the AppImage of the releases 0.1.6 and 0.1.7 with
+  its machine learning (Trojan:Script/Wacatac.C!ml): it is a false positive. The
+  launcher alone is not marked, the tarball and the zip of 0.1.6 are not marked, and
+  the AppImage of 0.1.3 and 0.1.4 are not marked either. docs/antivirus.md says
+  what we checked and how to report it.
 - The README says plainly that the game is playable: the menu, the maps of
   the copy, the tutorial and the save games work. What is still open is the
   battle at the enemy Guard Tower, the campaigns from the beginning to the

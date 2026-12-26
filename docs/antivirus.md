@@ -12,7 +12,7 @@ detection:
 
 | Engine | Verdict |
 |---|---|
-| Microsoft Defender (Acronis, static machine learning) | Trojan:Script/Wacatac.C!ml |
+| Microsoft Defender (static machine learning) | Trojan:Script/Wacatac.C!ml |
 | the other sixty engines | nothing |
 
 The digest of the file that was scanned is
@@ -36,27 +36,38 @@ launcher only reads the copy of the player.
 
 ## What we checked
 
-Five files of the releases were looked at on VirusTotal, and the verdict
+Seven files of the releases were looked at on VirusTotal, and the verdict
 of Microsoft was read on each of them:
 
 | File | Microsoft | the other engines |
 |---|---|---|
 | AppImage 0.1.6 | Trojan:Script/Wacatac.C!ml | nothing |
+| AppImage 0.1.7 | Trojan:Script/Wacatac.C!ml | nothing |
+| the launcher alone of 0.1.7 | Undetected | nothing |
 | tarball 0.1.6 | Undetected | nothing |
 | zip for Windows 0.1.6 | Undetected | nothing |
 | AppImage 0.1.4 | Undetected | nothing |
 | AppImage 0.1.3 | Undetected | nothing |
 
-The two unpacked AppImages tell the story. The runtime of appimagetool
-(the first 64 kilobytes of the file) is the same byte for byte, the
-`AppRun` script is the same, the icon is the same and the six documents
-are the same. The only thing that differs is our launcher, which grew by
-the decoder of the OGG music.
+The checks say three things.
 
-So the container is not the cause: the AppImage of 0.1.4 is built in the
-same way and is not marked. And the binary is not the cause either: the
-launcher of 0.1.6 is the very same one that the tarball carries, and the
-tarball is not marked. What is left is the verdict on that one file.
+The launcher alone is not marked: the file that was sent is the ELF of
+the launcher taken out of the AppImage of 0.1.7, and nobody marks it.
+
+The container alone is not marked either: the AppImage of 0.1.4 and the
+AppImage of 0.1.3 are built in the same way (the runtime of appimagetool
+is the same byte for byte, the `AppRun` script is the same, the icon is
+the same) and they are not marked.
+
+So what is marked is the AppImage of the release that carries our
+launcher. The only thing that the payload of 0.1.6 and of 0.1.7 has and
+the payload of 0.1.4 does not have is the decoder of the OGG music, that
+the launcher gained for the music of the game.
+
+The symbols are not the reason: the launcher of 0.1.7 is built without
+them and is smaller than the one of 0.1.4 (26,036,120 bytes against
+30,895,632), and the AppImage of 0.1.7 is smaller than the one of 0.1.4
+too (9,946,304 bytes against 10,544,320), and it is still marked.
 
 ## The digests of the release 0.1.6
 
@@ -66,11 +77,19 @@ tarball is not marked. What is left is the verdict on that one file.
 | the-settlers-3-recomp-0.1.6-Linux-x64.tar.gz | ecca856e75916f22b524b7d45f52f87dd235a80aace38be2ccc5869ad9cf151d |
 | the-settlers-3-recomp-0.1.6-Linux-x64.AppImage | e1e92a1c1d37581e64b40f41f39105c52c2dcf9fd79b7bbe0f087d51fb1b5d7b |
 
-The release carries the same digests in the file of the checksums. To
+## The digests of the release 0.1.7
+
+| File | sha256 |
+|---|---|
+| the-settlers-3-recomp-0.1.7-Windows-x64.zip | a47b158f0d8f7628d28b2f37d349ed55e7eec8a51e712e4b41efeb70f127139b |
+| the-settlers-3-recomp-0.1.7-Linux-x64.tar.gz | 9c6a4892baa57cb062ac972ae35ed16b79da4f9aa1e0dc469190b0b4b1ed84fd |
+| the-settlers-3-recomp-0.1.7-Linux-x64.AppImage | d0a13f054f67bf168bf11964bedfac64f16c23a03277cd2f8edfd96bf9657af7 |
+
+Every release carries the same digests in the file of the checksums. To
 check the file of your machine:
 
 ```
-sha256sum the-settlers-3-recomp-0.1.6-Linux-x64.AppImage
+sha256sum the-settlers-3-recomp-0.1.7-Linux-x64.AppImage
 ```
 
 ## What to do
@@ -87,18 +106,19 @@ sha256sum the-settlers-3-recomp-0.1.6-Linux-x64.AppImage
    file is the AppImage of the release 0.1.6 of the open source project
    Trivarda, it is built by the workflow of the repository
    github.com/pietrondo/trivarda, it holds the launcher of that project
-   and no file of the game, the same launcher in the tarball and in the
-   zip for Windows is not marked, and the AppImage of the release 0.1.4,
-   built in the same way, is not marked either.
+   and no file of the game, the same launcher alone is not marked, the
+   tarball and the zip for Windows of the same release are not marked,
+   and the AppImage of the release 0.1.4, built in the same way, is not
+   marked either.
 
 ## What we changed
 
 The launcher is now built without the symbols (`strip = "symbols"` in
 Cargo.toml). The binary of the launcher goes from 31,152,136 bytes to
-17,417,216 bytes: the file of the release is smaller and plainer, and
-the release after this one is a new file, which the machine learning
-looks at for the first time.
+26,036,120 bytes and the AppImage from 10,663,104 bytes to 9,946,304:
+the file of the release is smaller and plainer. That is all the strip
+does: the AppImage of 0.1.7 is marked as the AppImage of 0.1.6 was.
 
-The verdict itself is not ours to change: it belongs to Microsoft, and
-what moves it is the report of the false positive, not the code. The
-tarball is the way out for the players who cannot wait.
+The verdict is not ours to change: it belongs to Microsoft, and what
+moves it is the report of the false positive, not the code. The tarball
+is the way out for the players who cannot wait.

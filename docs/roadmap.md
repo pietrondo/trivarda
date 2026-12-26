@@ -3205,3 +3205,39 @@ that is not translated: the report of the last run says `not translated:
      are in target/bench/audit: rea-display-mode.txt,
      rea-resolution-menu.txt, rea-mode-switcher.txt, rea-gfx-detach.txt,
      rea-gfx-loader.txt.
+
+119. The release 0.1.7 of 26 December 2026 is published on the GitHub
+     releases of the tag v0.1.7: the Windows x64 zip (7,124,479 bytes),
+     the Linux x64 tarball (9,701,399 bytes), the Linux x64 AppImage
+     (9,946,304 bytes) and the file of the checksums. The three jobs of
+     the workflow (Windows, Linux, release) ended with success.
+     The release carries the README that says the game is playable: the
+     menu of the game opens, the maps of the copy load, the tutorial runs
+     and the games save and reload. That is what RecompLauncher checks
+     before it lists a game, and it wrote to the owner that the README
+     said the game was not ready to play: the README of the repository
+     was rewritten on 26 December 2026 (commit 071d9a6), but the README
+     inside the release 0.1.6 was the old one, with the heading "What
+     remains before release" and the sentence "No first objective has
+     been completed yet".
+     The launcher of the release is built without the symbols
+     (26,036,120 bytes inside the AppImage, against 31,152,136): the
+     file is smaller and plainer for the antivirus.
+     The false positive of Microsoft Defender is still there: the
+     AppImage of the 0.1.7 is marked like the one of the 0.1.6
+     (Trojan:Script/Wacatac.C!ml). The checks on seven files say that
+     the launcher alone is not marked, that the AppImage of the 0.1.3
+     and of the 0.1.4 are not marked, and that the only thing that the
+     payload of the 0.1.6 and of the 0.1.7 has and the payload of the
+     0.1.4 does not have is the decoder of the OGG music. docs/antivirus.md
+     has the table of the checks and the text of the report to Microsoft
+     and to Acronis (bead 3vub.31).
+     While the release was built, a test of the runtime was flaky on
+     Linux: the thread that plays the tracks takes the range of the
+     command of the game and empties it, so the test that reads the
+     range read it before the thread on Windows and after the thread on
+     Ubuntu. The test does not start the thread any more (commit
+     d6efcd7).
+     What is not done: the report to Microsoft and to Acronis is the
+     owner's (bead 3vub.31), the battle at the enemy Guard Tower and the
+     music of the game are still open.
