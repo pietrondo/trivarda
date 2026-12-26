@@ -29,7 +29,7 @@ that is being worked on comes first.
       reading the pointers of the data of the program.
 - [x] The game can be read with a decompiler: Ghidra with the server of
       `rea`, that writes the pseudocode of the functions of the game.
-- [ ] The calls that the game makes through a pointer: the address is
+- [x] The calls that the game makes through a pointer: the address is
       known only when the game runs, and the translator has to find the
       function it names. The translator follows the addresses that the
       game pushes, and the handler of the exit of the C library is
@@ -3015,3 +3015,39 @@ that is not translated: the report of the last run says `not translated:
      north of it at (428,196), the spot of the 24 December at (392,59) and the
      ground south west at (380,225)), and saves the game at the battle so
      that the next run can load it and try the orders in minutes.
+
+114. The calls that the game makes through a pointer are translated: the
+     item is closed. The audit of the guest that the build of 25 December
+     2026 wrote (the sixteen parts of target/bench/data/build) counts the
+     places where the game calls without a name: 2,593 of them. 430 read
+     the address from a register, the address that the game computes while
+     it runs; the other 2,163 read it from the memory, and almost all of
+     them are the table of the methods of an object (the load of the
+     address at the offset 4n of the object, n from 0 to 32: the objects
+     of DirectDraw, DirectInput, DirectSound and DirectPlay, and the
+     objects of the game itself). The translator finds the function that
+     the pointer names in three ways. The compiler of the guest writes
+     the table of the methods of the objects of the runtime in the memory
+     of the game, so the call lands on a trampoline that the runtime
+     answers (codegen.rs:1379, ddraw.rs:180). The pointers that the data
+     of the game holds (the tables of its objects and its callbacks) are
+     read by the walk, and their functions are translated (analyze.rs:472,
+     entry 97). A pointer that the game computes while it runs lands on a
+     block of the translated code, and when the address is not the start
+     of a translated block the game stops at once, with the address and
+     the stack of the guest (unsupported_at, lib.rs:1715 of the runtime):
+     the game never runs into the void.
+     The same audit says that the 5,939 different addresses of the direct
+     calls are the start of a translated block, with three exceptions
+     (0x046354B7, 0x8B458B6C and 0xE8C5DC61): they are tables of the
+     .text that the walk reads as code, and the game never goes there.
+     The 17,492 pointers that the data of the game holds name the code:
+     17,413 of them are the start of a translated block, the other 79 name
+     the middle of a block (the padding of the functions and the tables
+     that the walk reads as code). The path of the tutorial of the run v38
+     (164,535 frames and 14,273,111 calls to the system) ends with no
+     stop of that kind: every call through a pointer of the path of the
+     game found its function. What stays open is the pointer that the
+     game computes to an address that the walk never read: it cannot be
+     known before the game runs, and there the game stops with the loud
+     error that names the address.
