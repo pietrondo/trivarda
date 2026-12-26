@@ -1,8 +1,8 @@
 # The antivirus and the releases
 
 Some antivirus programs say that the Linux AppImage of a release is a
-trojan. This page says what the file is, why the machine learning of
-Microsoft marks it and what to do about it.
+trojan. This page says what the file is, what we checked, and what to do
+about it.
 
 ## What happened
 
@@ -34,9 +34,29 @@ of appimagetool and a squashfs with the folder of the game inside.
 No file of the game is in it: the game is never shipped, and the
 launcher only reads the copy of the player.
 
-The same code, in the zip for Windows, is not marked by anybody. The
-tarball of the same release holds the same launcher without the
-self-extracting part.
+## What we checked
+
+Five files of the releases were looked at on VirusTotal, and the verdict
+of Microsoft was read on each of them:
+
+| File | Microsoft | the other engines |
+|---|---|---|
+| AppImage 0.1.6 | Trojan:Script/Wacatac.C!ml | nothing |
+| tarball 0.1.6 | Undetected | nothing |
+| zip for Windows 0.1.6 | Undetected | nothing |
+| AppImage 0.1.4 | Undetected | nothing |
+| AppImage 0.1.3 | Undetected | nothing |
+
+The two unpacked AppImages tell the story. The runtime of appimagetool
+(the first 64 kilobytes of the file) is the same byte for byte, the
+`AppRun` script is the same, the icon is the same and the six documents
+are the same. The only thing that differs is our launcher, which grew by
+the decoder of the OGG music.
+
+So the container is not the cause: the AppImage of 0.1.4 is built in the
+same way and is not marked. And the binary is not the cause either: the
+launcher of 0.1.6 is the very same one that the tarball carries, and the
+tarball is not marked. What is left is the verdict on that one file.
 
 ## The digests of the release 0.1.6
 
@@ -67,14 +87,18 @@ sha256sum the-settlers-3-recomp-0.1.6-Linux-x64.AppImage
    file is the AppImage of the release 0.1.6 of the open source project
    Trivarda, it is built by the workflow of the repository
    github.com/pietrondo/trivarda, it holds the launcher of that project
-   and no file of the game, and the same launcher in the zip for Windows
-   is not marked.
+   and no file of the game, the same launcher in the tarball and in the
+   zip for Windows is not marked, and the AppImage of the release 0.1.4,
+   built in the same way, is not marked either.
 
 ## What we changed
 
 The launcher is now built without the symbols (`strip = "symbols"` in
 Cargo.toml). The binary of the launcher goes from 31,152,136 bytes to
-17,417,216 bytes: the file of the release is smaller and plainer, which
-is what an antivirus expects to see. The verdict of the machine learning
-is decided by Microsoft and by the reputation of the file, so the release
-after this one is the one to check again.
+17,417,216 bytes: the file of the release is smaller and plainer, and
+the release after this one is a new file, which the machine learning
+looks at for the first time.
+
+The verdict itself is not ours to change: it belongs to Microsoft, and
+what moves it is the report of the false positive, not the code. The
+tarball is the way out for the players who cannot wait.
