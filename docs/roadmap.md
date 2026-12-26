@@ -2980,3 +2980,34 @@ yet are in the translation report of the data folder.
      {data}/saves) and what is still unfinished. The team of RecompLauncher
      wrote on 25 December 2026 that the listing could not go live with the
      old line, and the card of the game shows the README as it is.
+113. The run v38 of 26 December 2026 (the script with the exact dots of the
+     three Guard Towers, the arrows of the panel of the recruitment and the
+     click on the sprite of the enemy tower) reaches the state of the battle:
+     the capture msg57 shows the message of the tutorial ("Are you in enemy
+     territory yet? Then get ready for battle! Make sure your entire army has
+     arrived (archers move slower) and all soldiers are selected. Click RMB
+     on the enemy guard tower and enjoy the battle."), where the run v36
+     still showed the message of the west expansion. The third Guard Tower
+     lands on its tile: the score passes 170 and the state 0x45 is satisfied.
+     The battle itself does not happen: the order of the right button in the
+     north view moves nothing (the frames attack1 to final have no soldier
+     in the view: 0 red pixels, and the explored part of the small map does
+     not grow, 7624 lit pixels at the attack1 and 7723 at the final), while
+     the ground around the enemy tower is explored between the attack2 and
+     the attack3 (50 s and 95 s after the order). The panel of the
+     recruitment shows the tooltip of the arrow (Recruit Swordsmen) but the
+     counts stay at 0: the manual says that the command Recruit Automatically
+     has to be set and that with the setting on Manual the soldiers have to
+     be recruited by hand; the switch is the word Automatic of the panel (the
+     x 53..103 and the y 412..422) and the little man with the number of the
+     soldiers available is at the x 20..27 (34 in the run v38, 25 in the
+     manual): the colony had 34 soldiers to recruit and 3 in the army, so the
+     barracks was in Manual mode. The recipe of the diagnostic of 24
+     December (diag-attack2) is the one that worked: the shift clicks of the
+     five soldiers (318,446), (368,442), (463,424), (566,438) and (258,284),
+     the drag (160,200)-(630,478) and the right click at (392,59). The run v39
+     tries that selection, the switch of the automatic recruiting and four
+     orders of the attack (the sprite of the tower at (380,160), the tile
+     north of it at (428,196), the spot of the 24 December at (392,59) and the
+     ground south west at (380,225)), and saves the game at the battle so
+     that the next run can load it and try the orders in minutes.
