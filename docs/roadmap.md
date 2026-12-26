@@ -2951,3 +2951,28 @@ yet are in the translation report of the data folder.
      of the night before stopped at the same block (141 captures, the last
      one at 23:27:56, no frame in 35 minutes with the guest on a single
      thread at 100 % of CPU): the stall did not repeat in the run v36.
+     The panel of the recruitment was wrong too: the manual (MRecruit.GIF)
+     puts the arrow that raises the number of the recruits at the 14 % of the
+     width of the panel and the three rows at the 59 %, 70 % and 80 % of its
+     height, but the panel of the game has the icon of the type of the
+     soldier at that x (24) and the arrow at the x 58..63, with the rows at
+     the y 344..351, 368..375 and 392..399 (the capture recruit_auto of the
+     run v36): the counts of the three rows stayed at 0. The commit 9f39e8c
+     clicks the arrows.
+
+112. The release 0.1.4 of 26 December 2026 is published on the GitHub
+     releases of the tag v0.1.4: the Windows x64 zip, the Linux x64 tarball
+     and AppImage, and the checksums of the three files. The release workflow
+     of the tag built them (run 51874700316, the jobs build-windows,
+     build-linux and release all green; the workflow runs cargo test --locked
+     and cargo build --release --locked before packaging) and the tests of
+     the workspace are green (220). The notes of the release are the section
+     0.1.4 of the CHANGELOG and they say what the release does not carry: the
+     battle at the enemy Guard Tower and the final sequence of the tutorial
+     (entry 111). The README no longer says that the game is not playable: it
+     states what is playable today (the menu of the game, the list of the
+     single-player maps, the Beginner maps, the tutorial up to the battle
+     instructions at the enemy Guard Tower, saving and reloading in
+     {data}/saves) and what is still unfinished. The team of RecompLauncher
+     wrote on 25 December 2026 that the listing could not go live with the
+     old line, and the card of the game shows the README as it is.
