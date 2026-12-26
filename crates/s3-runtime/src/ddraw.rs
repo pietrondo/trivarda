@@ -385,6 +385,17 @@ fn modes() -> Vec<(u32, u32, u32, u32)> {
             modes.push((width, height, bpp, width * (bpp / 8)));
         }
     }
+    // The 16:9 of the widescreen (bead pietr-3vub.25): the game switches
+    // the resolution with F1 ("Please press F1 to switch the screen
+    // resolution to 640x480 for greater detail") and takes the modes of
+    // the display, so a wider mode here is a wider world for the game.
+    // shortcut: the mode is declared only when RECOMP_WIDESCREEN is set,
+    // until the game is measured on it; then it becomes the default.
+    if std::env::var_os("RECOMP_WIDESCREEN").is_some() {
+        for bpp in [8u32, 16, 32] {
+            modes.push((1280, 720, bpp, 1280 * (bpp / 8)));
+        }
+    }
     modes
 }
 
