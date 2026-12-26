@@ -14,10 +14,13 @@ that is being worked on comes first.
 - [x] The segments `fs` and `gs`.
 - [x] The maths of the processor: the coprocessor of the numbers,
       the multiplications with the two halves, the turns.
-- [ ] The remaining instructions. The list is in the translation report of
-      the data folder: 416 of them. None of them is on the path that the
-      game runs; they are the data of the program that the walk of the
-      translator reads as code.
+- [x] The remaining instructions. The list was in the translation report
+      of the data folder: 416 of them. None of them was on the path that
+      the game runs; they were the data of the program that the walk of the
+      translator reads as code. The translator learned the instructions
+      that were missing and the report of the build of 25 December 2026
+      says `not translated: 0` and `nothing` under `Not translated yet`
+      (entry 97).
 - [x] The exceptions of C++: the chain of `fs:[0]`, the record of the
       exception and the context, so that the handler of the translated C
       library finds the `catch` of the game.
@@ -173,14 +176,15 @@ the community and the other recomps do are in
 The numbers below are for the build the recompiler knows
 (`S3.EXE`, sha256
 `00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b`),
-measured on 14 December 2026.
+measured on 25 December 2026 (the report of the last run of the
+recompiler, `build/report.md` in the data folder of the player).
 
 | What | How many |
 |---|---|
-| Functions found | 30042 |
-| Basic blocks | 107856 |
-| Instructions | 12190171 |
-| Instructions not translated yet | 416 |
+| Candidate function starts | 29838 |
+| Basic blocks | 160763 |
+| Decoder visits | 11220937 |
+| Instructions not translated | 0 |
 
 The numbers change with every change of the translator. The report of the
 last run is in `build/report.md` in the data folder of the player.
@@ -2930,8 +2934,9 @@ loudly and says what it was, so the list of what is missing grows with
 evidence and not with guesses. The stack of the guest is watched too:
 when it leaves the place where it belongs, the game stops there and says
 how it got there. The imports the runtime answers are in
-`crates/s3-runtime/src/win32.rs`; the instructions that are not translated
-yet are in the translation report of the data folder.
+`crates/s3-runtime/src/win32.rs`; there is no instruction
+that is not translated: the report of the last run says `not translated:
+0`.
 111. The run v36 of 26 December 2026 (6770.18 s, 190773 frames, exit 0) draws
      the enemy Guard Tower of the map T1.MAP from the point (345,112) to the
      point (420,225) of the screen, and the order of the attack lands on its
