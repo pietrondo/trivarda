@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The language of the game is a choice of the player. The game keeps the texts
+  of every language in the same file of the pictures (GFX/Siedler3_09.dat) and
+  the runtime writes the number of the chosen one in the registry, so the game
+  speaks it with its own texts: menu, tutorial, tooltips and messages. With
+  Italian the game answers in Italian; the default stays English.
 ## 0.1.7, 26 December 2026
 
 - The launcher is now built without the symbols: the file of the release is

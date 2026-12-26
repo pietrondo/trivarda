@@ -8,7 +8,7 @@ saved in the local `settings.toml`. The two language choices are independent.
 | Setting | Options | When it applies |
 | --- | --- | --- |
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
-| `game_language` | `en`, `it` | At the next launch; see the scope below |
+| `game_language` | `en` (default), `it` | At the next launch; the game speaks it |
 | `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
 
@@ -32,12 +32,27 @@ is used.
 
 ## Game language scope
 
-English leaves the installed game text unchanged, so use an English
-copy for a fully English game. Italian translates the known main-menu
-captions of the English copy. Tutorial instructions, mission text,
-dialogues and audio still use the installed language. It does not patch
-the original executable or redistribute the game's resources. An older
-translated build needs to be rebuilt to pick up the runtime translations.
+The game keeps the texts of every language in the same file of the
+pictures, `GFX\Siedler3_09.dat`, and picks the block of the one the
+registry names. The copy of GOG carries them all: German, French,
+English, Italian and Spanish. The runtime writes the number of the
+language in the value `Language` of the registry of the game (nine is
+English, sixteen is Italian), so the game speaks the language of the
+setting with its own texts: menu, tutorial, tooltips and messages.
+
+The captions the runtime translates (the table in
+`crates/s3-runtime/src/font.rs`) stay as a fallback for a copy whose
+text file has no Italian: they only match the English captions, so
+with the Italian of the game they change nothing.
+
+The audio of the dialogues is the one of the copy: it does not change
+with the setting. The texts that live inside the maps, the names of the
+missions and the descriptions of the buildings, stay as they are in the
+copy.
+
+It does not patch the original executable or redistribute the game's
+resources. An older translated build needs to be rebuilt to pick up the
+runtime changes.
 
 ## Adding a language
 

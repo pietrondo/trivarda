@@ -1,0 +1,11 @@
+# Diagnostic: the language of the game.
+# The game keeps the texts of every language in the same file of the
+# pictures (GFX\Siedler3_09.dat) and picks the one the registry names.
+# The launcher asks for the language with TRIVARDA_GAME_LANGUAGE: without
+# it the game speaks English, the language of the copy of GOG.
+timeout 120s
+wait 2f
+wait 1s
+screenshot menu
+wait 2s
+quit

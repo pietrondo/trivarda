@@ -1,0 +1,20 @@
+# Diagnostic: the music of the game during the tutorial.
+# The main menu is silent: the game asks the CD of the game to play a
+# track when a mission runs. The script opens the single player and
+# waits for the tutorial, and the trace of the bench has the commands
+# of MCI (mci play cdaudio ...) that the game sends.
+timeout 240s
+wait 2f
+wait 350ms
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 40s
+screenshot tutorial
+wait 20s
+screenshot music
+wait 20s
+screenshot music2
+quit

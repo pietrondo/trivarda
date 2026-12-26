@@ -30,6 +30,19 @@ const ROOTS: &[(u32, &str)] = &[
 /// The key of the game, with the settings it reads.
 const GAME_KEY: &str = "HKEY_LOCAL_MACHINE\\Software\\BlueByte\\Siedler3\\1.0";
 
+/// The number the game knows a language by.
+///
+/// The game keeps the texts of every language in the same file of the
+/// pictures (GFX\\Siedler3_09.dat) and picks the block of the one the
+/// registry names. Nine is English, the language of the copy of GOG,
+/// and sixteen is Italian.
+pub fn language_id(language: &str) -> u32 {
+    match language {
+        "it" => 16,
+        _ => 9,
+    }
+}
+
 /// A value of the registry.
 #[derive(Clone)]
 pub struct Value {
@@ -84,6 +97,11 @@ pub struct Registry {
 impl Registry {
     /// A registry with the settings the game expects.
     pub fn new() -> Registry {
+        Registry::with_language(crate::game_language())
+    }
+
+    /// A registry for a game that speaks a language.
+    pub fn with_language(language: &str) -> Registry {
         let mut registry = Registry {
             keys: BTreeSet::new(),
             values: BTreeMap::new(),
@@ -116,7 +134,7 @@ impl Registry {
             ("VideoFormat", Value::number(1)),
             ("MessageLevel", Value::number(9)),
             ("Intro", Value::number(1)),
-            ("Language", Value::number(9)),
+            ("Language", Value::number(language_id(language))),
             ("Tips&Tricks", Value::number(1)),
             ("Plus", Value::number(1)),
             ("ClanFlag", Value::number(0)),
@@ -367,6 +385,25 @@ mod tests {
         // error of the last one stopped the game.
         assert!(registry.query(general, "SystemBackBuffer").is_some());
         assert_eq!(registry.query(general, "Language").unwrap().kind, REG_DWORD);
+    }
+
+    #[test]
+    fn the_registry_speaks_the_language_of_the_setting() {
+        // The game knows a language by a number: nine is English, the
+        // language of the copy of GOG, sixteen is Italian.
+        assert_eq!(language_id("en"), 9);
+        assert_eq!(language_id("it"), 16);
+        assert_eq!(language_id(""), 9);
+        for (language, id) in [("en", 9u32), ("it", 16)] {
+            let mut registry = Registry::with_language(language);
+            let handle = registry
+                .open(0x8000_0002, "Software\\BlueByte\\Siedler3\\1.0")
+                .unwrap();
+            let general = registry.open(handle, "General").unwrap();
+            let value = registry.query(general, "Language").unwrap();
+            assert_eq!(value.kind, REG_DWORD);
+            assert_eq!(value.data, id.to_le_bytes());
+        }
     }
 
     #[test]
