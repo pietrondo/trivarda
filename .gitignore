@@ -24,6 +24,7 @@ saves/
 .beads/interactions.jsonl
 .beads/.local_version
 .beads/backup/
+.beads.gate.lock
 
 # The settings of the tools of the person who works on the project.
 .claude/

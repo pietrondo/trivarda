@@ -1,0 +1,28 @@
+# Measure the scroll of the right button drag: the same drag twice with 8
+# steps and twice with 32 steps. The camera box on the minimap says how far
+# the camera moved, and the tutorial map loads in about 40 s.
+timeout 300s
+wait 2f
+wait 350ms
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 60s
+screenshot drag-load
+click 96 108
+wait 3s
+screenshot drag-a
+drag 320 240 450 240 right 8
+wait 3s
+screenshot drag-b
+drag 320 240 450 240 right 8
+wait 3s
+screenshot drag-c
+drag 320 240 450 240 right 32
+wait 3s
+screenshot drag-d
+drag 320 240 450 240 right 32
+wait 3s
+screenshot drag-e
