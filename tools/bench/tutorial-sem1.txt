@@ -1679,3 +1679,19 @@ wait 2s
 screenshot msg59
 wait 10s
 screenshot final
+# Save the game at the battle, so that the next run can load it and try
+# the orders of the attack in minutes instead of the hours of the whole
+# tutorial (the same clicks of the script save-game.txt).
+move 18 462
+wait 400ms
+mouse_down 18 462
+wait 250ms
+mouse_up 18 462
+wait 2s
+screenshot savesys
+click 72 226
+wait 4s
+screenshot savepanel
+click 45 244
+wait 3s
+screenshot saved
