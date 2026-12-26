@@ -51,12 +51,15 @@ that is being worked on comes first.
       of sound, and it gives the game the memory the samples are written
       in. No sound is heard. The game goes past
       `CDirectSound::Connect`.
-- [ ] The sounds and the music: DirectSound PCM mixing (8/16-bit, mono/stereo,
+- [x] The sounds and the music: DirectSound PCM mixing (8/16-bit, mono/stereo,
       volume/pan, resampling to 44.1 kHz stereo, duplicate voices) and
       Windows `winmm` `waveOut` output are now in the runtime (`audio.rs`,
       `dsound.rs`). The GOG release has no `mss32.dll`; sound effects use
       DirectSound and CD music uses `_inmm.dll` with OGG tracks in `MUSIC/`.
-      CD music playback and a Linux host audio backend remain open.
+      The CD audio of MCI is in the runtime too (`music.rs`): the device
+      plays the tracks of `MUSIC/`, which the launcher decodes when it
+      prepares the game, and on Linux the samples go to `paplay` or
+      `aplay`. The game has not been heard playing them yet.
 - [x] DirectPlay and its lobby: the runtime answers COM with the
       object of the class of DirectPlay and the one of the lobby, and
       the lobby gives the game the settings of a connection of DirectX
@@ -3052,3 +3055,42 @@ that is not translated: the report of the last run says `not translated:
      stays open is the pointer that the game computes to an address that
      the walk never read: it cannot be known before the game runs, and
      there the game stops with the loud error that names the address.
+
+115. The CD music of the game and the sound of the machine are in the
+     runtime: the item is closed. What the game does is in the strings of
+     S3.EXE: the class CCDAudio (E:\Siedler3\Win32\cdaudio.cpp) opens the
+     CD with MCI and asks for the number of the tracks, plays them from
+     one to another and waits for the end in the window it makes for that
+     (CDAUDIO CALLBACKWINDOW); the copy of the GOG answers to that name
+     with its own _inmm.dll, which builds the name of the file of the
+     track (%s\Track%02d.ogg) and plays the OGG tracks of the folder
+     MUSIC. The runtime does the same with its own device
+     (crates/s3-runtime/src/music.rs): open, close, play, stop, pause,
+     resume, seek, status, set and window, with the answer of the game in
+     the buffer it gives, and the message MM_MCINOTIFY to the window of
+     the game when the music is over.
+     The samples of a track are PCM, and the game has no decoder: the
+     guest is built on the machine of the player with cargo build
+     --offline and no crates at all, so a decoder cannot be a crate of
+     the guest. The launcher decodes the tracks of the copy of the player
+     when it prepares the game (crates/s3-launcher/src/audio.rs, with
+     lewton, MIT) and writes them in the data folder, where the runtime
+     finds them: the copy of the player stays untouched. The test against
+     the copy of the GOG decodes the thirteen tracks (Track02 to Track14,
+     two channels, 44100 Hz, sixteen bits, 301 MB of samples) in 52
+     seconds with eight threads and in 157 seconds one after the other.
+     The tracks are numbered by the name of their file, the number that
+     the game uses for the CD: the track 1 is missing, the way the copy
+     of the GOG has it, and the last track of the CD is the highest
+     number of the files.
+     The sound of the machine on Linux was missing too: the samples go
+     now to the sound server through paplay (PulseAudio) or aplay (ALSA),
+     with the same mixer of Windows (crates/s3-runtime/src/audio.rs, the
+     function run_linux_output); when neither is there the game goes on
+     and the music is silent. The tests of theworkspace are 226, five of
+     them new for the music of the runtime and one for the decoder of the
+     launcher.
+     What is not done: the game has not been heard playing the music. The
+     game traces its commands of MCI (MCI: %i %s), so the next run of the
+     bench says which commands it sends and whether the device answers
+     them; the bead 3vub.28 asks for that run.

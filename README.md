@@ -106,7 +106,11 @@ mixer (8/16-bit, mono/stereo, resampling to 44.1 kHz stereo, volume and
 pan, independent duplicate voices, circular `Lock`/`Unlock`) with
 Windows `winmm` `waveOut` output (`docs/roadmap.md` entry 94). The GOG
 release has no `mss32.dll`; sound effects use DirectSound and CD music
-uses `_inmm.dll` with OGG tracks in `MUSIC/`.
+uses `_inmm.dll` with OGG tracks in `MUSIC/`. The CD audio of MCI is in
+the runtime too (`docs/roadmap.md` entry 115): the device plays the
+tracks of `MUSIC/`, which the launcher decodes from the copy of the
+player when it prepares the game, and on Linux the samples go to the sound
+server through `paplay` or `aplay`.
 
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
@@ -128,9 +132,10 @@ below. See the [menu test](docs/bench.md#menu-click), the
 
 What is still missing:
 
-- the music and Linux audio: DirectSound sound effects mix and play on
-  Windows via `winmm`, while `_inmm.dll` CD music playback (`MUSIC/`
-  OGG tracks) and a Linux host audio backend remain to be implemented,
+- the music is in the runtime (the CD audio of MCI plays the tracks of
+  `MUSIC/` that the launcher decodes, and on Linux the samples go to
+  `paplay` or `aplay`), but the game has not been heard playing the
+  tracks yet,
 - DirectPlay: the runtime answers with the object of the lobby, but there
   is no address to play at and no other player,
 - DirectInput: the devices are built in the memory of the guest, but

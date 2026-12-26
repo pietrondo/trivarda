@@ -7,6 +7,7 @@
 //! ("prepare") is the windowless mode the RecompLauncher runs: it prints
 //! the lines of its progress and ends with a code.
 
+mod audio;
 mod bench;
 mod config;
 mod copy;

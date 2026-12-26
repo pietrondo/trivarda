@@ -1739,12 +1739,14 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
             0
         }
         ("_inmm.dll", "mciSendStringA") => {
-            // The movie is not played: a `play` with `notify` is over at
-            // once, and the window of the game hears the end of it the
-            // way MCI tells it when a movie is over.
-            if args[3] != 0 {
-                let command = cpu.mem.read_cstr(args[0], 256);
-                if command.starts_with("play ") && command.contains("notify") {
+            let command = cpu.mem.read_cstr(args[0], 256);
+            if crate::music::is_cd_audio(&command) {
+                crate::music::send_string(cpu, &command, args[1], args[2])
+            } else {
+                // The movie is not played: a `play` with `notify` is over at
+                // once, and the window of the game hears the end of it the
+                // way MCI tells it when a movie is over.
+                if args[3] != 0 && command.starts_with("play ") && command.contains("notify") {
                     cpu.window.push(window::Message {
                         hwnd: args[3],
                         message: 0x03B9, // MM_MCINOTIFY.
@@ -1752,8 +1754,8 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
                         lparam: 0,
                     });
                 }
+                0
             }
-            0
         }
         _ => match ANSWERS
             .iter()

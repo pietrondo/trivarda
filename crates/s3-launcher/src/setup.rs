@@ -16,6 +16,7 @@ use s3_recomp::codegen::Part;
 const RUNTIME_FILES: &[(&str, &str)] = &[
     ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
     ("audio.rs", include_str!("../../s3-runtime/src/audio.rs")),
+    ("music.rs", include_str!("../../s3-runtime/src/music.rs")),
     ("bench.rs", include_str!("../../s3-runtime/src/bench.rs")),
     ("bench_dots.rs", include_str!("../../s3-runtime/src/bench_dots.rs")),
     ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
@@ -168,6 +169,18 @@ pub fn run(
 
     progress(Step::Phase(Phase::Build));
     let (built, build_error) = build_crate(&build, cargo, progress);
+    // The music of the game: the tracks are in the format Ogg Vorbis, and
+    // the runtime reads samples of PCM.
+    progress(Step::Line("Decoding the music of the game".to_string()));
+    match crate::audio::decode_tracks(&copy.root, data_dir) {
+        Ok(0) => progress(Step::Line(
+            "the copy of the game has no music in it".to_string(),
+        )),
+        Ok(count) => progress(Step::Line(format!("{count} tracks of music decoded"))),
+        Err(error) => progress(Step::Line(format!(
+            "the music of the game is not decoded: {error}"
+        ))),
+    }
     Ok(Outcome {
         functions: translation.report.functions,
         blocks: translation.report.blocks,

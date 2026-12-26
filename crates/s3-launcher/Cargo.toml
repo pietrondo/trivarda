@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 eframe = "0.31"
+lewton = "0.10"
 s3-recomp = { path = "../s3-recomp" }
 s3-runtime = { path = "../s3-runtime" }
 sha2 = "0.10"

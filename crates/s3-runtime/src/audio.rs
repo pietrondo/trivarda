@@ -180,6 +180,41 @@ impl MixerState {
         Some(voice_id)
     }
 
+    /// Adds the samples of a track, ready to be played.
+    pub fn add_pcm(&mut self, samples: Vec<u8>, format: WaveFormat) -> usize {
+        let voice_id = self.add_buffer(samples.len(), format, false);
+        if let Some(sample_id) = self.voices.get(voice_id).map(|voice| voice.sample_id) {
+            if let Some(store) = self.samples.get_mut(sample_id) {
+                *store = samples;
+            }
+        }
+        voice_id
+    }
+
+    /// Says if a voice is still playing.
+    pub fn voice_playing(&self, voice_id: usize) -> bool {
+        self.voices.get(voice_id).map(|voice| voice.playing).unwrap_or(false)
+    }
+
+    /// The rate of the samples of a voice.
+    pub fn voice_rate(&self, voice_id: usize) -> u32 {
+        self.voices
+            .get(voice_id)
+            .map(|voice| voice.format.sample_rate)
+            .unwrap_or(0)
+    }
+
+    /// How many bytes of samples a voice has.
+    pub fn voice_bytes(&self, voice_id: usize) -> u32 {
+        let Some(voice) = self.voices.get(voice_id) else {
+            return 0;
+        };
+        self.samples
+            .get(voice.sample_id)
+            .map(|data| data.len() as u32)
+            .unwrap_or(0)
+    }
+
     pub fn resize_sample(&mut self, voice_id: usize, length: usize) {
         if let Some(sample_id) = self.voices.get(voice_id).map(|voice| voice.sample_id) {
             if let Some(store) = self.samples.get_mut(sample_id) {
@@ -524,6 +559,16 @@ impl AudioEngine {
                 .spawn(move || run_winmm_output(state, active, stop))
                 .ok();
         }
+        #[cfg(target_os = "linux")]
+        {
+            let state = Arc::clone(&self.state);
+            let active = Arc::clone(&self.output_active);
+            let stop = Arc::clone(&self.stop_flag);
+            self.worker = std::thread::Builder::new()
+                .name("s3-audio".to_string())
+                .spawn(move || run_linux_output(state, active, stop))
+                .ok();
+        }
     }
 
     /// Advances cursors by wall-clock time when no hardware thread is running.
@@ -704,6 +749,106 @@ fn run_winmm_output(
         }
         waveOutClose(handle);
     }
+}
+
+#[cfg(target_os = "linux")]
+fn run_linux_output(
+    state: Arc<Mutex<MixerState>>,
+    active: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    const BUFFER_FRAMES: usize = 1024;
+
+    /// The players of the sound of the machine: they read the samples from
+    /// their input.
+    fn players() -> Vec<(&'static str, Vec<String>)> {
+        let rate = OUTPUT_RATE.to_string();
+        let channels = OUTPUT_CHANNELS.to_string();
+        vec![
+            (
+                "paplay",
+                vec![
+                    "--raw".to_string(),
+                    "--rate".into(),
+                    rate.clone(),
+                    "--channels".into(),
+                    channels.clone(),
+                    "--format".into(),
+                    "s16le".to_string(),
+                ],
+            ),
+            (
+                "aplay",
+                vec![
+                    "-f".to_string(),
+                    "S16_LE".to_string(),
+                    "-r".into(),
+                    rate,
+                    "-c".into(),
+                    channels,
+                    "-".to_string(),
+                ],
+            ),
+        ]
+    }
+
+    let mut samples = vec![0i16; BUFFER_FRAMES * OUTPUT_CHANNELS as usize];
+    let mut bytes: Vec<u8> = Vec::with_capacity(samples.len() * 2);
+    let mut child = None;
+    let mut input = None;
+    for (name, args) in players() {
+        let Ok(mut spawned) = Command::new(name).args(&args).stdin(Stdio::piped()).spawn() else {
+            continue;
+        };
+        let Some(mut stdin) = spawned.stdin.take() else {
+            continue;
+        };
+        // A player that dies at once is of no use: the samples it would read
+        // have nowhere to go.
+        if stdin.write_all(&bytes).is_err() {
+            let _ = spawned.kill();
+            continue;
+        }
+        child = Some(spawned);
+        input = Some(stdin);
+        break;
+    }
+    let (Some(mut child), Some(mut input)) = (child, input) else {
+        return;
+    };
+
+    active.store(true, Ordering::Release);
+    let started = Instant::now();
+    let mut written: u64 = 0;
+    while !stop.load(Ordering::Acquire) {
+        {
+            let Ok(mut mixer) = state.lock() else {
+                break;
+            };
+            mixer.mix_into(&mut samples);
+        }
+        bytes.clear();
+        for sample in &samples {
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+        if input.write_all(&bytes).is_err() {
+            break;
+        }
+        written += samples.len() as u64 / OUTPUT_CHANNELS as u64;
+        // The samples go out at the rate of the machine.
+        let due = started + Duration::from_secs_f64(written as f64 / OUTPUT_RATE as f64);
+        let now = Instant::now();
+        if due > now {
+            std::thread::sleep(due - now);
+        }
+    }
+    active.store(false, Ordering::Release);
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 #[cfg(test)]

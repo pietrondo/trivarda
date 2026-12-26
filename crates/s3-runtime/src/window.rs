@@ -450,6 +450,7 @@ fn input_path() -> Option<PathBuf> {
 /// more lines while the game runs.
 pub fn pump(cpu: &mut Cpu) {
     crate::bench::tick(cpu);
+    crate::music::poll(cpu);
     let path = match input_path() {
         Some(path) => path,
         None => return,

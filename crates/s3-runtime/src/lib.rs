@@ -25,6 +25,7 @@ mod font_gdi;
 mod font_bitmap;
 pub mod fpu;
 pub mod frame_shm;
+pub mod music;
 pub mod registry;
 pub mod seh;
 pub mod threads;
@@ -463,6 +464,8 @@ pub struct Cpu {
     pub dsound: dsound::Dsound,
     /// The state of DirectPlay: the player of the game and its messages.
     pub dplay: dplay::Dplay,
+    /// The music of the game: the CD audio of MCI.
+    pub music: music::Music,
     /// Stateful DirectInput devices and sequence tracking.
     pub dinput: dinput::Dinput,
     /// The windows of the game and the messages that come to them.
@@ -527,6 +530,7 @@ impl Cpu {
             ddraw: ddraw::Ddraw::new(),
         dsound: dsound::Dsound::new(),
         dplay: dplay::Dplay::new(),
+        music: music::Music::new(),
             dinput: dinput::Dinput::new(),
             window: window::Window::new(),
             fpu: fpu::Fpu::new(),
