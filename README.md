@@ -133,9 +133,9 @@ below. See the [menu test](docs/bench.md#menu-click), the
 What is still missing:
 
 - the music is in the runtime (the CD audio of MCI plays the tracks of
-  `MUSIC/` that the launcher decodes, and on Linux the samples go to
-  `paplay` or `aplay`), but the game has not been heard playing the
-  tracks yet,
+  `MUSIC/` that the launcher decodes into 301 MB of samples in the data
+  folder, and on Linux the samples go to `paplay` or `aplay`), but the
+  game has not been heard playing the tracks yet,
 - DirectPlay: the runtime answers with the object of the lobby, but there
   is no address to play at and no other player,
 - DirectInput: the devices are built in the memory of the guest, but

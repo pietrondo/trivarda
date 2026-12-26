@@ -808,8 +808,18 @@ fn run_linux_output(
             continue;
         };
         // A player that dies at once is of no use: the samples it would read
-        // have nowhere to go.
+        // have nowhere to go. The first block of samples is the test.
+        bytes.clear();
+        for sample in &samples {
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
         if stdin.write_all(&bytes).is_err() {
+            let _ = spawned.kill();
+            continue;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+        if spawned.try_wait().ok().flatten().is_some() {
+            // The player is gone: the next one has a try.
             let _ = spawned.kill();
             continue;
         }
