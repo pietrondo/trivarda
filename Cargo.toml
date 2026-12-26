@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/s3-runtime", "crates/s3-recomp", "crates/s3-launcher"]
 
 [workspace.package]
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 license = "GPL-2.0-or-later"
 rust-version = "1.81"

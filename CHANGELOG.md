@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+
+## 0.1.4, 26 December 2026
+
+- What is not verified in this release: the battle at the enemy Guard Tower
+  and the final sequence of the tutorial. The run v36 of the bench of 26
+  December reaches the message 57 and draws the enemy tower (its sprite goes
+  from the point (345,112) to the point (420,225) of the screen), but the
+  tutorial does not leave the state of the west expansion: the third Guard
+  Tower of the expansion is still fragile, the camera of the run puts the
+  valid spot of the tower outside the window of the script, the tower is not
+  built, the score stays under 170 and the message of the battle never
+  arrives. The order of the attack now lands on the sprite of the tower, and
+  the tower is not destroyed yet.
+
 - The README no longer says that the game is not playable. It states what is
   playable today (the menu of the game, the list of the single-player maps, the
   Beginner maps, the tutorial up to the battle instructions at the enemy Guard
@@ -25,23 +39,21 @@
   click on a tile where a settler stands is refused, so the outcome of
   a placement depends on where the settlers are.
 
-- The tutorial script of the bench now waits in frames instead of
-  seconds: the game advances one frame at a time and the bench runs at
-  a speed that changes with the load of the machine (the run v27 did
-  134468 frames in 5236.84 s, 25.7 fps, and the run v28 did 291861
-  frames in the same 5233 s of script, 55.8 fps), so a wait in
-  seconds let the game advance by a different number of frames in every
-  run. The run v28 placed no Guard Tower at all for that reason: the
-  camera of the right button drags ended in another place, the explored
-  territory and the valid spots of the tower were another ones and the
-  fixed windows of dotnear found no dot (20 green dots where the run v27
-  had 52, and the camera over the fog). The 593 waits of
-  tools/bench/tutorial-sem1.txt are now the frames of the run v27 (25.7
-  fps), with the only exception of the six waits of the menu block: at
-  the main menu the game presents only three frames in 24 s and then
-  stops (bench diag-menuframes of 24 December), so a wait in frames
-  there blocks forever, as it happened to the run v29, which produced no
-  screenshot in nine minutes.
+- The waits of the tutorial script of the bench are in time again (543
+  in milliseconds, 97 in seconds and one in frames), after the conversion to
+  the frames of the run v27 that the placement of the Guard Towers on the
+  westernmost valid spot replaced. The bench runs at a speed that changes
+  with the load of the machine (the run v27 did 134468 frames in 5236.84 s,
+  25.7 fps, and the run v28 did 291861 frames in the same 5233 s of script,
+  55.8 fps), so a wait in frames lets the game advance by a different number
+  of frames in every run. The run v28 placed no Guard Tower at all for that
+  reason: the camera of the right button drags ended in another place, the
+  explored territory and the valid spots of the tower were another ones and
+  the fixed windows of dotnear found no dot (20 green dots where the run v27
+  had 52, and the camera over the fog). At the main menu the game presents
+  only three frames in 24 s and then stops (bench diag-menuframes of 24
+  December), so a wait in frames there blocks forever, as it happened to the
+  run v29, which produced no screenshot in nine minutes.
 
 - What the tutorial expects at the battle, read with rea and Ghidra
   12.1.2 on S3.EXE: the message 57 is the state 0x24e of FUN_00511c50 and
