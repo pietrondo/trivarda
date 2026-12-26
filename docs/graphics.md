@@ -128,9 +128,12 @@ A fourth mode needs a fourth branch of the table (the width 1280, the
 height 720, the side panel, the minimap and the other numbers), a
 fourth value of the message 0x804 and a way to reach it (the cycle with
 F1 or the item of the menu). The game is translated to Rust, so the
-branch is ours to write in the translated code; the runtime already
-declares 1280x720 when RECOMP_WIDESCREEN is set
-(`crates/s3-runtime/src/ddraw.rs`, modes()).
+branch is ours to write in the translated code. The runtime can
+already declare 1280x720 to the game
+(`crates/s3-runtime/src/ddraw.rs`, modes(), with RECOMP_WIDESCREEN),
+but the game does not choose its resolution from that list: it has
+its own table of three modes, and it is that table that the 16:9
+has to extend.
 
 ## What the community did
 
