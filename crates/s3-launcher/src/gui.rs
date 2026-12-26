@@ -915,7 +915,6 @@ impl Launcher {
             ui.horizontal_wrapped(|ui| {
                 changed |= ui.selectable_value(&mut self.settings.screen_scale, "original".into(), tr("scale_original")).changed();
                 changed |= ui.selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit")).changed();
-                changed |= ui.selectable_value(&mut self.settings.screen_scale, "stretch".into(), tr("scale_stretch")).changed();
             });
             ui.end_row();
             ui.label(tr("graphics_filter"));

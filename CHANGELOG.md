@@ -13,7 +13,9 @@
 - The wide screen is a choice of the player: the new "Fill the whole screen"
   option of the preferences of the launcher scales the picture of the game to
   the whole screen, stretched, so a 4:3 game fills a 16:9 monitor without the
-  black bars of the sides. The option is off by default.
+  black bars of the sides. The option is off by default, and the scaling of the
+  window keeps its two choices (original and fit to the window): the wide screen is
+  an option of its own.
 - What is not in this release: a wide world with the pictures of the game. The
   game has three modes of its own and keeps drawing the one it chose: the
   runtime can change the numbers of the layout, but not the pictures of the

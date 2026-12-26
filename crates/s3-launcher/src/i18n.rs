@@ -71,7 +71,6 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("graphics_scale", "Image size", "Dimensione immagine"),
     ("scale_original", "Original size", "Dimensione originale"),
     ("scale_fit", "Fit to window", "Adatta alla finestra"),
-    ("scale_stretch", "Widescreen stretch", "Schermo largo (esteso)"),
     ("graphics_filter", "Image filter", "Filtro immagine"),
     ("widescreen", "Wide screen", "Schermo largo"),
     ("widescreen_check", "Fill the whole screen", "Riempie tutto lo schermo"),

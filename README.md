@@ -125,7 +125,7 @@ server through `paplay` or `aplay`.
 
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
-(fullscreen or windowed), scaling (original, fit, or widescreen stretch),
+(fullscreen or windowed), scaling (original or fit to the window),
 filter (sharp/smooth), a wide screen that fills the screen (stretched), live
 sound volume/mute (`RECOMP_AUDIO_VOLUME` +
 live `input.txt` updates), remappable key bindings (with a WASD camera
