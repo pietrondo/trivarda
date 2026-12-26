@@ -3087,9 +3087,12 @@ that is not translated: the report of the last run says `not translated:
      now to the sound server through paplay (PulseAudio) or aplay (ALSA),
      with the same mixer of Windows (crates/s3-runtime/src/audio.rs, the
      function run_linux_output); when neither is there the game goes on
-     and the music is silent. The tests of theworkspace are 226, five of
-     them new for the music of the runtime and one for the decoder of the
-     launcher.
+     and the music is silent. The code of Linux compiles (cargo check
+     --target x86_64-unknown-linux-gnu) but it has not been run: there is
+     no Linux here. The setup of the player takes 52 seconds more and the
+     data folder grows of 301 MB, the samples of the thirteen tracks. The
+     tests of the workspace are 226, five of them new for the music of the
+     runtime and one for the decoder of the launcher.
      What is not done: the game has not been heard playing the music. The
      game traces its commands of MCI (MCI: %i %s), so the next run of the
      bench says which commands it sends and whether the device answers
