@@ -176,8 +176,7 @@ the community and the other recomps do are in
 The numbers below are for the build the recompiler knows
 (`S3.EXE`, sha256
 `00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b`),
-measured on 25 December 2026 (the report of the last run of the
-recompiler, `build/report.md` in the data folder of the player).
+measured on 25 December 2026.
 
 | What | How many |
 |---|---|
