@@ -1570,52 +1570,90 @@ wait 150ms
 mouse_up 108 32
 wait 1500ms
 screenshot northview
-# The tower stands on the ground line between (350,217) and (399,238) of
-# this view; the click on the ground of the tower is the attack order.
-click 395 243 right
+# The enemy Guard Tower of the map T1.MAP is the tile (100,43): in this
+# view (the minimap click (108,32)) its sprite is drawn from (342,105) to
+# (420,225) and its ground, the centre of the tile, is at (380,225) (the
+# capture attack16 of the run v27, cropped at 2x; in that run the frames
+# attack1 and attack2 are black and the tower appears from attack3 on). The
+# old click at (395,243) was two rows south of the tower: the soldiers
+# walked there and stopped, and the tower was never attacked. The click on
+# the sprite gives the order to attack the building, the click on the ground
+# of the tower gives the same order when the game resolves the ground
+# instead of the picture: the last of the two wins.
+click 380 160 right
+wait 300ms
+click 380 225 right
 wait 5s
 screenshot attack1
 wait 45s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack2
 wait 45s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack3
 wait 45s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack4
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack5
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack6
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack7
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack8
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack9
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack10
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack11
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack12
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack13
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack14
 wait 55s
-click 395 243 right
+click 380 160 right
+wait 300ms
+click 380 225 right
 screenshot attack15
 wait 120s
 screenshot attack16
