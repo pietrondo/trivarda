@@ -2928,3 +2928,26 @@ when it leaves the place where it belongs, the game stops there and says
 how it got there. The imports the runtime answers are in
 `crates/s3-runtime/src/win32.rs`; the instructions that are not translated
 yet are in the translation report of the data folder.
+111. The run v36 of 26 December 2026 (6770.18 s, 190773 frames, exit 0) draws
+     the enemy Guard Tower of the map T1.MAP from the point (345,112) to the
+     point (420,225) of the screen, and the order of the attack lands on its
+     sprite now (the commit d937aeb): the old click (395,243) was two rows
+     south of the base of the tower. The tower is not destroyed, because the
+     tutorial never leaves the state of the west expansion: the captures
+     attack15, attack17 and final still show the message "Expand to the west
+     and find the gold", where the run v27 showed the message of the battle
+     ("Are you in enemy territory yet? ... Click RMB on the enemy guard
+     tower"). The cause is the placement of the third Guard Tower: the op
+     dot of the whole map (the commit 9bd60e5) matches the bright green
+     ground with the tolerance 14, so it put the tower on a terrain pixel and
+     not on a valid tile, and the tower that owns the seven gold piles (the
+     tile (95,161), the score 172) is the only one that reaches the 170 of
+     the tutorial (the state of the message 55 asks for
+     [world+0x119445c] >= 0xaa). The script goes back on the exact dots of
+     the run v27 (the commit f8b5092): (210,113) for T1, the nearest to
+     (210,297) inside 160..280,220..340 for T2 and (426,69) inside
+     400..45,445..100 for T3, the only dot of that view that owns the seven
+     gold piles ((450,78) and (458,87) own six, the score 168). The run v35
+     of the night before stopped at the same block (141 captures, the last
+     one at 23:27:56, no frame in 35 minutes with the guest on a single
+     thread at 100 % of CPU): the stall did not repeat in the run v36.

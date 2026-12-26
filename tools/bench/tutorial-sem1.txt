@@ -1474,6 +1474,12 @@ wait 900s
 # MANUAL/images/screens/buildup/MRecruit.GIF puts the single up arrow at
 # 14 % of the width of the panel and the three rows at 59 %, 70 % and 80 %
 # of its height: the panel is the column x 0..169, y 150..449.
+# The panel of the game is not the one of the manual: the capture
+# recruit_auto of the run v36 shows the three rows of the section
+# Recruitment with the arrow that raises the number of the recruits at the
+# x 58..63 and the y 344..351 (Swordsmen), 368..375 (Bowmen) and 392..399
+# (Spearmen); the x 24 of the manual is the icon of the type of the
+# soldier, and the click on it does nothing (the counts stayed at 0).
 move 105 169
 wait 400ms
 mouse_down 105 169
@@ -1487,25 +1493,25 @@ wait 250ms
 mouse_up 82 198
 wait 2s
 screenshot milpanel
-click 24 326
+click 60 347
 wait 1s
-click 24 326
+click 60 347
 wait 1s
-click 24 326
+click 60 347
 wait 1s
 screenshot recruit_swords
-click 24 359
+click 60 371
 wait 1s
-click 24 359
+click 60 371
 wait 1s
-click 24 359
+click 60 371
 wait 1s
 screenshot recruit_bows
-click 24 389
+click 60 395
 wait 1s
-click 24 389
+click 60 395
 wait 1s
-click 24 389
+click 60 395
 wait 1s
 screenshot recruit_spears
 click 140 435
