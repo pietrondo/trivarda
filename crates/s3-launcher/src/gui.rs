@@ -1248,13 +1248,9 @@ impl Launcher {
                     }
                 }
                 if let Some(slot) = menu_slot {
-                    let across = picture_rect.width() / dimensions.0 as f32;
-                    let down = picture_rect.height() / dimensions.1 as f32;
-                    let button = egui::Rect::from_min_max(
-                        picture_rect.min + egui::vec2(slot.min.x * across, slot.min.y * down),
-                        picture_rect.min + egui::vec2(slot.max.x * across, slot.max.y * down),
-                    );
-                    game_menu::draw(ui.painter(), button, &option_label, 12.0 * down);
+                    let button = game_menu::place(slot, picture_rect, dimensions);
+                    let size = 12.0 * picture_rect.height() / dimensions.1 as f32;
+                    game_menu::draw(ui.painter(), button, &option_label, size);
                     if ui
                         .interact(button, ui.id().with("game-menu-options"), egui::Sense::click())
                         .clicked()
@@ -1845,7 +1841,22 @@ mod tests {
         assert!(!send_game_button(game, options, true, point, false, false));
     }
 
-    #[cfg(unix)]
+    /// A child that waits, so the game looks like it runs.
+    fn sleeping_child() -> std::process::Child {
+        #[cfg(windows)]
+        {
+            Command::new("ping")
+                .args(["-n", "30", "127.0.0.1"])
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap()
+        }
+        #[cfg(not(windows))]
+        {
+            Command::new("sleep").arg("30").spawn().unwrap()
+        }
+    }
+
     #[test]
     fn clicking_options_on_the_game_view_opens_the_panel() {
         let ctx = egui::Context::default();
@@ -1858,7 +1869,7 @@ mod tests {
         settings.game_folder = "unused".into();
         settings.ui_language = "it".into();
         let mut launcher = Launcher::new(settings, data.clone());
-        let child = Command::new("sleep").arg("20").spawn().unwrap();
+        let child = sleeping_child();
         launcher.game = Some(Game {
             child,
             texture: None,
@@ -1908,6 +1919,76 @@ mod tests {
         });
         launcher.stop_game();
         assert_eq!(shown, Some(true));
+    }
+
+    #[test]
+    fn the_options_button_of_the_menu_of_the_game_opens_the_panel() {
+        let ctx = egui::Context::default();
+        let data = std::env::temp_dir().join(format!(
+            "trivarda-menu-test-{}",
+            std::process::id()
+        ));
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        settings.ui_language = "en".into();
+        // The game speaks German, so the button of the menu says
+        // "Optionen" and the button of the toolbar says "Options".
+        settings.game_language = "German".into();
+        let mut launcher = Launcher::new(settings, data);
+        let image = egui::ColorImage::new([800, 600], egui::Color32::from_rgb(160, 148, 80));
+        let texture = ctx.load_texture("frame", image, egui::TextureOptions::NEAREST);
+        launcher.game = Some(Game {
+            child: sleeping_child(),
+            texture: Some(texture),
+            size: (800, 600),
+            frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
+            menu_slot: Some(egui::Rect::from_min_max(
+                egui::pos2(80.0, 370.0),
+                egui::pos2(252.0, 402.0),
+            )),
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        let run = |launcher: &mut Launcher, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| launcher.draw_game(ctx),
+            )
+        };
+        fn position(shape: &egui::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(text) if text.galley.text() == label => {
+                    Some(text.pos + text.galley.rect.center().to_vec2())
+                }
+                egui::Shape::Vec(children) => children.iter().find_map(|x| position(x, label)),
+                _ => None,
+            }
+        }
+        let first = run(&mut launcher, Vec::new());
+        let button = first.shapes.iter().find_map(|x| position(&x.shape, "Optionen"));
+        assert!(button.is_some(), "the button of the menu is drawn");
+        let button = button.unwrap();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: button,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(&mut launcher, vec![egui::Event::PointerMoved(button)]);
+        run(&mut launcher, vec![press(true)]);
+        run(&mut launcher, vec![press(false)]);
+        let panel = run(&mut launcher, Vec::new());
+        assert!(launcher.game_options);
+        assert!(panel.shapes.iter().any(|x| position(&x.shape, "Audio").is_some()));
+        launcher.stop_game();
     }
 
     #[test]

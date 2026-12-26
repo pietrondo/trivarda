@@ -50,11 +50,12 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     }
     let pixel = |x: i32, y: i32| image.pixels[(y as usize) * image.size[0] + x as usize];
 
-    // The columns of pixels that hold the buttons of the menu.
+    // The columns of pixels that hold the buttons of the menu. Every
+    // second row is enough: the buttons of the menu are twenty tall.
     let mut counts = vec![0i32; width as usize];
     for x in 0..width {
         let mut number = 0;
-        for y in 0..height {
+        for y in (0..height).step_by(2) {
             if near(pixel(x, y), FILL) {
                 number += 1;
             }
@@ -65,14 +66,14 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     let mut best: Option<(i32, i32)> = None;
     let mut x = 0;
     while x < width {
-        if counts[x as usize] >= 8 {
+        if counts[x as usize] >= 4 {
             let start = x;
             let mut peak = 0;
-            while x < width && counts[x as usize] >= 8 {
+            while x < width && counts[x as usize] >= 4 {
                 peak = peak.max(counts[x as usize]);
                 x += 1;
             }
-            if peak >= 40 && best.map_or(true, |(_, other)| peak > other) {
+            if peak >= 20 && best.map_or(true, |(_, other)| peak > other) {
                 best = Some((start, peak));
             }
         } else {
@@ -81,7 +82,7 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     }
     let (first, _) = best?;
     let mut last = first;
-    while last + 1 < width && counts[(last + 1) as usize] >= 8 {
+    while last + 1 < width && counts[(last + 1) as usize] >= 4 {
         last += 1;
     }
 
@@ -131,6 +132,19 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
         ));
     }
     None
+}
+
+/// Where the free place of the menu is on the screen.
+///
+/// The picture of the game can be stretched, so the width and the height
+/// have their own scale.
+pub fn place(slot: egui::Rect, picture: egui::Rect, size: (usize, usize)) -> egui::Rect {
+    let across = picture.width() / size.0 as f32;
+    let down = picture.height() / size.1 as f32;
+    egui::Rect::from_min_max(
+        picture.min + egui::vec2(slot.min.x * across, slot.min.y * down),
+        picture.min + egui::vec2(slot.max.x * across, slot.max.y * down),
+    )
 }
 
 /// Draws a button in the style of the game.
@@ -218,6 +232,15 @@ mod tests {
         assert!(free_slot(&image).is_none());
     }
 
+
+    #[test]
+    fn the_free_place_lands_on_the_picture_of_the_game() {
+        let slot = egui::Rect::from_min_max(egui::pos2(80.0, 370.0), egui::pos2(252.0, 402.0));
+        let picture = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(800.0, 600.0));
+        let on = place(slot, picture, (800, 600));
+        assert_eq!(on.min, egui::pos2(90.0, 390.0));
+        assert_eq!(on.size(), egui::vec2(172.0, 32.0));
+    }
 
     #[test]
     fn the_word_of_the_options_follows_the_game() {
