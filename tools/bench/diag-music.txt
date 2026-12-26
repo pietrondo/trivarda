@@ -1,0 +1,13 @@
+# Diagnostic: the music of the game.
+# The game asks MCI to play the CD of the game and the device of the runtime
+# answers. With RECOMP_TRACE the commands of MCI are in the trace, with the
+# trace of the game (MCI: %i %s) in it too.
+timeout 300s
+wait 2f
+wait 350ms
+screenshot menu
+wait 20s
+screenshot music
+wait 20s
+screenshot music2
+quit
