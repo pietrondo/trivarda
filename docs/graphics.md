@@ -107,6 +107,15 @@ the layout.
 | 2 | 800x600 | 624 | 176 | 160 |
 | 3 | 1024x768 | 808 | 216 | 208 |
 
+The game reads the mode it starts with from its own registry: the
+value `Resolution` of the key of Blue Byte. Its numbers are not the
+indexes of the table above: one gives 800x600, two gives 1024x768 and
+three gives 640x480; zero leaves the choice to the game. The launcher
+writes that value from the setting `game_resolution`, so the player picks
+the mode of the screen of the game: the pictures of the copy are already
+there (`GFX\Siedler3_XX.f8007e01f.dat` hold the ones of the widest mode)
+and the game draws the world with the pictures of the mode it was given.
+
 The width of the screen is DAT_00730f0c, the height is DAT_00730f10,
 the width of the world area is DAT_00730f18, the side panel is
 DAT_00730f24, the minimap is DAT_00730f28 and the right edge of the

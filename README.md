@@ -51,13 +51,13 @@ work.
 
 ## Status
 
-The current release is 0.1.8; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.10; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 229 tests: 24 of the launcher, 22 of the recompiler, 182
+workspace has 233 tests: 30 of the launcher, 22 of the recompiler, 180
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -126,7 +126,9 @@ server through `paplay` or `aplay`.
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
 (fullscreen or windowed), scaling (original or fit to the window),
-filter (sharp/smooth), a wide screen that fills the screen (stretched), live
+filter (sharp/smooth), the language of the game (English, German, French,
+Italian, Spanish, Polish) and the resolution of the game (640x480, 800x600,
+1024x768), a wide screen that fills the screen (stretched), live
 sound volume/mute (`RECOMP_AUDIO_VOLUME` +
 live `input.txt` updates), remappable key bindings (with a WASD camera
 preset), and optional zero-dependency Windows XInput gamepad support in
@@ -162,8 +164,9 @@ What is still missing:
 - the multiplayer,
 - the widescreen: the three modes of the game (640x480, 800x600,
   1024x768) and the table of their layout are read and written down
-  (`docs/graphics.md`); the launcher fills the screen, stretched, but a true
-  16:9, with pictures of its own, is not written yet.
+  (`docs/graphics.md`), and the launcher sets the resolution of the game
+  with the pictures of the copy; the launcher fills the screen, stretched,
+  but a true 16:9, with pictures of its own, is not written yet.
 
 The stack of the guest is watched: when it leaves the place where it
 belongs, the game stops there and says how it got there.
@@ -220,7 +223,7 @@ Do not publish local paths, private logs, or files from the original game.
   the game runs in the language your copy was installed with. The launcher
   reads that from the copy and writes it in its settings.
 - The menu of the game speaks the language you choose in the settings
-  (`game_language`, English or Italian). The texts of the tutorial and of
+  (`game_language`: English, German, French, Italian, Spanish or Polish). The texts of the tutorial and of
   the missions stay in the language of the copy: they live in
   `GFX/Siedler3_07.dat`, which keeps every language, but the game still
   takes the English block. `docs/languages.md` says the scope.
@@ -276,7 +279,9 @@ modifying the guest frame. Use **Play** to open your prepared build: the
 window switches to borderless fullscreen and scales the picture to fill the
 screen while keeping its aspect ratio. **F11** toggles fullscreen and
 windowed mode; **Stop the game**, **Back to the launcher** and **Options**
-stay reachable from the floating controls in fullscreen. `screen_scale`
+stay reachable from the floating controls in fullscreen, and the menu of
+the game has its own button of the options, in the column of the buttons of
+the game. `screen_scale`
 defaults to `fit`, and fullscreen always fits the picture even when the
 windowed setting is `original`. Logs and local paths are under **Details**.
 

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.1.10, 26 December 2026
+
+- The resolution of the game is a choice of the player: the launcher writes the
+  value `Resolution` of the registry of the game, and the game starts in the
+  mode asked (640x480, 800x600 or 1024x768). The pictures of the copy are
+  already there: the files `GFX\Siedler3_XX.f8007e01f.dat` hold the ones of
+  the widest mode, and the game loads them. The bench says so: the menu stays
+  at 800x600 and the world is drawn at 1024x768.
+- The language of the game is a choice of the player: the menu speaks English,
+  German, French, Italian, Spanish or Polish, with the texts the copy has. The
+  texts of the tutorial and of the missions stay in the language of the copy.
+- The options of the launcher have their own button in the menu of the game:
+  the launcher looks at the picture, finds the column of the buttons of the
+  menu and the free place between them, and draws there a button with the
+  colours of the game and the word of the language the game speaks. The click
+  on it opens the panel of the options and never reaches the game.
+- What is not in this release: the Italian of the launcher of RecompLauncher
+  (the words of its manifest are still shown as they are written) and a wide
+  world: the launcher stretches the picture to fill the screen, but the world
+  of the game is still 4:3.
+
 ## 0.1.8, 26 December 2026
 
 - The window of the launcher does not overlap its texts any more: the line of

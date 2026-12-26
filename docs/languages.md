@@ -8,7 +8,8 @@ saved in the local `settings.toml`. The two language choices are independent.
 | Setting | Options | When it applies |
 | --- | --- | --- |
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
-| `game_language` | `en` (default), `it` | At the next launch; the game speaks it |
+| `game_language` | `en` (default), `de`, `fr`, `it`, `es`, `pl` | At the next launch; the menu of the game speaks it |
+| `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768` | At the next launch; the mode of the screen of the game |
 | `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
 | `widescreen` | off (default), on | Live; the picture of the game fills the whole screen, stretched |
@@ -16,7 +17,11 @@ saved in the local `settings.toml`. The two language choices are independent.
 In the game view, **Play** opens the game in borderless fullscreen.
 **F11** toggles fullscreen and windowed mode. **Stop the game**, **Back to
 the launcher** and **Options** stay reachable from the floating controls
-in fullscreen; Options also opens from the top right in the window.
+in fullscreen; Options also opens from the toolbar of the window. The menu
+of the game has its own button of the options: the launcher finds the free
+place between the buttons of the column of the menu and draws there a
+button of the game, with the word of the language the game speaks. The
+click on it opens the panel and never reaches the game.
 
 ## Text and fonts
 
@@ -36,12 +41,16 @@ is used.
 The game keeps the texts of every language in the same files of the
 pictures: `GFX\Siedler3_09.dat` for the menu and `GFX\Siedler3_07.dat`
 for the texts of the tutorial and of the missions. The copy of GOG
-carries them all: German, French, English, Italian and Spanish. The
-runtime writes the number of the language in the value `Language` of
-the registry of the game (nine is English, sixteen is Italian).
+carries them all: German, French, English, Italian, Spanish and Polish.
+The runtime writes the number of the language in the value `Language` of
+the registry of the game: seven is German, nine is English, ten is
+Spanish, twelve is French, sixteen is Italian and thirty-one is Polish.
+The setting takes the name of the language (`English`, `German`, `French`,
+`Italian`, `Spanish`, `Polish`) or its two letters.
 
 What the setting changes today is the **menu**: with Italian the game
-answers in Italian, with the captions the runtime draws. The texts of
+answers in Italian, with the captions the runtime draws, and the same
+holds for the other five languages. The texts of
 the tutorial and of the missions stay in the language of the copy: the
 game takes the English block of `Siedler3_07.dat` and the runtime does
 not pick the Italian block yet. The file has the table of the offsets
