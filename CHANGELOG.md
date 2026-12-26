@@ -2,11 +2,28 @@
 
 ## Unreleased
 
-- The language of the game is a choice of the player. The game keeps the texts
-  of every language in the same file of the pictures (GFX/Siedler3_09.dat) and
-  the runtime writes the number of the chosen one in the registry, so the game
-  speaks it with its own texts: menu, tutorial, tooltips and messages. With
-  Italian the game answers in Italian; the default stays English.
+## 0.1.8, 26 December 2026
+
+- The window of the launcher does not overlap its texts any more: the line of
+  the image filter had "Sharp" and "Smooth" drawn on top of each other.
+- The floating buttons of the fullscreen ("Stop the game", "Back to the
+  launcher", "Options") do not cover the game any more: they show only when
+  the pointer is near the top left corner of the screen, or while the panel of
+  the options is open.
+- The wide screen is a choice of the player: the new "Fill the whole screen"
+  option of the preferences of the launcher scales the picture of the game to
+  the whole screen, stretched, so a 4:3 game fills a 16:9 monitor without the
+  black bars of the sides. The option is off by default.
+- What is not in this release: a wide world with the pictures of the game. The
+  game has three modes of its own and keeps drawing the one it chose: the
+  runtime can change the numbers of the layout, but not the pictures of the
+  mode. docs/graphics.md says what a wide mode would need.
+- The language of the game is a choice of the player: the menu speaks Italian or
+  English, with the texts the game has in GFX/Siedler3_09.dat. The texts of the
+  tutorial and of the missions stay in the language of the copy: they live in
+  GFX/Siedler3_07.dat, which keeps every language, but the game still takes the
+  English block. docs/languages.md says the scope of the language of the game.
+
 ## 0.1.7, 26 December 2026
 
 - The launcher is now built without the symbols: the file of the release is

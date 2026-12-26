@@ -1,0 +1,14 @@
+timeout 40s
+wait 2f
+wait 500ms
+screenshot f0
+key F1
+wait 1s
+screenshot f1
+key F1
+wait 1s
+screenshot f2
+key F1
+wait 1s
+screenshot f3
+quit

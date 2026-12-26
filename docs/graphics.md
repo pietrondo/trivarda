@@ -63,8 +63,10 @@ windowed mode. In fullscreen the Stop, Back and Options controls float over
 the picture; options stay reachable in both modes. Windowed scaling
 defaults to `fit`; `original` still limits a window to 1:1 without scaling
 up, while fullscreen always fits. The frame is filtered sharp by default or
-smooth when chosen in Options. The game's own modes (F1/F2/F3) and
-widescreen layout are still separate runtime work.
+smooth when chosen in Options. The option "Fill the whole screen" scales
+the picture to the whole area, stretched, so a 4:3 game fills a 16:9
+monitor. The wide world of the game, with its own pictures, is still
+work to do.
 
 ### DirectDraw GPU surface evaluation
 
@@ -124,16 +126,22 @@ animations of that mode.
 
 ### The 16:9
 
+The game has three modes of its own and writes their layout in the
+globals of the guest: the index of the mode (DAT_00730f08), the width,
+the height, the panel, the minimap and the other numbers. The runtime
+can change those numbers, and it did (it gave the game a surface of
+1024x768 and the layout of the widest mode), but the game kept drawing
+the pictures of the mode it had chosen for itself: the surface was
+wider than the picture, the black bars of the sides appeared and the
+mouse did not reach the buttons of the menu. The mode comes from the
+game, not from the runtime.
+
 A fourth mode needs a fourth branch of the table (the width 1280, the
 height 720, the side panel, the minimap and the other numbers), a
 fourth value of the message 0x804 and a way to reach it (the cycle with
 F1 or the item of the menu). The game is translated to Rust, so the
-branch is ours to write in the translated code. The runtime can
-already declare 1280x720 to the game
-(`crates/s3-runtime/src/ddraw.rs`, modes(), with RECOMP_WIDESCREEN),
-but the game does not choose its resolution from that list: it has
-its own table of three modes, and it is that table that the 16:9
-has to extend.
+branch is ours to write in the translated code: that is where the wide
+world has to be written.
 
 ## What the community did
 

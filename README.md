@@ -36,8 +36,9 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
 1. Win the tutorial's battle at the enemy Guard Tower and verify its end sequence.
 2. Complete a first objective in a single-player scenario and the campaigns, with saving, loading, controls and graphics against the original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
-4. Write the 16:9 mode of the game, with its own layout, and the bigger
-   pictures derived from the copy of the player.
+4. Write a true 16:9 mode of the game, with its own layout and the bigger
+   pictures derived from the copy of the player: the option of the launcher fills
+   the screen today, stretched, but the world of the game is still 4:3.
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -50,13 +51,13 @@ work.
 
 ## Status
 
-The current release is 0.1.7; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.8; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 227 tests: 24 of the launcher, 22 of the recompiler, 180
+workspace has 229 tests: 24 of the launcher, 22 of the recompiler, 182
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -125,7 +126,8 @@ server through `paplay` or `aplay`.
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
 (fullscreen or windowed), scaling (original, fit, or widescreen stretch),
-filter (sharp/smooth), live sound volume/mute (`RECOMP_AUDIO_VOLUME` +
+filter (sharp/smooth), a wide screen that fills the screen (stretched), live
+sound volume/mute (`RECOMP_AUDIO_VOLUME` +
 live `input.txt` updates), remappable key bindings (with a WASD camera
 preset), and optional zero-dependency Windows XInput gamepad support in
 `settings.toml`. It also prints where the translated program is built so
@@ -160,9 +162,8 @@ What is still missing:
 - the multiplayer,
 - the widescreen: the three modes of the game (640x480, 800x600,
   1024x768) and the table of their layout are read and written down
-  (`docs/graphics.md`), but the branch of the 16:9 is not written yet,
-  and the surface that goes to the graphics card is still the one of
-  Windows.
+  (`docs/graphics.md`); the launcher fills the screen, stretched, but a true
+  16:9, with pictures of its own, is not written yet.
 
 The stack of the guest is watched: when it leaves the place where it
 belongs, the game stops there and says how it got there.
@@ -218,6 +219,11 @@ Do not publish local paths, private logs, or files from the original game.
   German and the Polish texts of *The Settlers 3 - Ultimate Collection*, so
   the game runs in the language your copy was installed with. The launcher
   reads that from the copy and writes it in its settings.
+- The menu of the game speaks the language you choose in the settings
+  (`game_language`, English or Italian). The texts of the tutorial and of
+  the missions stay in the language of the copy: they live in
+  `GFX/Siedler3_07.dat`, which keeps every language, but the game still
+  takes the English block. `docs/languages.md` says the scope.
 
 ## Quick start
 

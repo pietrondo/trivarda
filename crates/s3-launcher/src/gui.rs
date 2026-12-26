@@ -48,6 +48,12 @@ const MUTED: egui::Color32 = egui::Color32::from_rgb(0xc8, 0xb8, 0xa7);
 const HOVER: egui::Color32 = egui::Color32::from_rgb(0x4d, 0x39, 0x2b);
 const SELECTED: egui::Color32 = egui::Color32::from_rgb(0x69, 0x47, 0x2f);
 
+/// True when the pointer is near the corner that holds the buttons of the
+/// launcher, so they show only when the player looks for them.
+fn pointer_at_corner(pos: Option<egui::Pos2>, origin: egui::Pos2) -> bool {
+    pos.is_some_and(|pos| pos.x - origin.x < 300.0 && pos.y - origin.y < 110.0)
+}
+
 /// What the work in the background sends to the window.
 enum Message {
     Log(String),
@@ -872,7 +878,14 @@ impl Launcher {
         let mut mode_changed = false;
         let mut audio_changed = false;
         ui.strong(tr("options_graphics_language"));
-        egui::Grid::new("preferences").num_columns(2).show(ui, |ui| {
+        // The window of the options is not resizable: the grid needs a
+        // minimum width for its columns, or the buttons of a row lie on
+        // each other.
+        egui::Grid::new("preferences")
+            .num_columns(2)
+            .min_col_width(180.0)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
             ui.label(tr("launcher_language"));
             ui.horizontal(|ui| {
                 changed |= ui.selectable_value(&mut self.language, "en".into(), "English").changed();
@@ -906,16 +919,26 @@ impl Launcher {
             });
             ui.end_row();
             ui.label(tr("graphics_filter"));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 changed |= ui.selectable_value(&mut self.settings.screen_filter, "sharp".into(), tr("filter_sharp")).changed();
                 changed |= ui.selectable_value(&mut self.settings.screen_filter, "smooth".into(), tr("filter_smooth")).changed();
             });
             ui.end_row();
+            ui.label(tr("widescreen"));
+            if ui.checkbox(&mut self.settings.widescreen, tr("widescreen_check")).changed() {
+                changed = true;
+            }
+            ui.end_row();
         });
+        ui.weak(tr("widescreen_note"));
         ui.weak(tr("game_language_note"));
         ui.separator();
         ui.strong(tr("options_audio"));
-        egui::Grid::new("audio_preferences").num_columns(2).show(ui, |ui| {
+        egui::Grid::new("audio_preferences")
+            .num_columns(2)
+            .min_col_width(180.0)
+            .spacing([12.0, 8.0])
+            .show(ui, |ui| {
             ui.label(tr("audio_volume"));
             let mut vol = self.settings.audio_volume as i32;
             if ui.add(egui::Slider::new(&mut vol, 0..=100).suffix("%")).changed() {
@@ -1006,6 +1029,17 @@ impl Launcher {
         }
         if changed {
             self.save();
+        }
+    }
+
+    /// The scaling of the picture of the game: with the wide screen
+    /// on, the picture fills the whole area; the other choices are the
+    /// ones of the player.
+    fn picture_scale(&self) -> &str {
+        if self.settings.widescreen {
+            "stretch"
+        } else {
+            self.settings.screen_scale.as_str()
         }
     }
 
@@ -1162,7 +1196,7 @@ impl Launcher {
                 let (rect, _game_scale) = game_rect(
                     available,
                     (width, height),
-                    &self.settings.screen_scale,
+                    self.picture_scale(),
                     self.fullscreen,
                 );
                 picture_rect = rect;
@@ -1189,7 +1223,12 @@ impl Launcher {
                 painted = true;
             });
 
-        if self.fullscreen && painted {
+        // The buttons of the launcher are in the way of the game: they
+        // show only when the pointer is near the corner that holds them,
+        // and while the panel of the options is open.
+        let origin = ctx.screen_rect().min;
+        let pointer_at_corner = ctx.input(|input| pointer_at_corner(input.pointer.hover_pos(), origin));
+        if self.fullscreen && painted && (pointer_at_corner || self.game_options) {
             let position = ctx.screen_rect().min + egui::vec2(8.0, 8.0);
             egui::Area::new(egui::Id::new("trivarda-game-controls"))
                 .fixed_pos(position)
@@ -1927,4 +1966,126 @@ mod tests {
         assert!(logo.width > 0 && logo.height > 0);
         assert_eq!(logo.rgba.len(), (logo.width * logo.height * 4) as usize);
     }
+
+    #[test]
+    fn the_words_of_the_options_do_not_lie_on_each_other() {
+        let mut settings = config::Settings::default();
+        settings.ui_language = "en".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        launcher.language = "en".into();
+        let ctx = egui::Context::default();
+        fn texts(shape: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(text) => {
+                    out.push((text.galley.text().to_string(), text.visual_bounding_rect()));
+                }
+                egui::Shape::Vec(children) => {
+                    for child in children {
+                        texts(child, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for width in [280.0_f32, 360.0, 520.0] {
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(width, 640.0),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| launcher.settings_controls(ui));
+                },
+            );
+            let mut words = Vec::new();
+            for shape in &output.shapes {
+                texts(&shape.shape, &mut words);
+            }
+            let find = |caption: &str| {
+                words
+                    .iter()
+                    .find(|(text, _)| text == caption)
+                    .map(|(_, rect)| *rect)
+            };
+            let sharp = find("Sharp").expect("the word Sharp");
+            let smooth = find("Smooth").expect("the word Smooth");
+            assert!(
+                !sharp.intersects(smooth),
+                "the two words of the filter lie on each other at {width} pixels"
+            );
+        }
+    }
+
+
+
+
+
+
+    #[test]
+    fn the_buttons_of_the_game_show_only_near_the_corner() {
+        // The corner of the screen is the only place where the buttons of
+        // the launcher show: the rest of the picture is the game.
+        assert!(pointer_at_corner(Some(egui::pos2(12.0, 12.0)), egui::Pos2::ZERO));
+        assert!(pointer_at_corner(Some(egui::pos2(280.0, 100.0)), egui::Pos2::ZERO));
+        assert!(!pointer_at_corner(Some(egui::pos2(320.0, 12.0)), egui::Pos2::ZERO));
+        assert!(!pointer_at_corner(Some(egui::pos2(12.0, 140.0)), egui::Pos2::ZERO));
+        assert!(!pointer_at_corner(None, egui::Pos2::ZERO));
+
+        let ctx = egui::Context::default();
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        settings.ui_language = "en".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        launcher.language = "en".into();
+        let texture = ctx.load_texture(
+            "frame",
+            egui::ColorImage::new([2, 2], egui::Color32::BLACK),
+            egui::TextureOptions::default(),
+        );
+        #[cfg(windows)]
+        let child = Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        #[cfg(not(windows))]
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        launcher.game = Some(Game {
+            child,
+            texture: Some(texture),
+            size: (640, 480),
+            frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        launcher.fullscreen = true;
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 720.0),
+                )),
+                events: vec![egui::Event::PointerMoved(egui::pos2(12.0, 12.0))],
+                ..Default::default()
+            },
+            |ctx| launcher.draw_game(ctx),
+        );
+        // The buttons of the launcher are there, at the corner.
+        assert!(
+            ctx.memory(|memory| memory.area_rect(egui::Id::new("trivarda-game-controls")))
+                .is_some(),
+            "the buttons of the game show when the pointer is at the corner"
+        );
+        launcher.stop_game();
+    }
+
 }
+
+

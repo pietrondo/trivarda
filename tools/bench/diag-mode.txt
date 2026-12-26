@@ -1,0 +1,8 @@
+# Diagnostic: the mode the game starts with.
+# The game reads the value Resolution of the registry and takes the
+# mode of that number in its own table of the modes.
+timeout 60s
+wait 2f
+wait 500ms
+screenshot mode
+quit

@@ -11,6 +11,7 @@ saved in the local `settings.toml`. The two language choices are independent.
 | `game_language` | `en` (default), `it` | At the next launch; the game speaks it |
 | `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
+| `widescreen` | off (default), on | Live; the picture of the game fills the whole screen, stretched |
 
 In the game view, **Play** opens the game in borderless fullscreen.
 **F11** toggles fullscreen and windowed mode. **Stop the game**, **Back to
@@ -32,13 +33,21 @@ is used.
 
 ## Game language scope
 
-The game keeps the texts of every language in the same file of the
-pictures, `GFX\Siedler3_09.dat`, and picks the block of the one the
-registry names. The copy of GOG carries them all: German, French,
-English, Italian and Spanish. The runtime writes the number of the
-language in the value `Language` of the registry of the game (nine is
-English, sixteen is Italian), so the game speaks the language of the
-setting with its own texts: menu, tutorial, tooltips and messages.
+The game keeps the texts of every language in the same files of the
+pictures: `GFX\Siedler3_09.dat` for the menu and `GFX\Siedler3_07.dat`
+for the texts of the tutorial and of the missions. The copy of GOG
+carries them all: German, French, English, Italian and Spanish. The
+runtime writes the number of the language in the value `Language` of
+the registry of the game (nine is English, sixteen is Italian).
+
+What the setting changes today is the **menu**: with Italian the game
+answers in Italian, with the captions the runtime draws. The texts of
+the tutorial and of the missions stay in the language of the copy: the
+game takes the English block of `Siedler3_07.dat` and the runtime does
+not pick the Italian block yet. The file has the table of the offsets
+of every language (the English one at `0x6a8`, the Italian one at
+`0x9d8`); what is missing is the rule the game uses to choose between
+them.
 
 The captions the runtime translates (the table in
 `crates/s3-runtime/src/font.rs`) stay as a fallback for a copy whose

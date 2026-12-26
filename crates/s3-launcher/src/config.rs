@@ -16,6 +16,9 @@ pub struct Settings {
     pub screen_scale: String,
     /// "sharp" or "smooth".
     pub screen_filter: String,
+    /// Whether the picture of the game fills the whole screen,
+    /// stretched, on a widescreen monitor.
+    pub widescreen: bool,
     /// Master sound effect volume percentage (`0..=100`).
     pub audio_volume: u8,
     /// Whether sound playback is muted.
@@ -35,6 +38,7 @@ impl Settings {
             screen_mode: "fullscreen".to_string(),
             screen_scale: "fit".into(),
             screen_filter: "sharp".into(),
+            widescreen: false,
             audio_volume: 100,
             audio_muted: false,
             gamepad_enabled: false,
@@ -78,6 +82,9 @@ impl Settings {
             if let Some(enabled) = doc.get("gamepad_enabled").and_then(toml_edit::Item::as_bool) {
                 settings.gamepad_enabled = enabled;
             }
+            if let Some(enabled) = doc.get("widescreen").and_then(toml_edit::Item::as_bool) {
+                settings.widescreen = enabled;
+            }
             if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
                 for (host, guest) in table.iter() {
                     if let Some(value) = guest.as_str() {
@@ -119,6 +126,11 @@ impl Settings {
                         settings.gamepad_enabled = v;
                     }
                 }
+                "widescreen" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.widescreen = v;
+                    }
+                }
                 _ => {}
             }
         }
@@ -130,13 +142,14 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             toml_string(&self.game_folder),
             toml_string(&self.screen_mode),
             toml_string(&self.screen_scale),
             toml_string(&self.screen_filter),
+            self.widescreen,
             self.audio_volume.min(100),
             self.audio_muted,
             self.gamepad_enabled,
@@ -215,6 +228,7 @@ mod tests {
             screen_mode: "windowed".into(),
             screen_scale: "stretch".into(),
             screen_filter: "smooth".into(),
+            widescreen: true,
             audio_volume: 65,
             audio_muted: true,
             gamepad_enabled: true,
@@ -234,6 +248,7 @@ mod tests {
         assert_eq!(read.screen_mode, "windowed");
         assert_eq!(read.screen_scale, "stretch");
         assert_eq!(read.screen_filter, "smooth");
+        assert!(read.widescreen);
         assert_eq!(read.game_folder, "C:\\Games\\Settlers 3");
         assert_eq!(read.audio_volume, 65);
         assert!(read.audio_muted);
@@ -261,6 +276,7 @@ mod tests {
         assert_eq!(read.audio_volume, 100);
         assert!(!read.audio_muted);
         assert!(!read.gamepad_enabled);
+        assert!(!read.widescreen);
         assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
     }
