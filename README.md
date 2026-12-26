@@ -50,7 +50,7 @@ work.
 
 ## Status
 
-The current release is 0.1.6; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.7; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
