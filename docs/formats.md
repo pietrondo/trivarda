@@ -115,12 +115,12 @@ The first 12 bytes:
 
 | Bytes | What it is |
 |---|---|
-| 0 to 3 | four bytes that change in every file |
+| 0 to 3 | four bytes: 180 different values in the 250 files |
 | 4 to 7 | the version: 10 (214 files) or 11 (36 files) |
-| 8 to 11 | a number that changes in every file |
+| 8 to 11 | another number: 147 different values in the 250 files |
 
-The rest of the file is neither text nor a zlib stream: it has 5.7 to
-7.7 bits of entropy per byte, so it is compressed or encrypted. The
+The rest of the file is neither text nor a zlib stream: it has 4.9 to
+7.9 bits of entropy per byte, so it is compressed or encrypted. The
 game checks it, and says so when it does not like it:
 `DLG: Invalid map checksum. Map: %x  Expected: %x`.
 The copy of the game has zlib 1.1.3 inside, but no zlib stream was
@@ -169,6 +169,16 @@ The strings of `S3.EXE` say where the files are:
 | `Map\User\*.map` | the maps of the player |
 | `Gfx\Siedler3_18.f8007e01f.dat` | the program that is not a picture |
 | `Gfx\Siedler3_60.f8007e01f.dat` | one of the sets of pictures |
+
+## The other files of the copy
+
+| File | What it is |
+|---|---|
+| `DATA.DAT` (27 KB) | an HTML page, not data of the game |
+| `S3.DAT` | empty |
+| `S3CD1.DAT`, `S3CD2.DAT` | one byte each |
+| `S3Editor/S3Editor.gfx` (7.6 MB) | not a container of pictures: its head is not the magic 267012 |
+| `S3Editor/S3Editor.uif` (676 bytes) | a small file of the map editor |
 
 ## The checker
 

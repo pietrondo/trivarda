@@ -26,8 +26,14 @@ def u32(data, offset):
     return struct.unpack_from("<I", data, offset)[0]
 
 
+def files_with_suffix(base, suffix):
+    """The files with that extension, whatever the case of the name."""
+    return sorted(p for p in base.rglob("*")
+                  if p.is_file() and p.suffix.lower() == suffix)
+
+
 def check_gfx(game):
-    files = sorted((game / "GFX").glob("*.dat"))
+    files = files_with_suffix(game / "GFX", ".dat")
     if not files:
         fail("GFX: no .dat in the copy")
         return
@@ -36,7 +42,7 @@ def check_gfx(game):
         data = path.read_bytes()
         if data[:2] == b"MZ":
             programs += 1
-            if data[0x3C:0x40] and data[u32(data, 0x3C):u32(data, 0x3C) + 4] != b"PE\x00\x00":
+            if u32(data, 0x3C) and data[u32(data, 0x3C):u32(data, 0x3C) + 4] != b"PE\x00\x00":
                 fail(f"GFX {path.name}: MZ without a PE header")
             continue
         pictures += 1
@@ -65,7 +71,7 @@ def check_gfx(game):
 
 
 def check_snd(game):
-    files = sorted((game / "SND").glob("*.dat"))
+    files = files_with_suffix(game / "SND", ".dat")
     if not files:
         fail("SND: no .dat in the copy")
         return
@@ -85,7 +91,7 @@ def check_snd(game):
 
 
 def check_maps(game):
-    files = sorted(game.rglob("*.map"))
+    files = files_with_suffix(game, ".map")
     if not files:
         fail("MAP: no .map in the copy")
         return
@@ -100,12 +106,15 @@ def check_maps(game):
         if version not in (10, 11):
             fail(f"MAP {path.name}: version {version}")
         if u32(data, 8) == 0:
-            fail(f"MAP {path.name}: the checksum is zero")
+            fail(f"MAP {path.name}: the number after the version is zero")
     print(f"MAP: {len(files)} files, versions {versions}")
 
 
 def check_wav(game):
-    files = sorted(game.rglob("*.wav"))
+    files = files_with_suffix(game, ".wav")
+    if not files:
+        fail("WAV: no .wav in the copy")
+        return
     for path in files:
         data = path.read_bytes()
         if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
@@ -129,19 +138,26 @@ def check_wav(game):
 
 
 def check_avi(game):
-    files = sorted((game / "S3" / "ADD").rglob("*.DAT"))
+    files = files_with_suffix(game / "S3" / "ADD", ".dat")
+    if not files:
+        fail("AVI: no .DAT in S3/ADD")
+        return
     for path in files:
         data = path.read_bytes()
         if data[:4] != b"RIFF" or data[8:12] != b"AVI ":
             fail(f"AVI {path.name}: not a RIFF/AVI file")
             continue
-        if b"LIST" not in data or b"hdrl" not in data or b"movi" not in data:
-            fail(f"AVI {path.name}: no hdrl, no movi")
+        for wanted in (b"hdrl", b"movi", b"idx1", b"JUNK"):
+            if wanted not in data:
+                fail(f"AVI {path.name}: no {wanted.decode()}")
     print(f"AVI: {len(files)} files")
 
 
 def check_music(game):
-    files = sorted((game / "MUSIC").glob("*.ogg"))
+    files = files_with_suffix(game / "MUSIC", ".ogg")
+    if not files:
+        fail("MUSIC: no .ogg in the copy")
+        return
     for path in files:
         if path.read_bytes()[:4] != b"OggS":
             fail(f"MUSIC {path.name}: not an Ogg stream")

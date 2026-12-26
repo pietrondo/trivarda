@@ -3115,8 +3115,8 @@ that is not translated: the report of the last run says `not translated:
      The sounds are two files with a header of 28 bytes and the magic
      70980; the index that starts at 28 is a list of numbers whose
      meaning is not known yet. The maps are 250 files: four bytes that
-     change in every file, the version (10 in 214 files, 11 in 36) and
-     another number; the body has 5.7 to 7.7 bits of entropy per byte,
+     are almost different in every file, the version (10 in 214 files, 11 in 36) and
+     another number; the body has 4.9 to 7.9 bits of entropy per byte,
      it is neither text nor a zlib stream (the copy of the game has zlib
      1.1.3 inside and no stream was found in the body of any of the 250
      maps), and the game checks the checksum of the map ("DLG: Invalid
