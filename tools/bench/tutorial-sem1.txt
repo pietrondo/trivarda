@@ -1493,11 +1493,11 @@ wait 250ms
 mouse_up 82 198
 wait 2s
 screenshot milpanel
-click 60 347
+click 55 347
 wait 1s
-click 60 347
+click 55 347
 wait 1s
-click 60 347
+click 55 347
 wait 1s
 screenshot recruit_swords
 click 60 371
@@ -1514,7 +1514,24 @@ wait 1s
 click 60 395
 wait 1s
 screenshot recruit_spears
-click 140 435
+# The switch of the automatic recruiting is the word Automatic of the panel
+# (the manual says that the command Recruit Automatically has to be set, and
+# that with the setting on Manual the soldiers have to be recruited by hand):
+# the word is at the x 53..103 and the y 412..422 of the panel, the little man
+# with the number of the soldiers available is at the x 20..27.
+click 75 416
+wait 1s
+click 55 371
+wait 1s
+click 55 371
+wait 1s
+click 55 371
+wait 1s
+click 55 395
+wait 1s
+click 55 395
+wait 1s
+click 55 395
 wait 1s
 screenshot recruit_auto
 # back to the Buildings tab and let the barracks train the soldiers
@@ -1550,7 +1567,21 @@ wait 150ms
 mouse_up 119 93
 wait 1600ms
 screenshot armyview
-drag 155 200 639 478 left 8
+key_down SHIFT
+click 318 446
+wait 250ms
+click 368 442
+wait 250ms
+click 463 424
+wait 250ms
+click 566 438
+wait 250ms
+click 258 284
+wait 250ms
+key_up SHIFT
+wait 900ms
+screenshot armygrid
+drag 160 200 630 478 left 8
 wait 1200ms
 screenshot armyselected
 move 108 32
@@ -1560,91 +1591,73 @@ wait 150ms
 mouse_up 108 32
 wait 1500ms
 screenshot northview
-# The enemy Guard Tower of the map T1.MAP is the tile (100,43): in this
-# view (the minimap click (108,32)) its sprite is drawn from (342,105) to
-# (420,225) and its ground, the centre of the tile, is at (380,225) (the
-# capture attack16 of the run v27, cropped at 2x; in that run the frames
-# attack1 and attack2 are black and the tower appears from attack3 on). The
-# old click at (395,243) was two rows south of the tower: the soldiers
-# walked there and stopped, and the tower was never attacked. The click on
-# the sprite gives the order to attack the building, the click on the ground
-# of the tower gives the same order when the game resolves the ground
-# instead of the picture: the last of the two wins.
+# Which click makes the army march: the enemy Guard Tower is drawn from
+# (345,112) to (420,225) and the ground around it is explored only after
+# the order. The candidates, in order: the sprite of the tower (380,160),
+# the tile north of the tower (428,196), the spot of the run of 24 December
+# (392,59) and the ground south west of the tower (380,225). The order of
+# the attack on the tower is the one the tutorial asks for, so it comes
+# again and again while the army marches.
 click 380 160 right
-wait 300ms
-click 380 225 right
-wait 5s
+wait 30s
 screenshot attack1
 wait 45s
-click 380 160 right
-wait 300ms
-click 380 225 right
+click 428 196 right
+wait 30s
 screenshot attack2
 wait 45s
-click 380 160 right
-wait 300ms
-click 380 225 right
+click 392 59 right
+wait 30s
 screenshot attack3
 wait 45s
-click 380 160 right
-wait 300ms
 click 380 225 right
+wait 30s
 screenshot attack4
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack5
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack6
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack7
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack8
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack9
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack10
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack11
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack12
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack13
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack14
-wait 55s
+wait 45s
 click 380 160 right
-wait 300ms
-click 380 225 right
+wait 30s
 screenshot attack15
+wait 45s
 wait 120s
 screenshot attack16
 wait 120s
