@@ -599,6 +599,11 @@ mod tests {
         let root = folder_with_tracks("commands");
         let mut cpu = cpu();
         assert_eq!(send_string(&mut cpu, "open cdaudio", 0, 0), MCI_NO_ERROR);
+        // The thread that plays the tracks must not run: it takes the range
+        // of the command as soon as it starts and empties it, so the test
+        // would read an empty range on one platform and a full one on
+        // another.
+        cpu.music.mixer = None;
         // The device finds the tracks of the copy of the game: the test
         // gives them to it.
         cpu.music.tracks = tracks_in(&root.join(MUSIC_FOLDER));
