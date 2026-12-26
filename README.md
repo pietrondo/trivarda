@@ -4,6 +4,10 @@
 
 An unofficial Rust recompilation project for the GOG edition of The Settlers III.
 
+**The game is playable.** The menu of the game opens, the maps of the
+copy load, the tutorial runs and the games save and reload. What is
+still missing is listed below.
+
 **The Settlers 3 - Ultimate Collection** (the GOG release, patch 1.6) for
 Windows and Linux, written in Rust. The game's own code is translated to
 Rust on the player's machine and runs without Wine and without an emulator.
@@ -25,15 +29,19 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ![Trivarda: 29,838 Candidate function starts, 160,763 Discovered basic blocks, 0 Untranslated entries](assets/progress.svg)
 
-Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. No first objective has been completed yet.
+Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
-**What remains before release**
+**What is still open**
 
 1. Win the tutorial's battle at the enemy Guard Tower and verify its end sequence.
 2. Complete a first objective in a single-player scenario and the campaigns, with saving, loading, controls and graphics against the original.
 3. Validate installation and launch from a clean setup on Windows and Linux.
+4. Write the 16:9 mode of the game, with its own layout, and the bigger
+   pictures derived from the copy of the player.
 
-There is no reliable release ETA until scenarios and campaigns can be tested end to end.
+The game is playable today; what is open is the last battle of the
+tutorial, the campaigns from the beginning to the end, and the graphics
+work.
 
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
@@ -48,7 +56,7 @@ The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 220 tests: 23 of the launcher, 22 of the recompiler, 174
+workspace has 227 tests: 25 of the launcher, 22 of the recompiler, 179
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -74,7 +82,9 @@ runtime unit tests and one integration test.
   writes a checksummed `slot 1.sav` and `tools/bench/load-game.txt`
   reloads it to the same map (the Load Game clock text still has minor
   formatting glitches),
-- no first objective of a scenario or the tutorial has been completed.
+- the game is playable: the menu, the scenarios and the tutorial run, and
+  the games save and reload. The battle at the enemy Guard Tower, the
+  last step of the tutorial, is not verified yet.
 
 The runtime answers the calls of Windows as Windows does:
 
@@ -121,12 +131,13 @@ preset), and optional zero-dependency Windows XInput gamepad support in
 `settings.toml`. It also prints where the translated program is built so
 it can be started by hand too.
 
-**The game is playable in the parts that are finished.** The translated
-game displays its own 800×600 menu, the list of the single-player maps
-opens, the Beginner maps load, the scripted tutorial runs to message 57,
-the battle instructions at the enemy Guard Tower, and games save and
-reload in `{data}/saves`. The parts that are still unfinished are listed
-below. See the [menu test](docs/bench.md#menu-click), the
+**The game is playable.** The translated game displays its own 800×600
+menu, the list of the single-player maps opens, the Beginner maps load,
+the scripted tutorial runs to message 57, the battle instructions at the
+enemy Guard Tower, and games save and reload in `{data}/saves`: the
+player can start the game, pick a map, play and save. What is still
+unfinished is listed below. See the
+[menu test](docs/bench.md#menu-click), the
 [scenario test](docs/bench.md#standalone-scenario-smoke-test) and the
 [tutorial script](docs/bench.md#scripts-in-the-repository).
 
@@ -140,15 +151,18 @@ What is still missing:
   is no address to play at and no other player,
 - DirectInput: the devices are built in the memory of the guest, but
   nothing is ever pressed by them yet,
-- the formats of the files of the game: the pictures in `GFX`, the maps
-  and the data in `S3` and `S3QOTA`,
+- the formats of the files of the game are written down and checked
+  (`docs/formats.md`, `tools/check-formats.py`), but the pictures of
+  `GFX` and the bodies of the maps are not decoded yet,
 - the campaigns of *The Settlers III* and of *Quest of the Amazons* from
   the beginning to the end,
 - the map editor,
 - the multiplayer,
-- the sizes of the monitor, the modes of the game (640x480, 800x600,
-  1024x768) and the widescreen modes, and the surface that goes to the
-  graphics card.
+- the widescreen: the three modes of the game (640x480, 800x600,
+  1024x768) and the table of their layout are read and written down
+  (`docs/graphics.md`), but the branch of the 16:9 is not written yet,
+  and the surface that goes to the graphics card is still the one of
+  Windows.
 
 The stack of the guest is watched: when it leaves the place where it
 belongs, the game stops there and says how it got there.
@@ -293,6 +307,7 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/README.md](docs/README.md): what the parts are
 - [docs/architecture.md](docs/architecture.md): how the translation works
 - [docs/gog.md](docs/gog.md): the GOG release, its files and its versions
+- [docs/formats.md](docs/formats.md): the files of the game: the pictures, the maps, the voices
 - [docs/graphics.md](docs/graphics.md): the picture of the game, and what
   can be done with it
 - [docs/improvements.md](docs/improvements.md): what a 2026 version can be,

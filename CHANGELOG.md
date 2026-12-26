@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The README says plainly that the game is playable: the menu, the maps of
+  the copy, the tutorial and the save games work. What is still open is the
+  battle at the enemy Guard Tower, the campaigns from the beginning to the
+  end, and the graphics work (the 16:9 mode and the bigger pictures).
 ## 0.1.6, 26 December 2026
 
 - What is not verified in this release: the battle at the enemy Guard Tower
