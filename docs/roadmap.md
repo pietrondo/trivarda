@@ -3132,3 +3132,28 @@ that is not translated: the report of the last run says `not translated:
      and the body of the maps are not decoded. The loader of the game is
      the source to read for them, with REA, when the machine is free;
      they are also what the HD pictures need (bead 3vub.26).
+
+117. The release 0.1.6 of 26 December 2026 is published on the GitHub
+     releases of the tag v0.1.6: the Windows x64 zip (7,124,779 bytes),
+     the Linux x64 tarball (10,408,027 bytes), the Linux x64 AppImage
+     (10,663,104 bytes) and the file of the checksums. The workflow of
+     the release checks that the version of the tag is the version of
+     the workspace, runs the tests, builds the two platforms, checks the
+     portable Windows release against the schema of RecompLauncher and
+     writes the notes of the release from the section of the CHANGELOG.
+     The build of Windows, the build of Linux and the release ended with
+     success.
+     The release carries the music of the game (the device of MCI in the
+     runtime, the decoder of the OGG tracks in the launcher, the output
+     of the sound on Linux), the audit of the calls through a pointer, the
+     formats of the files of the game (docs/formats.md and
+     tools/check-formats.py) and the manifest of RecompLauncher with the
+     saves of the game (cloud saves) and with opens: game.
+     The version skips the 0.1.5: there is no tag v0.1.5, and the release
+     before this one is the 0.1.4.
+     What the release does not carry: the battle at the enemy Guard Tower
+     and the final sequence of the tutorial are still open (the run v39
+     of the bench is at the recruitment of the soldiers of the
+     barracks), the music of the game has not been heard yet (the bead
+     3vub.28 asks for that run) and the output of the sound on Linux has
+     not been run, because there is no Linux here.
