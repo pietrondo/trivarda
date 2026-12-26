@@ -16,6 +16,7 @@ the one of the
 | `config` | The settings of the launcher, in `{data}/settings.toml`, with the folder of the copy in `game_folder` |
 | `settings` | The language of the launcher and the language of the game, in the launcher's page |
 | `folders` | The build, the saves and the logs of the player |
+| `saves` | Where the game keeps its saves: the launcher backs them up and carries them to the account of the player |
 | `actions` | Buttons that open the folder of the saves and of the logs |
 | `exit_codes` | What the player reads when the game stops with an error |
 
@@ -77,6 +78,33 @@ installer, from the official servers of the Rust project.
 
 The setup step says what it does while it works, and it ends with the
 reason when it cannot go on.
+
+## The cloud saves
+
+The launcher copies the saves of the game after every session: the last
+ten stay on the computer of the player, and a player who signs in can
+send them to their account and pick them up on another computer.
+
+Two places are declared, in this order:
+
+| Place | What it holds |
+|---|---|
+| {data}/saves | the saves of the game: the folder `Save` of the original program is redirected here |
+| {data}/settings.toml | the settings of the launcher |
+
+The rules of the SDK, and they are the reason the order is written
+down:
+
+- the number of the entries and their order must not change between
+  releases: a backup and a cloud save match the copies by position, so
+  the first entry always means the same place;
+- the old place is never kept in the list, only the new one;
+- the cache of the game is never copied, so a shader cache does not
+  fill the copies of the saves;
+- for the build of Android the saves have to be in the shared storage
+  of the phone (the place a file manager opens) and the manifest has to
+  say so with `android_saves` and `android_saves_shared`: there is no
+  build for Android yet, so the two keys are not there.
 
 ## The badge
 

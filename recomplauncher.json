@@ -76,6 +76,7 @@
     "saves": [{ "path": "{data}/saves" }],
     "logs": [{ "path": "{data}/logs" }]
   },
+  "saves": ["{data}/saves", "{data}/settings.toml"],
   "actions": [
     {
       "id": "saves",

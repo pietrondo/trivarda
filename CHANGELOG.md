@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The manifest of RecompLauncher now declares where the game keeps its
+  saves (`saves`), so the launcher backs them up and carries them to the
+  account of the player: the cloud saves of the page of the recomp.
+- The documentation of RecompLauncher says how the saves are declared
+  and why their number and their order must not change between
+  releases.
+
 ## 0.1.4, 26 December 2026
 
 - What is not verified in this release: the battle at the enemy Guard Tower
