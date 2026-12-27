@@ -36,6 +36,9 @@ saves/
 # Game files. They belong to the player and are never committed.
 orig*/
 game/
+# The window of the game in the launcher is source code, not a game folder.
+!crates/s3-launcher/src/gui/game/
+!crates/s3-launcher/src/gui/game/**
 GFX/
 S3.EXE
 S3_multi.EXE
