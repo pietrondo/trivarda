@@ -152,6 +152,29 @@ F1 or the item of the menu). The game is translated to Rust, so the
 branch is ours to write in the translated code: that is where the wide
 world has to be written.
 
+### The resolution the player chooses
+
+The bench says what every mode costs, with the same script in the tutorial
+of the copy, on the same machine:
+
+| Mode | Frames in 16 seconds |
+|---|---|
+| 640x480 | 1351 |
+| 1024x768 | 658 |
+
+The 1024x768 mode draws the world with the bigger pictures of the copy:
+the sprites and the tiles are the ones of the double size and they are
+sharp. The menu of the game stays at 800x600 in every mode.
+
+### The build of the game
+
+The translated game is compiled with `opt-level = 3`. Its code draws the
+world pixel by pixel, and the size-optimized build was four times slower:
+8.5 frames per second against 41 at 1024x768, and 18 against 84 at
+640x480, with the script of the bench above. The build of the player takes
+a little longer and the program of the game is bigger, but the game runs
+at the speed of the original.
+
 ## What the community did
 
 Two projects patch the original program, and both show what is possible:

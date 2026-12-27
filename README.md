@@ -51,13 +51,13 @@ work.
 
 ## Status
 
-The current release is 0.1.10; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.11; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 236 tests: 33 of the launcher, 22 of the recompiler, 180
+workspace has 241 tests: 33 of the launcher, 22 of the recompiler, 185
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -107,10 +107,12 @@ version 1.0, the surfaces, the blit and the flip. Under the launcher,
 live frames travel over zero-copy shared memory directly into a
 persistent GPU texture (`frame.raw` remains a standalone fallback); the
 mouse and the keys of the player go to the game. The translated game is
-compiled with size-optimized blocks (`opt-level = "z"`) and an optimized
+compiled with optimized blocks (`opt-level = 3`) and an optimized
 runtime crate; on the test machine the active tutorial probe rose from
 about 12 to 40 fps and then to about 67 fps after presentation and blit
-optimizations (`docs/roadmap.md` entries 86 and 93).
+optimizations (`docs/roadmap.md` entries 86 and 93). The size of the binary
+of the guest is of no use to the player: the bench says 41 frames a second
+at 1024x768 and 84 at 640x480.
 
 DirectSound is in the runtime as well: a zero-dependency software PCM
 mixer (8/16-bit, mono/stereo, resampling to 44.1 kHz stereo, volume and
@@ -310,6 +312,7 @@ Under RecompLauncher the data folder is the one it gives the game
 | The translation report | `build/report.md` |
 | The picture of the game | shared memory (`frame.raw` standalone fallback) |
 | What the player does | `input.txt` |
+| The log of the launcher | `logs/trivarda.log` |
 
 Your game folder is only read. The launcher never writes into it.
 
@@ -345,6 +348,14 @@ Windows). See [docs/development.md](docs/development.md).
 - [docs/bench.md](docs/bench.md): the headless test bench, its scripts and its summary
 - [LEGAL.md](LEGAL.md): what must never be shared
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to help
+
+## Credits
+
+The method and the shape of this project follow
+[ReSettlered IV](https://github.com/fthomys/ReSettlered4) and
+[ReSettlered II](https://github.com/fthomys/ReSettlered2) by fthomys:
+recompilers that translate the code of the game on the player's machine.
+The code of this project is new. See [CREDITS.md](CREDITS.md).
 
 ## Legal
 

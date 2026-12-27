@@ -432,6 +432,9 @@ pub fn call_import(cpu: &mut Cpu, dll: &str, name: &str) -> u32 {
     let result = dispatch(cpu, &dll.to_ascii_lowercase(), name, &args, stack);
     cpu.sr(Reg::Eax, result);
     if cpu.yielded {
+        // The game gives control back: the frame it drew is whole, so the
+        // picture of the screen is written now, once per frame.
+        crate::ddraw::dump_picture_if_due(cpu);
         // The thread cannot go on: it stops after this call and the game
         // goes on with another thread.
         // shortcut: a wait inside a procedure called by the runtime (a
@@ -468,7 +471,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "GetVersion") => 0x0000_0a28,
         ("kernel32.dll", "GetModuleHandleA") => module_handle(cpu, args[0]),
         ("kernel32.dll", "GetCommandLineA") => {
-            let path = cpu.game_path.clone();
+            let path = guest_file_name(&cpu.game_path);
             cpu.mem.alloc_string(&path)
         }
         ("kernel32.dll", "ExitProcess") => {
@@ -662,7 +665,9 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         }
         ("kernel32.dll", "SetCurrentDirectoryA") => {
             let path = cpu.mem.read_cstr(args[0], 260);
-            std::env::set_current_dir(path).is_ok() as u32
+            let root = game_root(cpu);
+            let cwd = std::env::current_dir().unwrap_or_default();
+            std::env::set_current_dir(host_path(&path, &root, &cwd)).is_ok() as u32
         }
         ("kernel32.dll", "HeapAlloc") => allocate(cpu, args[2], "HeapAlloc"),
         ("kernel32.dll", "HeapFree") => 1,
@@ -673,7 +678,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "GetFileAttributesA") => {
             let name = guest_path(cpu, args[0]);
             trace_file("attributes", &name);
-            let path = overlay_path(&name);
+            let path = overlay_path(cpu, &name);
             match std::fs::metadata(&path) {
                 Ok(meta) => {
                     let mut attributes = 0;
@@ -785,7 +790,7 @@ pub fn dispatch(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], stack: u32) 
         ("kernel32.dll", "GetModuleFileNameA") => {
             // The game wants the whole path of the program, to find the
             // folder its data is in.
-            let path = cpu.game_path.clone();
+            let path = guest_file_name(&cpu.game_path);
             write_string(cpu, args[1], args[2], &path)
         }
         ("kernel32.dll", "GetStdHandle") => 0,
@@ -2403,7 +2408,8 @@ fn create_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let name = guest_path(cpu, args[0]);
     let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     let cwd = std::env::current_dir().unwrap_or_default();
-    create_file_with_roots(cpu, &name, args[1], args[4], &data, &cwd)
+    let root = game_root(cpu);
+    create_file_with_roots(cpu, &name, args[1], args[4], &data, &cwd, &root)
 }
 
 fn create_file_with_roots(
@@ -2413,6 +2419,7 @@ fn create_file_with_roots(
     disposition: u32,
     data: &std::path::Path,
     cwd: &std::path::Path,
+    root: &std::path::Path,
 ) -> u32 {
     const GENERIC_WRITE: u32 = 0x4000_0000;
     const GENERIC_READ: u32 = 0x8000_0000;
@@ -2449,7 +2456,7 @@ fn create_file_with_roots(
         }
         opts.open(&path)
     } else {
-        let path = overlay_path_for(name, data, cwd);
+        let path = overlay_path_for(name, data, cwd, root);
         if access & GENERIC_READ != 0 {
             std::fs::File::open(&path)
         } else {
@@ -2643,6 +2650,19 @@ fn guest_path(cpu: &Cpu, pointer: u32) -> String {
     path.strip_prefix("\\\\?\\").unwrap_or(&path).to_string()
 }
 
+/// The path of the program, in the words of the game.
+///
+/// The game cuts the path of the program at the last sign of Windows, to
+/// find the folder of its data, so on Unix the path is written with the
+/// signs of Windows.
+fn guest_file_name(path: &str) -> String {
+    if cfg!(unix) {
+        path.replace('/', "\\")
+    } else {
+        path.to_string()
+    }
+}
+
 /// The path of a file the game writes, in the data folder of the
 /// launcher.
 ///
@@ -2654,22 +2674,23 @@ fn write_path(name: &str) -> std::path::PathBuf {
     write_path_for(name, &data, &cwd)
 }
 
-fn overlay_path(name: &str) -> std::path::PathBuf {
+fn overlay_path(cpu: &Cpu, name: &str) -> std::path::PathBuf {
     let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     let cwd = std::env::current_dir().unwrap_or_default();
-    overlay_path_for(name, &data, &cwd)
+    overlay_path_for(name, &data, &cwd, &game_root(cpu))
 }
 
 fn overlay_path_for(
     name: &str,
     data: &std::path::Path,
     cwd: &std::path::Path,
+    root: &std::path::Path,
 ) -> std::path::PathBuf {
     let candidate = write_path_for(name, data, cwd);
     if candidate.exists() {
         candidate
     } else {
-        std::path::PathBuf::from(name)
+        host_path(name, root, cwd)
     }
 }
 
@@ -2683,6 +2704,114 @@ fn is_absolute_guest_path(path: &str) -> bool {
     let bytes = path.as_bytes();
     path.starts_with(['\\', '/'])
         || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+}
+
+/// The folder of the copy of the game: the only place the game reads
+/// from.
+fn game_root(cpu: &Cpu) -> std::path::PathBuf {
+    let path = std::path::Path::new(&cpu.game_path);
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.to_path_buf())
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
+}
+
+/// Turns a path of the game into a path of the machine.
+///
+/// The game speaks Windows: the words of a path are separated by '\\' and
+/// a path can begin with the letter of a drive. On Windows the path of
+/// the game is already a path of the machine. On Unix the copy of the
+/// game is the only place the game reads from, so the path is counted
+/// from that folder.
+#[cfg(not(unix))]
+fn host_path(name: &str, _root: &std::path::Path, _cwd: &std::path::Path) -> std::path::PathBuf {
+    std::path::PathBuf::from(name)
+}
+
+#[cfg(unix)]
+fn host_path(name: &str, root: &std::path::Path, cwd: &std::path::Path) -> std::path::PathBuf {
+    let parts = game_parts(name, root, cwd);
+    let base = if is_absolute_guest_path(name) { root } else { cwd };
+    resolve_case(base, &parts)
+}
+
+/// The words of a path of the game, counted from the folder of the copy.
+///
+/// The absolute paths of the game begin with the folder of the program
+/// ("\\home\\player\\Settlers 3\\Gfx\\file.dat"), so only the words
+/// after it are of interest.
+#[cfg(any(unix, test))]
+fn game_parts(name: &str, root: &std::path::Path, cwd: &std::path::Path) -> Vec<String> {
+    let mut parts: Vec<String> = split_path_parts(name)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    // The letter of the drive says nothing on the machine.
+    if let Some(first) = parts.first() {
+        let bytes = first.as_bytes();
+        if bytes.len() == 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+            parts.remove(0);
+        }
+    }
+    if !is_absolute_guest_path(name) {
+        return parts;
+    }
+    for base in [root, cwd] {
+        let text = base.to_string_lossy();
+        let base_parts = split_path_parts(&text);
+        if parts.len() >= base_parts.len()
+            && parts[..base_parts.len()]
+                .iter()
+                .zip(base_parts.iter())
+                .all(|(a, b)| a == b)
+        {
+            parts.drain(..base_parts.len());
+            return parts;
+        }
+    }
+    // The path begins with the name of the folder of the copy
+    // ("C:\\Settlers 3\\Gfx\\file.dat").
+    for base in [root, cwd] {
+        let Some(last) = base.file_name().map(|name| name.to_string_lossy().to_string()) else {
+            continue;
+        };
+        if parts.first().is_some_and(|part| part.eq_ignore_ascii_case(&last)) {
+            parts.remove(0);
+            return parts;
+        }
+    }
+    parts
+}
+
+/// Finds a file or a folder by name, ignoring the case: the game writes
+/// the names with another case than the copy of the game has them.
+#[cfg(any(unix, test))]
+fn find_ignore_case(folder: &std::path::Path, name: &str) -> Option<std::path::PathBuf> {
+    let entries = std::fs::read_dir(folder).ok()?;
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().eq_ignore_ascii_case(name) {
+            return Some(entry.path());
+        }
+    }
+    None
+}
+
+/// Finds the file of the machine that the game asks for.
+///
+/// Windows does not care for the case of a name, Linux does: the exact
+/// name comes first, and the name with another case is the second try.
+#[cfg(unix)]
+fn resolve_case(base: &std::path::Path, parts: &[String]) -> std::path::PathBuf {
+    let mut path = base.to_path_buf();
+    for part in parts {
+        let exact = path.join(part);
+        if exact.exists() {
+            path = exact;
+            continue;
+        }
+        path = find_ignore_case(&path, part).unwrap_or(exact);
+    }
+    path
 }
 
 fn write_path_for(
@@ -2767,7 +2896,9 @@ fn move_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     if let Some(parent) = to.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let Some(source) = source_of(&from) else {
+    let root = game_root(cpu);
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let Some(source) = source_of(&host_path(&from, &root, &cwd)) else {
         trace_file("move", &from);
         return 0;
     };
@@ -2783,8 +2914,7 @@ fn move_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
 /// them with the name of the file ("448-2-island_3.map"). The name of
 /// a file of Windows does not care for the case, and for the game the
 /// signs between the words are the same one.
-fn source_of(from: &str) -> Option<std::path::PathBuf> {
-    let path = std::path::Path::new(from);
+fn source_of(path: &std::path::Path) -> Option<std::path::PathBuf> {
     if path.exists() {
         return Some(path.to_path_buf());
     }
@@ -2828,14 +2958,16 @@ fn copy_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
         let _ = std::fs::create_dir_all(parent);
     }
     trace_file("copy", &from);
-    std::fs::copy(&from, &to).is_ok() as u32
+    let root = game_root(cpu);
+    let cwd = std::env::current_dir().unwrap_or_default();
+    std::fs::copy(host_path(&from, &root, &cwd), &to).is_ok() as u32
 }
 
 /// Looks in a folder and gives the first entry, the way Windows does.
 fn find_first_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let pattern = guest_path(cpu, args[0]);
     trace_file("find", &pattern);
-    let entries = list_folder(&pattern);
+    let entries = list_folder(cpu, &pattern);
     if entries.is_empty() {
         cpu.last_error = 2; // ERROR_FILE_NOT_FOUND.
         return 0xffff_ffff;
@@ -2895,16 +3027,17 @@ fn write_found(cpu: &mut Cpu, pointer: u32, entry: &crate::Found) {
 }
 
 /// The entries of a folder that match the mask of the game.
-fn list_folder(pattern: &str) -> Vec<crate::Found> {
+fn list_folder(cpu: &Cpu, pattern: &str) -> Vec<crate::Found> {
     let data = crate::data_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     let cwd = std::env::current_dir().unwrap_or_default();
-    list_folder_with_roots(pattern, &data, &cwd)
+    list_folder_with_roots(pattern, &data, &cwd, &game_root(cpu))
 }
 
 fn list_folder_with_roots(
     pattern: &str,
     data: &std::path::Path,
     cwd: &std::path::Path,
+    root: &std::path::Path,
 ) -> Vec<crate::Found> {
     let (folder, mask) = match pattern.rfind(['\\', '/']) {
         Some(at) => (&pattern[..at], &pattern[at + 1..]),
@@ -2914,7 +3047,7 @@ fn list_folder_with_roots(
     // The game asks for one file with its whole path: Windows gives the
     // file back, and not the folder it is in.
     if !mask.contains('*') && !mask.contains('?') {
-        let path = overlay_path_for(pattern, data, cwd);
+        let path = overlay_path_for(pattern, data, cwd, root);
         if !path.is_file() {
             return found;
         }
@@ -2929,7 +3062,7 @@ fn list_folder_with_roots(
     }
     let mut merged: std::collections::BTreeMap<String, crate::Found> =
         std::collections::BTreeMap::new();
-    let game_dir = std::path::PathBuf::from(folder);
+    let game_dir = host_path(folder, root, cwd);
     let overlay_dir = write_path_for(folder, data, cwd);
     let dirs = if overlay_dir == game_dir {
         vec![game_dir]
@@ -3066,10 +3199,18 @@ fn registry_name(cpu: &Cpu, pointer: u32) -> String {
 }
 
 /// The folder the guest runs in.
+///
+/// The game reasons with the signs of Windows, so the folder of the
+/// guest is written with them.
 fn current_directory(_cpu: &mut Cpu) -> String {
-    std::env::current_dir()
+    let path = std::env::current_dir()
         .map(|path| path.display().to_string())
-        .unwrap_or_else(|_| "C:\\".to_string())
+        .unwrap_or_else(|_| "C:\\".to_string());
+    if cfg!(unix) {
+        path.replace('/', "\\")
+    } else {
+        path
+    }
 }
 
 pub(crate) fn tick_count() -> u32 {
@@ -3544,7 +3685,8 @@ mod tests {
         std::fs::write(&other, b"notes").unwrap();
 
         let path = dir.join("*.map").to_string_lossy().into_owned();
-        let found = list_folder(&path);
+        let cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let found = list_folder(&cpu, &path);
         std::fs::remove_file(matching).unwrap();
         std::fs::remove_file(other).unwrap();
         std::fs::remove_dir(dir).unwrap();
@@ -3592,7 +3734,7 @@ mod tests {
         let save_guest = format!("{}\\Save\\slot1.sav", game.display());
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         // Write initial 10-byte save (GENERIC_WRITE, CREATE_ALWAYS = 2).
-        let h1 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game);
+        let h1 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game, &game);
         assert_ne!(h1, 0xffff_ffff);
         let buf = cpu.mem.alloc_string("0123456789");
         let written = cpu.mem.alloc(4);
@@ -3600,7 +3742,7 @@ mod tests {
         cpu.close_file(h1);
 
         // Overwrite with shorter 4-byte save and confirm truncation.
-        let h2 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game);
+        let h2 = create_file_with_roots(&mut cpu, &save_guest, 0x4000_0000, 2, &data, &game, &game);
         assert_ne!(h2, 0xffff_ffff);
         let short = cpu.mem.alloc_string("ABCD");
         write_file(&mut cpu, &[h2, short, 4, written]);
@@ -3612,14 +3754,14 @@ mod tests {
 
         // List sees the save with exact size 4 and a non-zero FILETIME.
         let pattern = format!("{}\\Save\\*.sav", game.display());
-        let found = list_folder_with_roots(&pattern, &data, &game);
+        let found = list_folder_with_roots(&pattern, &data, &game, &game);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "slot1.sav");
         assert_eq!(found[0].size, 4);
         assert!(found[0].modified > FILETIME_UNIX_EPOCH_TICKS);
 
         // Read back through overlay returns exact 4 bytes ("ABCD").
-        let hr = create_file_with_roots(&mut cpu, &save_guest, 0x8000_0000, 3, &data, &game);
+        let hr = create_file_with_roots(&mut cpu, &save_guest, 0x8000_0000, 3, &data, &game, &game);
         assert_ne!(hr, 0xffff_ffff);
         let out = cpu.mem.alloc(16);
         let read_n = cpu.mem.alloc(4);
@@ -3663,9 +3805,115 @@ mod tests {
         let file = dir.join("448-2-island_3.map");
         std::fs::write(&file, b"x").unwrap();
         let asked = dir.join("448-2-Island 3.map");
-        let asked = asked.to_string_lossy().to_string();
         assert_eq!(source_of(&asked), Some(file.clone()));
         std::fs::remove_file(&file).unwrap();
+    }
+
+    #[test]
+    fn the_game_gets_the_path_of_the_program_with_the_signs_of_windows() {
+        // The game cuts the path of the program at the last sign of
+        // Windows, to find the folder of its data.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.game_path = "/home/player/Settlers 3/S3.EXE".to_string();
+        let buffer = cpu.mem.alloc(260);
+        dispatch(
+            &mut cpu,
+            "kernel32.dll",
+            "GetModuleFileNameA",
+            &[0, buffer, 260],
+            0x0050_0000,
+        );
+        let path = cpu.mem.read_cstr(buffer, 260);
+        if cfg!(unix) {
+            assert_eq!(path, "\\home\\player\\Settlers 3\\S3.EXE");
+        } else {
+            assert_eq!(path, "/home/player/Settlers 3/S3.EXE");
+        }
+    }
+
+    #[test]
+    fn the_words_of_a_path_of_the_game_are_counted_from_the_folder_of_the_copy() {
+        let root = std::path::Path::new("/home/player/Settlers 3");
+        // A relative path keeps its words.
+        assert_eq!(
+            game_parts("GFX\\Siedler3_00.dat", root, root),
+            vec!["GFX", "Siedler3_00.dat"]
+        );
+        // The signs of the machine are the signs of the game.
+        assert_eq!(
+            game_parts("GFX/Siedler3_00.dat", root, root),
+            vec!["GFX", "Siedler3_00.dat"]
+        );
+        // The letter of the drive says nothing: the copy of the game is
+        // the only place the game reads from.
+        assert_eq!(
+            game_parts("C:\\Settlers 3\\GFX\\file.dat", root, root),
+            vec!["GFX", "file.dat"]
+        );
+        // The absolute paths of the game begin with the folder of the
+        // program.
+        assert_eq!(
+            game_parts("\\home\\player\\Settlers 3\\GFX\\file.dat", root, root),
+            vec!["GFX", "file.dat"]
+        );
+    }
+
+    #[test]
+    fn a_file_written_with_another_case_is_found() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("s3-case-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(dir.join("GFX")).unwrap();
+        std::fs::write(dir.join("GFX").join("Siedler3_00.dat"), b"x").unwrap();
+        // The game writes the names with another case.
+        assert_eq!(find_ignore_case(&dir, "gfx"), Some(dir.join("GFX")));
+        assert_eq!(
+            find_ignore_case(&dir.join("GFX"), "siedler3_00.dat"),
+            Some(dir.join("GFX").join("Siedler3_00.dat"))
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_write_of_the_game_lands_in_the_data_folder() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("s3-write-{}-{nonce}", std::process::id()));
+        let game = root.join("game");
+        let data = root.join("data");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::create_dir_all(&data).unwrap();
+        // The game writes with the signs of Windows.
+        let asked = format!("{}\\Save\\slot1.sav", game.display());
+        let path = write_path_for(&asked, &data, &game);
+        assert_eq!(path, data.join("saves").join("slot1.sav"));
+        // The copy of the player stays untouched.
+        assert!(!game.join("Save").exists());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_of_the_game_is_found_with_another_case() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("s3-linux-{}-{nonce}", std::process::id()));
+        std::fs::create_dir_all(root.join("GFX")).unwrap();
+        let file = root.join("GFX").join("Siedler3_00.dat");
+        std::fs::write(&file, b"x").unwrap();
+        // The game asks with the signs of Windows and with another case.
+        let asked = format!(
+            "{}\\Gfx\\siedler3_00.dat",
+            root.display().to_string().replace('/', "\\")
+        );
+        assert_eq!(host_path(&asked, &root, &root), file);
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

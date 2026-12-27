@@ -10,15 +10,69 @@ the one of the
 
 | Part | What it does |
 |---|---|
-| `inputs` | The one input is the folder GOG installed the game in. The launcher checks that `S3.EXE` is in it |
+| `inputs` | The one input is the folder GOG installed the game in. The launcher checks that `S3.EXE` is in it, and refuses a folder that isn't the game's |
 | `prepare` | The setup step: `s3-launcher prepare --game=...` translates the copy and builds it, with no window |
 | `start` | The game: `s3-launcher play --game=...` starts the translated game in its window, and `opens` says that the player sees the game, not the window of the launcher |
 | `config` | The settings of the launcher, in `{data}/settings.toml`, with the folder of the copy in `game_folder` |
-| `settings` | The language of the launcher and the language of the game, in the launcher's page |
+| `settings` | The language of the launcher, the language of the game and the resolution of the game, in the launcher's page |
 | `folders` | The build, the saves and the logs of the player |
 | `saves` | Where the game keeps its saves: the launcher backs them up and carries them to the account of the player |
 | `actions` | Buttons that open the folder of the saves and of the logs |
 | `exit_codes` | What the player reads when the game stops with an error |
+
+## The checked copy
+
+The copy of the game is a folder: the one GOG installed The Settlers 3 in.
+The launcher checks it by the file it holds (`check.file`), so a folder
+that is not the game's is turned away with "That folder doesn't have
+S3.EXE.".
+
+The other two ways the launcher verifies a copy are not for this game:
+
+| Way | What it does | Why it doesn't apply here |
+|---|---|---|
+| `dumps` | reads the copy whole and compares its CRC32, for the verified badge | a folder has no bytes to read: the launcher reads a file or a disc sheet that way, so a folder copy is never read and never gets the badge |
+| `check.ids` | reads the console's disc or title ID (a GameCube disc ID, a Switch title ID, an Xbox 360 title ID) and refuses another game's copy | this is a PC game: it has no disc, no console and no ID of its own |
+
+`check.nup_build_id` is the build ID of a Switch package, and goes with
+them.
+
+So the manifest checks the copy by the file it holds, and doesn't claim a
+badge it cannot earn. That is the answer to the maintainer's request in
+[issue 1](https://github.com/pietrondo/trivarda/issues/1).
+
+## The rows in Italian
+
+RecompLauncher shows the rows of the manifest as they are written, and
+translates a label or a help whose words are in its own catalogue
+(`ui/i18n/it.json`): a row the launcher knows comes in the player's
+language, the others stay in English. The manifest therefore uses the
+launcher's own words wherever it has them.
+
+| Row | Label | Help |
+|---|---|---|
+| The copy | `Your copy of the game` | `It needs to know where your game files are. Pick the folder with your copy of the game and it starts from there next time.` |
+| The language of the launcher | `Language` | `Choose your language` |
+| The language of the game | `Game Settings` | `In the game` |
+| The resolution | `Display` | `Change resolution, frame rate and more in RecompLauncher, before you press Play.` |
+| The saves | `Saves` | `The folder where the game keeps its saves` |
+| The logs | `Open Full Log` | `What the launcher did lately, to paste for the developer when something goes wrong` |
+| The Rust toolchain | `Install the Rust toolchain` | the project's own words |
+
+The words the launcher has no word for yet are asked for in
+[issue 1917](https://github.com/elripalda/RecompLauncher/issues/1917): the
+tick that installs the Rust toolchain and its note, and the names of the
+languages (`English`, `Italiano`, `German`, `French`, `Italian`,
+`Spanish`, `Polish`).
+
+The checker knows the difference between the two kinds of line:
+
+```
+python tools/check-recomplauncher.py --schema <schema> --catalogue <it.json>
+```
+
+With the catalogue of the launcher, every label and help of the manifest
+must be a string it knows, or one of the strings it has no word for yet.
 
 ## The data folder
 

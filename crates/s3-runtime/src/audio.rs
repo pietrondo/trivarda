@@ -428,6 +428,12 @@ impl MixerState {
         self.mixed_frames = self.mixed_frames.saturating_add(frames as u64);
     }
 
+    /// Forgets the time of the last poll, so the mixer starts again from
+    /// now.
+    pub fn reset_clock(&mut self) {
+        self.last_silent_tick = Instant::now();
+    }
+
     /// Advances playing voices based on elapsed wall-clock time when no host
     /// audio output thread is draining the mixer.
     pub fn poll_silent(&mut self) {
@@ -828,6 +834,10 @@ fn run_linux_output(
         break;
     }
     let (Some(mut child), Some(mut input)) = (child, input) else {
+        // The machine has no player of the sound: the mixer goes on with
+        // the clock of the wall, so the sounds end and the game is not
+        // left waiting for the end of a track.
+        advance_without_device(&state, &active, &stop);
         return;
     };
 
@@ -859,6 +869,30 @@ fn run_linux_output(
     active.store(false, Ordering::Release);
     let _ = child.kill();
     let _ = child.wait();
+    // The player is gone: the mixer goes on with the clock of the wall.
+    advance_without_device(&state, &active, &stop);
+}
+
+/// Advances the mixer with the clock of the wall, until the engine stops.
+///
+/// The machines that have no player of the sound still have to let the
+/// sounds end: the game waits for the end of a track.
+pub fn advance_without_device(
+    state: &Arc<Mutex<MixerState>>,
+    active: &AtomicBool,
+    stop: &AtomicBool,
+) {
+    active.store(true, Ordering::Release);
+    if let Ok(mut mixer) = state.lock() {
+        mixer.reset_clock();
+    }
+    while !stop.load(Ordering::Acquire) {
+        if let Ok(mut mixer) = state.lock() {
+            mixer.poll_silent();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    active.store(false, Ordering::Release);
 }
 
 #[cfg(test)]

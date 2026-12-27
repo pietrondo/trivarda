@@ -224,6 +224,18 @@ pub fn frame_presented(cpu: &mut Cpu) {
         return;
     }
     FRAMES.fetch_add(1, Ordering::Relaxed);
+    tick(cpu);
+}
+
+/// Keeps the picture of the screen for the screenshots.
+///
+/// The copy of the whole screen is expensive and the bench does not need
+/// it at every frame: the screenshot takes the picture of the screen when
+/// it is taken.
+pub fn keep_picture(cpu: &mut Cpu) {
+    if !ACTIVE.load(Ordering::Relaxed) {
+        return;
+    }
     if let Ok(mut guard) = BENCH.lock() {
         if let Some(bench) = guard.as_mut() {
             if !bench.done {
@@ -237,7 +249,6 @@ pub fn frame_presented(cpu: &mut Cpu) {
             }
         }
     }
-    tick(cpu);
 }
 
 /// Runs the steps of the script that are due, with the game in hand.

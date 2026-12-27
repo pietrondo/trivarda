@@ -7,6 +7,7 @@
 //! picture the game draws is written to a file the launcher shows.
 
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use crate::ddraw_table::{DIRECTDRAW_METHODS, SURFACE_METHODS};
 use crate::{Cpu, Reg};
@@ -40,6 +41,8 @@ pub struct Ddraw {
     pub surfaces: Vec<Surface>,
     /// Where the picture is written, so the launcher can show it.
     pub frame_path: Option<std::path::PathBuf>,
+    /// When the picture of the screen was written the last time.
+    pub last_dump: Option<Instant>,
     /// Shared-memory frame slot shared with the launcher when running under it.
     pub frame_shm: Option<crate::frame_shm::FrameShm>,
     /// Guest object pointer of the primary surface, returned by GetGDISurface.
@@ -112,6 +115,7 @@ impl Ddraw {
             surfaces: Vec::new(),
             frame_path,
             frame_shm,
+            last_dump: None,
             primary_object: None,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
@@ -601,7 +605,7 @@ fn flip(cpu: &mut Cpu) -> u32 {
             copy_surface(cpu, &source, &target, None, None);
         }
         if target.primary {
-            dump_frame(cpu);
+            dump_picture(cpu);
         }
     }
     finish(cpu, S_OK, continuation)
@@ -1340,16 +1344,70 @@ pub fn primary_picture(cpu: &Cpu) -> Option<(u32, u32, Vec<u8>)> {
     Some((surface.width, surface.height, picture))
 }
 
+/// How long the picture of the screen is kept before it is written
+/// again.
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+
+/// Writes the picture of the screen, if the last one is old enough.
+///
+/// The copy of the whole screen is the most expensive work of the runtime
+/// and the game draws the world with many blits: the picture is written
+/// once per frame, not at every blit.
+fn dump_frame(cpu: &mut Cpu) {
+    if crate::bench::active() {
+        // The bench counts the frames the game draws.
+        crate::bench::frame_presented(cpu);
+    }
+    if let Some(last) = cpu.ddraw.last_dump {
+        if last.elapsed() < FRAME_INTERVAL {
+            return;
+        }
+    }
+    dump_picture(cpu);
+}
+
+/// Writes the picture of the screen now.
+///
+/// The game gives control back when it has drawn its frame: that is the
+/// moment the picture of the screen is whole.
+pub(crate) fn dump_picture(cpu: &mut Cpu) {
+    if crate::bench::active() {
+        // The bench keeps the picture only for the screenshots.
+        if cpu
+            .ddraw
+            .last_dump
+            .map_or(true, |last| last.elapsed() >= FRAME_INTERVAL)
+        {
+            cpu.ddraw.last_dump = Some(Instant::now());
+            crate::bench::keep_picture(cpu);
+        }
+        return;
+    }
+    cpu.ddraw.last_dump = Some(Instant::now());
+    write_picture(cpu);
+}
+
+/// Writes the picture of the screen, if the last one is old enough.
+///
+/// The guest gives control back many times a second: the picture of the
+/// screen is written once per frame, not at every yield.
+pub(crate) fn dump_picture_if_due(cpu: &mut Cpu) {
+    if cpu
+        .ddraw
+        .last_dump
+        .map_or(false, |last| last.elapsed() < FRAME_INTERVAL)
+    {
+        return;
+    }
+    dump_picture(cpu);
+}
+
 /// Writes the picture of the screen to the file the launcher shows.
 ///
 /// The live picture is written as the raw pixels of the screen (mode 2:
 /// RGB565 rows, mode 3: RGB bytes), so the guest only copies it and the
 /// launcher expands it for the GPU texture.
-fn dump_frame(cpu: &mut Cpu) {
-    if crate::bench::active() {
-        crate::bench::frame_presented(cpu);
-        return;
-    }
+fn write_picture(cpu: &mut Cpu) {
     if cpu.ddraw.frame_shm.is_some() {
         let Some(surface) = cpu.ddraw.primary().cloned() else {
             return;

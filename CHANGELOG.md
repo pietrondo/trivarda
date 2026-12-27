@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+## 0.1.11, 27 December 2026
+
+- The panel of the options wears the colours of the game: the beige of the
+  menu, the gold of the selected choices and the face of the game (MS Sans
+  Serif) for its words. Every choice has its name above it, so nothing lies
+  on anything else, and the panel scrolls when it is longer than the screen.
+- The button of the options in the column of the menu of the game is drawn
+  with the face of the other buttons of the game.
+- The game starts on Linux. The game asks for the paths of Windows, with the
+  signs of the Windows, and the files of the copy are found whatever the
+  case of their name (GFX/Siedler3_00.f8007e01f.dat is the same file as
+  GFX\Siedler3_00.f8007e01f.dat). The music plays even when the machine
+  has no sound card, so the game does not wait for a sound that never comes.
+- The panel of the options is in the middle of the screen and never bigger
+  than it: the player does not lose the lines at the top and at the bottom.
+  The buttons of the launcher are in the corner on the right, so they do
+  not cover the column of the buttons of the menu of the game.
+- The game does not stall when it starts: the picture of the screen is written
+  once per frame and not at every turn of the guest, and the sound of the CD
+  does not hold the mixer of the game.
+- The log of the launcher goes on the disk, in the folder of the logs of the
+  data folder: the player can send that file when the game does not start.
+  The code of the game that stops and the warning of a game that draws
+  nothing in twenty seconds are in it too.
+- The Italian of the manifest of RecompLauncher: the words of the lines of
+  the launcher are the ones of the Italian catalogue of the launcher.
+- The game is faster: the code that the launcher translates is compiled with
+  the optimisation of the release and not with the size of the binary. The
+  bench says 41 frames a second at 1024x768 and 84 at 640x480.
+- What is not in this release: a wide world. The launcher stretches the
+  picture to fill the screen, but the world of the game is still 4:3: the
+  mode of the screen of the game is in the code the launcher translates, and
+  a fourth mode would need new pictures of the game, which this project
+  does not ship. docs/graphics.md says what a wide mode would need.
+
 ## 0.1.10, 26 December 2026
 
 - The resolution of the game is a choice of the player: the launcher writes the

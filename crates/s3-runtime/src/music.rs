@@ -189,6 +189,10 @@ fn open(cpu: &mut Cpu) -> u32 {
     cpu.music.playing = false;
     cpu.music.paused = false;
     cpu.music.mixer = Some(cpu.dsound.engine.state.clone());
+    // The engine of the sound starts with the device of the CD: the
+    // mixer must go on even when the machine has no player of the sound,
+    // or the track never ends and the game waits for it.
+    cpu.dsound.engine.ensure_started();
     MCI_NO_ERROR
 }
 
@@ -592,6 +596,42 @@ mod tests {
 
     fn cpu() -> Cpu {
         Cpu::new(0x0040_0000, 0x0100_0000)
+    }
+
+    #[test]
+    fn a_track_ends_when_the_machine_has_no_sound() {
+        // The machine has no player of the sound: the mixer goes on with
+        // the clock of the wall, so the track ends and the game is not
+        // left waiting for the end of it.
+        let format = WaveFormat {
+            channels: 1,
+            sample_rate: 44_100,
+            bits_per_sample: 16,
+            block_align: 2,
+        };
+        let mut mixer = MixerState::new();
+        // A track of a tenth of a second.
+        let id = mixer.add_pcm(vec![0u8; 44_100 / 10 * 2], format);
+        mixer.play(id, false);
+        assert!(mixer.voice_playing(id));
+
+        let state = Arc::new(Mutex::new(mixer));
+        let active = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+        let handle = std::thread::spawn({
+            let state = Arc::clone(&state);
+            let stop = Arc::clone(&stop);
+            move || crate::audio::advance_without_device(&state, &active, &stop)
+        });
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while state.lock().unwrap().voice_playing(id)
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        stop.store(true, Ordering::Release);
+        let _ = handle.join();
+        assert!(!state.lock().unwrap().voice_playing(id));
     }
 
     #[test]

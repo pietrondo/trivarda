@@ -6,9 +6,10 @@ help in the issues and in the pull requests.
 ## The model
 
 The method and the shape of the project follow
-[ReSettlered IV](https://github.com/fthomys/ReSettlered4) by fthomys,
-under GPL-3.0-or-later: a recompiler that translates the code of the game
-on the player's machine and a runtime that answers the calls of the
+[ReSettlered IV](https://github.com/fthomys/ReSettlered4) and
+[ReSettlered II](https://github.com/fthomys/ReSettlered2) by fthomys,
+under GPL-3.0-or-later: recompilers that translate the code of the game
+on the player's machine, with a runtime that answers the calls of the
 platform. The code here is new.
 
 ## Third party code

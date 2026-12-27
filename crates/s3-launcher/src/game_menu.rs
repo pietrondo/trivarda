@@ -9,13 +9,17 @@
 use eframe::egui;
 
 /// The colour of the buttons of the menu.
-const FILL: egui::Color32 = egui::Color32::from_rgb(144, 128, 56);
+pub const FILL: egui::Color32 = egui::Color32::from_rgb(144, 128, 56);
 /// The dark line that goes around the buttons.
-const DARK: egui::Color32 = egui::Color32::from_rgb(88, 72, 8);
+pub const DARK: egui::Color32 = egui::Color32::from_rgb(88, 72, 8);
 /// The light line that goes inside the buttons.
-const LIGHT: egui::Color32 = egui::Color32::from_rgb(192, 180, 144);
+pub const LIGHT: egui::Color32 = egui::Color32::from_rgb(192, 180, 144);
 /// The colour of the words of the buttons.
-const TEXT: egui::Color32 = egui::Color32::from_rgb(0, 8, 56);
+pub const TEXT: egui::Color32 = egui::Color32::from_rgb(0, 8, 56);
+/// The beige of the background of the menu.
+pub const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(160, 148, 80);
+/// The gold of the words the game writes on the menu.
+pub const GOLD: egui::Color32 = egui::Color32::from_rgb(248, 216, 0);
 /// How much a pixel may differ from the colour of the buttons.
 const TOLERANCE: i32 = 8;
 
@@ -25,6 +29,82 @@ fn near(pixel: egui::Color32, colour: egui::Color32) -> bool {
     difference(pixel.r(), colour.r()) <= TOLERANCE
         && difference(pixel.g(), colour.g()) <= TOLERANCE
         && difference(pixel.b(), colour.b()) <= TOLERANCE
+}
+
+/// The name of the family the launcher gives to the font of the game.
+///
+/// The game asks GDI for MS Sans Serif, fifteen pixels high: the launcher
+/// draws its button with the same face when the system has it.
+pub const FONT_FAMILY: &str = "game";
+
+/// True when the font of the game is in the window of the launcher.
+static GAME_FONT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Says that the font of the game is in the window of the launcher.
+pub fn set_font_installed(installed: bool) {
+    GAME_FONT.store(installed, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The font the game uses for the words of its buttons.
+pub fn font_id(size: f32) -> egui::FontId {
+    let size = size.max(8.0);
+    if GAME_FONT.load(std::sync::atomic::Ordering::Relaxed) {
+        egui::FontId::new(size, egui::FontFamily::Name(std::sync::Arc::from(FONT_FAMILY)))
+    } else {
+        egui::FontId::proportional(size)
+    }
+}
+
+/// The colours of the launcher when the game is on the screen.
+///
+/// The window of the launcher wears the colours of the menu of the game:
+/// the beige of the background, the gold of the buttons and the blue of the
+/// words.
+pub fn visuals() -> egui::Visuals {
+    let mut visuals = egui::Visuals::light();
+    visuals.panel_fill = BACKGROUND;
+    visuals.window_fill = BACKGROUND;
+    visuals.window_stroke = egui::Stroke::new(1.0, DARK);
+    visuals.window_corner_radius = 0.0.into();
+    visuals.override_text_color = Some(TEXT);
+    visuals.hyperlink_color = DARK;
+    let text = egui::Stroke::new(1.0, TEXT);
+    let edge = egui::Stroke::new(1.0, DARK);
+    visuals.widgets.noninteractive.fg_stroke = text;
+    visuals.widgets.noninteractive.bg_stroke = edge;
+    visuals.widgets.inactive.bg_fill = FILL;
+    visuals.widgets.inactive.weak_bg_fill = FILL;
+    visuals.widgets.inactive.bg_stroke = edge;
+    visuals.widgets.inactive.fg_stroke = text;
+    visuals.widgets.hovered.bg_fill = LIGHT;
+    visuals.widgets.hovered.weak_bg_fill = LIGHT;
+    visuals.widgets.hovered.bg_stroke = edge;
+    visuals.widgets.hovered.fg_stroke = text;
+    visuals.widgets.active.bg_fill = GOLD;
+    visuals.widgets.active.weak_bg_fill = GOLD;
+    visuals.widgets.active.bg_stroke = edge;
+    visuals.widgets.active.fg_stroke = text;
+    visuals.widgets.open.bg_fill = GOLD;
+    visuals.widgets.open.weak_bg_fill = GOLD;
+    visuals.widgets.open.bg_stroke = edge;
+    visuals.widgets.open.fg_stroke = text;
+    visuals.selection.bg_fill = GOLD;
+    visuals.selection.stroke = egui::Stroke::new(1.0, DARK);
+    visuals
+}
+
+/// The words of the launcher when the game is on the screen: the face of
+/// the game, so the panel of the options speaks like the menu.
+pub fn style(style: &mut egui::Style) {
+    for (name, size) in [
+        (egui::TextStyle::Body, 13.0),
+        (egui::TextStyle::Button, 13.0),
+        (egui::TextStyle::Heading, 15.0),
+        (egui::TextStyle::Small, 11.0),
+        (egui::TextStyle::Monospace, 13.0),
+    ] {
+        style.text_styles.insert(name, font_id(size));
+    }
 }
 
 /// The word for the options in the language of the game.
@@ -177,7 +257,7 @@ pub fn draw(painter: &egui::Painter, rect: egui::Rect, label: &str, font_size: f
         rect.center(),
         egui::Align2::CENTER_CENTER,
         label,
-        egui::FontId::proportional(font_size.max(8.0)),
+        font_id(font_size),
         TEXT,
     );
 }

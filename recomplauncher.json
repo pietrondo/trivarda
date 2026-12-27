@@ -6,8 +6,8 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your copy of The Settlers 3 - Ultimate Collection from GOG: the folder the game was installed in.",
-      "help": "The folder with S3.EXE in it. Keep this folder after setup; the game reads its assets from it.",
+      "label": "Your copy of the game",
+      "help": "It needs to know where your game files are. Pick the folder with your copy of the game and it starts from there next time.",
       "role": "game",
       "formats": [{ "type": "folder" }],
       "check": { "file": "S3.EXE" }
@@ -16,7 +16,7 @@
   "prepare": {
     "program": ["s3-launcher.exe", "s3-launcher", "usr/bin/s3-launcher"],
     "args": ["prepare", "--game={input:game}"],
-    "label": "Translating the game and building it",
+    "label": "Building the game",
     "done": ["{data}/build/build.version"],
     "options": [
       {
@@ -41,15 +41,16 @@
       "game_path": "game_folder",
       "new": {
         "ui_language": "\"en\"",
-        "game_language": "\"auto\""
+        "game_language": "\"English\"",
+        "game_resolution": "\"auto\""
       }
     }
   ],
   "settings": [
     {
       "id": "ui_language",
-      "label": "Language of the launcher",
-      "help": "The language of the launcher's own words. The game keeps the language of your copy.",
+      "label": "Language",
+      "help": "Choose your language",
       "choices": [
         { "label": "English", "set": { "ui_language": "\"en\"" } },
         { "label": "Italiano", "set": { "ui_language": "\"it\"" } }
@@ -58,15 +59,29 @@
     },
     {
       "id": "game_language",
-      "label": "Language of the game",
-      "help": "The texts of your copy decide. Another language only works if your copy has it.",
+      "label": "Game Settings",
+      "help": "In the game",
       "choices": [
-        { "label": "From the copy", "set": { "game_language": "\"auto\"" } },
         { "label": "English", "set": { "game_language": "\"English\"" } },
         { "label": "German", "set": { "game_language": "\"German\"" } },
+        { "label": "French", "set": { "game_language": "\"French\"" } },
+        { "label": "Italian", "set": { "game_language": "\"Italian\"" } },
+        { "label": "Spanish", "set": { "game_language": "\"Spanish\"" } },
         { "label": "Polish", "set": { "game_language": "\"Polish\"" } }
       ],
-      "defaults": { "game_language": "\"auto\"" }
+      "defaults": { "game_language": "\"English\"" }
+    },
+    {
+      "id": "game_resolution",
+      "label": "Display",
+      "help": "Change resolution, frame rate and more in RecompLauncher, before you press Play.",
+      "choices": [
+        { "label": "Automatic", "set": { "game_resolution": "\"auto\"" } },
+        { "label": "640x480", "set": { "game_resolution": "\"640x480\"" } },
+        { "label": "800x600", "set": { "game_resolution": "\"800x600\"" } },
+        { "label": "1024x768", "set": { "game_resolution": "\"1024x768\"" } }
+      ],
+      "defaults": { "game_resolution": "\"auto\"" }
     }
   ],
   "exit_codes": {
@@ -82,13 +97,13 @@
     {
       "id": "saves",
       "label": "Saves",
-      "help": "The saves and the settings of the game.",
+      "help": "The folder where the game keeps its saves",
       "open": "saves"
     },
     {
       "id": "logs",
-      "label": "Logs",
-      "help": "What the launcher and the translated game wrote.",
+      "label": "Open Full Log",
+      "help": "What the launcher did lately, to paste for the developer when something goes wrong",
       "open": "logs"
     }
   ]

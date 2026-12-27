@@ -101,6 +101,7 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("bind_pause", "Pause", "Pausa"),
     ("bind_menu", "Menu / Back", "Menu / Indietro"),
     ("gui_details", "Details", "Dettagli"),
+    ("gui_log_file", "Log file", "File di log"),
     (
         "gui_picker_title",
         "Choose the folder of the game",
