@@ -194,6 +194,12 @@ pub(super) fn set_display_mode(cpu: &mut Cpu) -> u32 {
     // width, the height and the depth from the second, the third and the
     // fourth word.
     let (args, continuation) = pop_frame(cpu, 6);
+    if crate::win32::trace_wanted("surface", "displaymode") {
+        eprintln!(
+            "display mode {}x{} bpp {}",
+            args[1], args[2], args[3]
+        );
+    }
     cpu.ddraw.width = args[1];
     cpu.ddraw.height = args[2];
     cpu.ddraw.bpp = args[3];

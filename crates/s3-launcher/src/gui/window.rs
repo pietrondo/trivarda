@@ -6,6 +6,14 @@ use crate::toolchain;
 use super::brand::{crest, show_logo};
 use super::palette::*;
 
+/// The width of the field of the folder of the game.
+///
+/// The field takes the room that is left and no more, so that the
+/// Browse button always stays on the screen.
+fn folder_width(available: f32) -> f32 {
+    (available - 136.0).clamp(60.0, 530.0).min(available.max(60.0))
+}
+
 impl Launcher {
     /// The window of the launcher.
     pub(super) fn draw(&mut self, ctx: &egui::Context) {
@@ -86,11 +94,19 @@ impl Launcher {
                         ui.strong(folder_label);
                         ui.horizontal_wrapped(|ui| {
                             let available = ui.available_width();
-                            ui.add(
+                            // The field takes the room that is left and no
+                            // more: the Browse button stays on the screen.
+                            let width = folder_width(available);
+                            let field = ui.add(
                                 egui::TextEdit::singleline(&mut self.folder)
-                                    .desired_width((available - 136.0).clamp(120.0, 530.0))
+                                    .desired_width(width)
                                     .hint_text("C:\\...\\Settlers 3 Ultimate"),
                             );
+                            // The folder the player types is kept for the
+                            // next time the launcher opens.
+                            if field.lost_focus() {
+                                self.save();
+                            }
                             if ui.button(browse_label).clicked() {
                                 self.picker = Some(Picker::new(Path::new(&self.folder)));
                             }
@@ -100,12 +116,15 @@ impl Launcher {
                 ui.add_enabled_ui(!self.busy, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         if play_button(ui, play_label).clicked() {
+                            self.save();
                             self.play(ui.ctx());
                         }
                         if ui.button(check_label).clicked() {
+                            self.save();
                             self.check();
                         }
                         if ui.button(translate_label).clicked() {
+                            self.save();
                             self.translate();
                         }
                     });
@@ -201,6 +220,10 @@ impl Launcher {
     /// The browser of the folders.
     fn draw_picker(&mut self, ctx: &egui::Context, tr: &dyn Fn(&str) -> String) {
         let mut choice: Option<Option<PathBuf>> = None;
+        // The escape key closes the browser of the folders.
+        if self.picker.is_some() && ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            self.picker = None;
+        }
         if let Some(picker) = &mut self.picker {
             egui::Window::new(tr("gui_picker_title"))
                 .collapsible(false)
@@ -214,7 +237,7 @@ impl Launcher {
                     ui.separator();
                     egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                         if let Some(parent) = picker.dir.parent().map(Path::to_path_buf) {
-                            if ui.button("..").clicked() {
+                            if ui.button(tr("gui_parent")).clicked() {
                                 picker.dir = parent;
                                 picker.refresh();
                             }
@@ -251,5 +274,20 @@ impl Launcher {
             Some(None) => self.picker = None,
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_field_of_the_folder_leaves_the_room_for_the_browse_button() {
+        // A wide window: the field stops at its own size.
+        assert_eq!(folder_width(900.0), 530.0);
+        // A narrow window: the field takes only the room that is left,
+        // so that the Browse button stays on the screen.
+        assert!(folder_width(300.0) <= 200.0);
+        assert!(folder_width(150.0) <= 150.0);
     }
 }

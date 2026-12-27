@@ -247,4 +247,15 @@ mod tests {
     fn a_missing_key_is_empty() {
         assert_eq!(t("en", "no_such_key"), "");
     }
+
+    #[test]
+    fn both_languages_have_the_same_places() {
+        for (key, english, italian) in WORDS {
+            assert_eq!(
+                english.matches("{}").count(),
+                italian.matches("{}").count(),
+                "{key} has a different number of places in the two languages"
+            );
+        }
+    }
 }

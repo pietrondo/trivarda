@@ -297,6 +297,7 @@ pub(super) fn dump_frame(cpu: &mut Cpu) {
 pub(crate) fn dump_picture(cpu: &mut Cpu) {
     // The button of the launcher is part of the picture of the game.
     draw_launcher_button(cpu);
+    write_overlay(cpu);
     if crate::bench::active() {
         // The bench keeps the picture only for the screenshots.
         if cpu
@@ -327,6 +328,42 @@ pub(crate) fn dump_picture_if_due(cpu: &mut Cpu) {
     }
     dump_picture(cpu);
 }
+
+/// Writes the words of the game for the launcher, which paints them
+/// at the size of the window.
+///
+/// The file is written again only when the words change: the launcher
+/// reads it with the picture.
+fn write_overlay(cpu: &mut Cpu) {
+    if !cpu.ddraw.overlay_on {
+        return;
+    }
+    let text = overlay_text(cpu);
+    if cpu.ddraw.overlay_text == text {
+        // The same words as the last time: the file is already right.
+        return;
+    }
+    let Some(folder) = crate::data_dir() else {
+        return;
+    };
+    let path = folder.join("overlay.txt");
+    let temp = folder.join("overlay.tmp");
+    // The file is written and then renamed: the launcher never reads
+    // half of it.
+    if std::fs::write(&temp, &text).is_ok() {
+        if std::fs::rename(&temp, &path).is_ok() {
+            cpu.ddraw.overlay_text = text;
+            return;
+        }
+    }
+    // The rename failed, the launcher was reading the file: write it in
+    // place and try again the next time the words change.
+    if std::fs::write(&path, &text).is_ok() {
+        cpu.ddraw.overlay_text = text;
+    }
+}
+
+
 
 /// Writes the picture of the screen to the file the launcher shows.
 ///

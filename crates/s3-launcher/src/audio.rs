@@ -110,7 +110,12 @@ fn write_track(path: &Path, target: &Path, number: u32) -> Result<(), String> {
     file.extend_from_slice(&rate.to_le_bytes());
     file.extend_from_slice(&16u16.to_le_bytes());
     file.extend_from_slice(&samples);
-    std::fs::write(target.join(track_name(number)), &file).map_err(|error| error.to_string())
+    // The track is written beside the others and moved in place: a
+    // decode that is cut short must not look like a track that is ready.
+    let name = track_name(number);
+    let temporary = target.join(format!("{name}.part"));
+    std::fs::write(&temporary, &file).map_err(|error| error.to_string())?;
+    std::fs::rename(&temporary, target.join(&name)).map_err(|error| error.to_string())
 }
 
 /// Decodes a track: the samples, the channels and the rate.

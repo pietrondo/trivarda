@@ -512,6 +512,10 @@ pub fn pump(cpu: &mut Cpu) {
                         .unwrap_or_default(),
                 });
             }
+            // The launcher paints the words of the game.
+            "o" => {
+                cpu.ddraw.overlay_on = true;
+            }
             // The player wants to leave.
             "q" => {
                 cpu.window.close();

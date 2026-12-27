@@ -1,6 +1,41 @@
 //! The text of the game on the screen.
 
 use super::*;
+/// A word of the game, for the launcher to paint at the size of the
+/// window.
+///
+/// The guest paints the words of the game in the surface of the game,
+/// which the launcher then enlarges: the font of the game becomes a
+/// block of pixels. The launcher paints the words instead, at the size
+/// of the window, and there the font of the game is sharp.
+#[derive(Clone, Debug)]
+pub struct OverlayText {
+    /// The place of the word, in the pixels of the game.
+    pub x: i32,
+    pub y: i32,
+    /// The height of the font of the game, in the pixels of the game.
+    pub height: i32,
+    /// The colour of the ink, in the order of Windows.
+    pub colour: u32,
+    /// The word.
+    pub text: String,
+}
+
+/// The words of the game, in the format the launcher reads.
+pub fn overlay_text(cpu: &Cpu) -> String {
+    let mut text = String::new();
+    for word in &cpu.ddraw.overlay {
+        let red = word.colour & 0xFF;
+        let green = (word.colour >> 8) & 0xFF;
+        let blue = (word.colour >> 16) & 0xFF;
+        text.push_str(&format!(
+            "{} {} {} {} {} {} {}\n",
+            word.x, word.y, word.height, red, green, blue, word.text
+        ));
+    }
+    text
+}
+
 /// Writes a line of text on the surface of the device context of the game:
 /// the TextOutA path, with the font selected in the surface device context.
 pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
@@ -17,6 +52,20 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
     }
     let font = cpu.ddraw.font_of(cpu.ddraw.text_font);
     let colour = cpu.ddraw.text_color;
+    if cpu.ddraw.overlay_on {
+        // The launcher paints this word at the size of the window: the
+        // guest only writes it down. The game draws the same word again
+        // in the next frame: the word of the screen is the last one the
+        // game drew, so the old one goes away.
+        cpu.ddraw.push_overlay(OverlayText {
+            x,
+            y,
+            height: font.height,
+            colour,
+            text: text.to_string(),
+        });
+        return;
+    }
     if let Some(mask) = crate::font::render_line(text, &font) {
         paint_mask_surface(
             cpu,
@@ -259,6 +308,46 @@ mod tests {
             }
         }
         assert!(lit, "the letter must land on the surface pixels");
+    }
+
+    #[test]
+    fn the_words_of_the_game_are_kept_for_the_launcher() {
+        // The launcher paints the words at the size of the window: the
+        // guest writes them down and keeps them, until the game draws
+        // the screen from scratch again.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0x0041_4000u32, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 17), 0x0040_0001);
+        cpu.ddraw.overlay_on = true;
+        draw_text(&mut cpu, 10, 20, "Ciao");
+        draw_text(&mut cpu, 10, 20, "Ciao");
+        assert_eq!(
+            cpu.ddraw.overlay.len(),
+            1,
+            "the same word in two frames is one word"
+        );
+        // The game moves the word under the mouse by a couple of pixels:
+        // it is still the same word.
+        draw_text(&mut cpu, 12, 21, "Ciao");
+        assert_eq!(
+            cpu.ddraw.overlay.len(),
+            1,
+            "the word that the mouse moves is one word"
+        );
+        assert_eq!(cpu.ddraw.overlay[0].text, "Ciao");
+        dump_picture(&mut cpu);
+        assert_eq!(
+            cpu.ddraw.overlay.len(),
+            1,
+            "the words stay until the game draws the screen again"
+        );
+        assert!(overlay_text(&cpu).contains("Ciao"));
     }
 
 }

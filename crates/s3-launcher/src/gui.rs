@@ -54,6 +54,9 @@ struct Game {
     menu_slot: Option<(egui::Rect, (usize, usize))>,
     /// The button of the launcher the last time the guest was told about it.
     button_sent: Option<String>,
+    /// The words of the game, painted by the launcher at the size of the
+    /// window: the guest writes them down instead of painting them.
+    overlay: Vec<(i32, i32, i32, egui::Color32, String)>,
     /// When the game was started, to catch the game that never draws.
     started: std::time::Instant,
     /// True when the launcher already said the game draws nothing.
@@ -184,8 +187,12 @@ fn install_game_font(ctx: &egui::Context) {
 
 /// Opens the window of the launcher.
 pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
+    // The window of the launcher wears the mode the player chose: the
+    // choice is saved, so it is still there the next time the launcher
+    // opens.
+    let fullscreen = settings.screen_mode != "windowed";
     let mut viewport = egui::ViewportBuilder::default().with_inner_size([960.0, 680.0]);
-    if play && settings.screen_mode != "windowed" {
+    if fullscreen {
         viewport = viewport.with_fullscreen(true).with_decorations(false);
     }
     let options = eframe::NativeOptions {
@@ -197,7 +204,7 @@ pub fn run(settings: config::Settings, data_dir: PathBuf, play: bool) {
         let mut launcher = Launcher::new(settings, data_dir);
         launcher.logo = logo_texture(&cc.egui_ctx);
         install_game_font(&cc.egui_ctx);
-        launcher.fullscreen = play;
+        launcher.fullscreen = fullscreen;
         if play {
             launcher.play(&cc.egui_ctx);
         }

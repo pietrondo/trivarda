@@ -12,6 +12,9 @@ pub(super) fn blt(cpu: &mut Cpu) -> u32 {
     let source = surface_of(cpu, args[2]);
     let flags = args[4];
     let fx = args[5];
+    // The game fills the screen from scratch when the screen changes: it
+    // has no other surface to copy.
+    let fills = source.is_none();
     if let Some(target) = target {
         let target_rect = read_rect(cpu, args[1]);
         let mut drawn = false;
@@ -54,10 +57,24 @@ pub(super) fn blt(cpu: &mut Cpu) -> u32 {
             drawn = true;
         }
         if drawn && target.primary {
+            if fills && covers_all(&target, target_rect) {
+                // The words of the old screen are gone with it.
+                cpu.ddraw.overlay.clear();
+            }
             dump_frame(cpu);
         }
     }
     finish(cpu, S_OK, continuation)
+}
+
+/// True when the rectangle covers the whole surface.
+fn covers_all(target: &Surface, rect: Option<(u32, u32, u32, u32)>) -> bool {
+    match rect {
+        None => true,
+        Some((left, top, right, bottom)) => {
+            left == 0 && top == 0 && right >= target.width && bottom >= target.height
+        }
+    }
 }
 
 pub(super) fn resolve_src_key(cpu: &Cpu, source: &Surface, flags: u32, fx: u32) -> Option<u32> {
@@ -498,6 +515,33 @@ mod tests {
         assert_eq!(cpu.mem.read_u16(dst_s.address + 4), 0xBBBB);
         assert_eq!(cpu.mem.read_u16(dst_s.address + 6), 0xBBBB);
         assert_eq!(cpu.mem.read_u16(dst_s.address + dst_s.pitch + 4), 0xBBBB);
+    }
+
+    #[test]
+    fn a_screen_drawn_from_scratch_throws_the_words_of_the_old_one_away() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        cpu.ddraw.overlay.push(OverlayText {
+            x: 10,
+            y: 20,
+            height: 12,
+            colour: 0x00FF_FFFF,
+            text: "Ciao".to_string(),
+        });
+        let fx = 0x0041_2000;
+        cpu.mem.write_u32(fx, 100);
+        cpu.mem.write_u32(fx + 80, 0x1234);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [fx, 0x400, 0, 0, 0, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(blt(&mut cpu), 0x0040_0001);
+        assert!(
+            cpu.ddraw.overlay.is_empty(),
+            "the words of the old screen are gone with it"
+        );
     }
 
 

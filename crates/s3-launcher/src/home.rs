@@ -105,7 +105,10 @@ pub fn open(path: &Path) -> Result<(), String> {
             .status()
     };
     match result {
-        Ok(_) => Ok(()),
+        // The browser says with its code that it did not open the
+        // page: the player must know that the page did not open.
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!("the browser did not open the page ({status})")),
         Err(error) => Err(error.to_string()),
     }
 }

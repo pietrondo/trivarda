@@ -28,7 +28,9 @@ pub(super) fn theme(ctx: &egui::Context) {
     // The colours of the launcher, from scratch: the game wears its own
     // colours and they must not stay in the window of the launcher.
     let mut visuals = egui::Visuals::light();
-    visuals.override_text_color = None;
+    // The window is dark: the words of egui are dark too, and they would
+    // not be read on the panel. The words of the launcher are light.
+    visuals.override_text_color = Some(PARCHMENT);
     visuals.panel_fill = EARTH;
     visuals.window_fill = PANEL;
     visuals.window_stroke = egui::Stroke::new(1.0, EDGE);
@@ -82,6 +84,8 @@ pub(super) fn theme(ctx: &egui::Context) {
 /// Gold is reserved for the main action. Keyboard focus keeps a visible outline.
 pub(super) fn play_button(ui: &mut egui::Ui, label: String) -> egui::Response {
     ui.scope(|ui| {
+        // The words of this button are dark: they are on gold.
+        ui.visuals_mut().override_text_color = Some(DARK);
         let widgets = &mut ui.visuals_mut().widgets;
         for (visual, fill) in [
             (&mut widgets.inactive, GOLD),
@@ -97,4 +101,19 @@ pub(super) fn play_button(ui: &mut egui::Ui, label: String) -> egui::Response {
         widgets.active.bg_stroke = egui::Stroke::new(2.0, DARK);
         ui.add_sized([168.0, 42.0], egui::Button::new(egui::RichText::new(label).strong()))
     }).inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_words_of_the_launcher_are_light_on_the_dark_panel() {
+        // The words of egui are dark, and the panel of the launcher is
+        // dark too: without this they would not be read.
+        let ctx = egui::Context::default();
+        theme(&ctx);
+        assert_eq!(ctx.style().visuals.override_text_color, Some(PARCHMENT));
+        assert_eq!(ctx.style().visuals.text_color(), PARCHMENT);
+    }
 }

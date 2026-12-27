@@ -256,8 +256,9 @@ impl Launcher {
         let frame_shm = s3_runtime::frame_shm::FrameShm::create(&shm_name);
         // The guest reads the file of the input from its beginning: the
         // lines of the last sessions would come again, the button of the
-        // menu among them. The file starts empty with the game.
-        let _ = std::fs::remove_file(super::frame::input_path(&self.data_dir));
+        // menu among them. The file starts with the game, with the line
+        // that tells the guest the launcher paints the words of the game.
+        let _ = std::fs::write(super::frame::input_path(&self.data_dir), "o\n");
         let mut command = Command::new(&guest);
         command
             .arg(&game.exe)
@@ -309,6 +310,7 @@ impl Launcher {
             frame_buf: Vec::new(),
             menu_slot: None,
             button_sent: None,
+            overlay: Vec::new(),
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,

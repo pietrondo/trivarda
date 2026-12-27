@@ -45,6 +45,20 @@ on the one-bit DIB. On builds without Windows GDI the runtime keeps the
 bitmap strike (`crates/s3-runtime/src/font_bitmap.rs`) as a fallback; no
 font file from the game is used.
 
+### The words of the game
+
+The game draws its words in the surface of the screen, with the font of
+the game: enlarged in the window of the launcher that font becomes a
+block of pixels. The guest writes the words down instead (the place, the
+height of the font, the colour of the ink) and the launcher paints them
+with its own font, at the size of the window, where they are sharp.
+
+The words of the screen live until the game draws the screen from
+scratch again (the blit that fills the whole screen): that is the sign
+of a new screen. The word that the game moves under the mouse, by two
+pixels, takes the place of the old one. The file of the words is written
+and then renamed, so the launcher never reads half of it.
+
 ## Window, fullscreen and scaling
 
 When launched from `s3-launcher`, live frames travel from the guest to the

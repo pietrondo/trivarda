@@ -54,6 +54,8 @@ pub fn resolution_number(mode: &str) -> u32 {
         _ => 0,
     }
 }
+
+
 /// The number the game knows a language by.
 ///
 /// The game keeps the texts of every language in the same file of the

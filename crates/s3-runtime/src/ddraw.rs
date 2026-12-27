@@ -58,6 +58,15 @@ pub struct Ddraw {
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
     pub text_color: u32,
+    /// The words of the game, when the launcher paints them: the guest
+    /// writes them down and the launcher paints them at the size of the
+    /// window, where the font of the game is sharp.
+    pub overlay: Vec<OverlayText>,
+    /// True when the launcher paints the words of the game.
+    pub overlay_on: bool,
+    /// The words of the game, the last time they were written for the
+    /// launcher: the file is written again only when they change.
+    pub overlay_text: String,
     /// The font selected in the surface device context.
     pub text_font: Option<u32>,
     /// The background mode and colour of the surface device context.
@@ -122,7 +131,21 @@ pub struct Surface {
     pub dst_blt_key: Option<u32>,
 }
 
+/// How far the game can move a word and still be the same word: the
+/// game moves the word under the mouse by a couple of pixels.
+const WORD_NEAR: i32 = 6;
+
 impl Ddraw {
+    /// Writes a word of the game down for the launcher, which paints it
+    /// at the size of the window. The same word drawn again takes the
+    /// place of the old one.
+    pub fn push_overlay(&mut self, word: OverlayText) {
+        self.overlay.retain(|old| {
+            (old.x - word.x).abs() > WORD_NEAR || (old.y - word.y).abs() > WORD_NEAR
+        });
+        self.overlay.push(word);
+    }
+
     pub fn new() -> Ddraw {
         let frame_path = crate::data_dir().map(|folder| folder.join("frame.raw"));
         let frame_shm = std::env::var(crate::frame_shm::ENV_VAR)
@@ -140,6 +163,9 @@ impl Ddraw {
             primary_object: None,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
+            overlay: Vec::new(),
+            overlay_on: false,
+            overlay_text: String::new(),
             text_font: None,
             bk_mode: 1,
             bk_colour: 0,
@@ -427,6 +453,18 @@ pub(crate) fn draw_launcher_button(cpu: &mut Cpu) {
     let y = top + (bottom - top - mask.height as i32) / 2;
     let (red, green, blue) = BUTTON_TEXT;
     let colour = (blue as u32) << 16 | (green as u32) << 8 | red as u32;
+    if cpu.ddraw.overlay_on {
+        // The launcher paints the word of the button at the size of the
+        // window: there the font is sharp too.
+        cpu.ddraw.push_overlay(OverlayText {
+            x,
+            y,
+            height: font.height,
+            colour,
+            text: button.text.clone(),
+        });
+        return;
+    }
     paint_mask_surface(cpu, &surface, &mask, x, y, colour, None);
 }
 
@@ -447,6 +485,7 @@ use self::ddraw_surface::*;
 use self::ddraw_text::*;
 
 pub use self::ddraw_frame::primary_picture;
+pub use self::ddraw_text::{OverlayText, overlay_text};
 pub use self::ddraw_text::draw_text;
 pub(crate) use self::ddraw_frame::{dump_picture, dump_picture_if_due, primary_raw_copy, raw_to_rgb24};
 pub(crate) use self::ddraw_text::{draw_mono_text, draw_text_surface};
