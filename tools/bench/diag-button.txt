@@ -1,0 +1,10 @@
+timeout 120s
+wait 4s
+button 80 372 252 400 0 Opzioni
+wait 2s
+screenshot menu-button
+wait 1s
+button 80 372 252 400 1 Opzioni
+wait 2s
+screenshot menu-button-hover
+quit

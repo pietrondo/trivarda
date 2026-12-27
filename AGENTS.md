@@ -21,6 +21,11 @@ Wine. Start with `docs/README.md`.
   was, so the list grows with evidence.
 - **The change is the smallest one that works.** No layer, no option and no
   configuration nobody asked for.
+- **No file over 600 lines.** Every source file of the workspace stays at 600
+  lines or fewer: `crates/**/*.rs`, the scripts in `tools/` and the
+  configuration files. `tools/check_file_sizes.ps1` checks it and must
+  pass before a commit. A file that grows past the limit is split by job
+  (one file, one kind of work), never only to make a function shorter.
 - **The tests run.** `cargo test` before a commit.
 - **The docs are current.** The page of what changed is changed in the same
   commit: `README.md` for the players, `docs/` for the rest,

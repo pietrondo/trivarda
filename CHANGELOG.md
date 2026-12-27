@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The button of the launcher in the menu of the game is drawn by the game
+  itself, with the font of the game: the launcher only says where it is
+  and what it says. The place of the button is measured on the picture of
+  the menu, so the button has the measures of the buttons of the game and
+  it does not cover a voice of the menu any more. The click on it opens
+  the panel of the options.
+- The file of the input of the game starts empty: the lines of the last
+  sessions, the old clicks among them, do not come back at the start of
+  the next one.
+
 ## 0.1.12, 27 December 2026
 
 - The buttons of the launcher are a small tab in the corner of the

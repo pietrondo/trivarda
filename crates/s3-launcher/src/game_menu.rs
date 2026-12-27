@@ -22,6 +22,8 @@ pub const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(160, 148, 80);
 pub const GOLD: egui::Color32 = egui::Color32::from_rgb(248, 216, 0);
 /// How much a pixel may differ from the colour of the buttons.
 const TOLERANCE: i32 = 8;
+/// The least height of a free place that can hold the button.
+const MIN_HEIGHT: i32 = 24;
 
 /// True when the pixel is the colour asked, near enough.
 fn near(pixel: egui::Color32, colour: egui::Color32) -> bool {
@@ -66,6 +68,13 @@ pub fn visuals() -> egui::Visuals {
     visuals.window_fill = BACKGROUND;
     visuals.window_stroke = egui::Stroke::new(1.0, DARK);
     visuals.window_corner_radius = 0.0.into();
+    // The game of 1998 has no round corners: nothing of the panel is
+    // rounded, not even the bar of the scroll.
+    visuals.widgets.noninteractive.corner_radius = 0.0.into();
+    visuals.widgets.inactive.corner_radius = 0.0.into();
+    visuals.widgets.hovered.corner_radius = 0.0.into();
+    visuals.widgets.active.corner_radius = 0.0.into();
+    visuals.widgets.open.corner_radius = 0.0.into();
     visuals.override_text_color = Some(TEXT);
     visuals.hyperlink_color = DARK;
     let text = egui::Stroke::new(1.0, TEXT);
@@ -107,6 +116,48 @@ pub fn style(style: &mut egui::Style) {
     }
 }
 
+/// Paints a choice of the panel with the look of a button of the menu
+/// of the game: the box of the fill, the dark line around it and the
+/// light line inside, the word of the game in the middle.
+pub fn paint_choice(ui: &egui::Ui, rect: egui::Rect, text: &str, selected: bool) {
+    let hovered = ui
+        .ctx()
+        .pointer_hover_pos()
+        .is_some_and(|pos| rect.contains(pos));
+    let fill = if selected {
+        GOLD
+    } else if hovered {
+        LIGHT
+    } else {
+        FILL
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, fill);
+    painter.rect_stroke(
+        rect,
+        0.0,
+        egui::Stroke::new(1.0, DARK),
+        egui::StrokeKind::Inside,
+    );
+    let inner = egui::Rect::from_min_size(
+        rect.min + egui::vec2(1.0, 1.0),
+        rect.size() - egui::vec2(2.0, 2.0),
+    );
+    painter.rect_stroke(
+        inner,
+        0.0,
+        egui::Stroke::new(1.0, LIGHT),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        text.to_string(),
+        font_id(13.0),
+        TEXT,
+    );
+}
+
 /// The word for the options in the language of the game.
 pub fn option_word(language: &str) -> &'static str {
     match language.trim().to_ascii_lowercase().as_str() {
@@ -122,17 +173,37 @@ pub fn option_word(language: &str) -> &'static str {
 ///
 /// The place is empty, between two buttons of the column, and it is as big
 /// as a button of the game: there the launcher can draw its own.
-pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
+pub fn free_slot(image: &egui::ColorImage, ignore: Option<egui::Rect>) -> Option<egui::Rect> {
     let width = image.size[0] as i32;
     let height = image.size[1] as i32;
     if width < 200 || height < 150 {
         return None;
     }
-    let pixel = |x: i32, y: i32| image.pixels[(y as usize) * image.size[0] + x as usize];
+    // The button that the launcher drew the last time is not a button of
+    // the game: it is hidden here, or the place of the next one would
+    // move every frame and the button would walk down the menu.
+    let hidden = |x: i32, y: i32| {
+        ignore.is_some_and(|rect| {
+            rect.min.x <= x as f32
+                && (x as f32) < rect.max.x
+                && rect.min.y <= y as f32
+                && (y as f32) < rect.max.y
+        })
+    };
+    let pixel = |x: i32, y: i32| {
+        if hidden(x, y) {
+            BACKGROUND
+        } else {
+            image.pixels[(y as usize) * image.size[0] + x as usize]
+        }
+    };
     // A button under the pointer is drawn in the light colour: it is a
     // button all the same, and the launcher must not take its place for
     // a free one.
     let button = |colour: egui::Color32| near(colour, FILL) || near(colour, LIGHT);
+    // The frame of a button is dark on the top, on the left and on the
+    // right, and light inside.
+    let frame = |colour: egui::Color32| button(colour) || near(colour, DARK);
 
     // The columns of pixels that hold the buttons of the menu. Every
     // second row is enough: the buttons of the menu are twenty tall.
@@ -146,8 +217,10 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
         }
         counts[x as usize] = number;
     }
-    // The widest run of columns: that is the column of the buttons.
-    let mut best: Option<(i32, i32)> = None;
+    // The widest run of columns: that is the column of the buttons. The
+    // run with the most pixels is not it: the light line on the right of
+    // the buttons holds as many pixels as the column itself.
+    let mut best: Option<(i32, i32, i32)> = None;
     let mut x = 0;
     while x < width {
         if counts[x as usize] >= 4 {
@@ -157,14 +230,15 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
                 peak = peak.max(counts[x as usize]);
                 x += 1;
             }
-            if peak >= 20 && best.map_or(true, |(_, other)| peak > other) {
-                best = Some((start, peak));
+            let run = x - start;
+            if peak >= 20 && best.map_or(true, |(_, _, other)| run > other) {
+                best = Some((start, peak, run));
             }
         } else {
             x += 1;
         }
     }
-    let (first, _) = best?;
+    let (first, _, _) = best?;
     let mut last = first;
     while last + 1 < width && counts[(last + 1) as usize] >= 4 {
         last += 1;
@@ -194,25 +268,84 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     if let Some(begin) = start {
         bands.push((begin, height - 1));
     }
+    // The dark line of the frame of a button breaks the band of the
+    // button in two: the light line under it belongs to the same button.
+    let mut merged: Vec<(i32, i32)> = Vec::new();
+    for band in bands {
+        match merged.last_mut() {
+            Some(last) if band.0 <= last.1 + 2 => last.1 = band.1,
+            _ => merged.push(band),
+        }
+    }
+    let bands = merged;
     if bands.len() < 3 {
         return None;
     }
 
-    // The first gap between two buttons that is big enough for a button.
-    let size = bands[0].1 - bands[0].0 + 1;
-    for pair in bands.windows(2) {
-        let top = pair[0].1 + 1;
-        let bottom = pair[1].0 - 1;
-        let gap = bottom - top + 1;
-        if gap < size {
+    // The width of the column of the buttons: the frame of a button of
+    // the game, measured on the picture, so that the button of the
+    // launcher looks like the others.
+    let middle = (first + last) / 2;
+    let row = bands[0].0 + 2;
+    let mut left = middle;
+    while left > 0 && frame(pixel(left - 1, row)) {
+        left -= 1;
+    }
+    let mut right = middle;
+    while right + 1 < width && frame(pixel(right + 1, row)) {
+        right += 1;
+    }
+
+    // The frame of every button of the column: the top and the bottom of
+    // each one, measured on a column that holds no word of the game.
+    let column = left + 2;
+    let mut boxes: Vec<(i32, i32)> = Vec::new();
+    for band in &bands {
+        let row = band.0 + 1;
+        let mut top = row;
+        while top > 0 && frame(pixel(column, top - 1)) {
+            top -= 1;
+        }
+        let mut bottom = row;
+        while bottom + 1 < height && frame(pixel(column, bottom + 1)) {
+            bottom += 1;
+        }
+        boxes.push((top, bottom + 1));
+    }
+    let height = boxes[0].1 - boxes[0].0;
+
+    // The first free place between two buttons of the column: the space
+    // that holds nothing of the game and that is big enough for a button.
+    for pair in boxes.windows(2) {
+        let top = pair[0].1;
+        let gap = pair[1].0 - top;
+        if gap < MIN_HEIGHT {
             continue;
         }
-        // The button of the game is a little taller than the colour inside.
-        let tall = (size + 4).min(gap);
+        let tall = height.min(gap);
         let y = top + (gap - tall) / 2;
+        let place = egui::Rect::from_min_max(
+            egui::pos2(left as f32, y as f32),
+            egui::pos2((right + 1) as f32, (y + tall) as f32),
+        );
+        // Nothing of the game may lie in the place of the button: not the
+        // words of a voice of the menu, not the frame of another button.
+        let free = (place.min.y as i32..place.max.y as i32).all(|y| {
+            (place.min.x as i32..place.max.x as i32)
+                .all(|x| near(pixel(x, y), BACKGROUND))
+        });
+        if free {
+            return Some(place);
+        }
+    }
+    // The column has no room: the button of the launcher takes the place
+    // of the voice of the game that is in the same slot. In the menu of
+    // the game that voice is the ninth one, the options of the game.
+    if boxes.len() >= 9 {
+        let (top, bottom) = boxes[8];
         return Some(egui::Rect::from_min_max(
-            egui::pos2((first - 2) as f32, y as f32),
-            egui::pos2((last + 3) as f32, (y + tall) as f32),
+            egui::pos2(left as f32, top as f32),
+            egui::pos2((right + 1) as f32, bottom as f32),
         ));
     }
     None
@@ -231,71 +364,73 @@ pub fn place(slot: egui::Rect, picture: egui::Rect, size: (usize, usize)) -> egu
     )
 }
 
-/// Draws a button in the style of the game.
-///
-/// A button under the pointer wears the light colour of the menu, the
-/// way the buttons of the game do.
-pub fn draw(painter: &egui::Painter, rect: egui::Rect, label: &str, font_size: f32, hovered: bool) {
-    let (min, max) = (rect.min, rect.max);
-    painter.rect_filled(rect, 0.0, if hovered { LIGHT } else { FILL });
-    // The dark line on the top and on the left.
-    painter.rect_filled(
-        egui::Rect::from_min_max(min, egui::pos2(max.x, min.y + 1.0)),
-        0.0,
-        DARK,
-    );
-    painter.rect_filled(
-        egui::Rect::from_min_max(min, egui::pos2(min.x + 1.0, max.y)),
-        0.0,
-        DARK,
-    );
-    // The light line inside, on the top and on the left.
-    painter.rect_filled(
-        egui::Rect::from_min_max(egui::pos2(min.x + 1.0, min.y + 1.0), egui::pos2(max.x, min.y + 2.0)),
-        0.0,
-        LIGHT,
-    );
-    painter.rect_filled(
-        egui::Rect::from_min_max(egui::pos2(min.x + 1.0, min.y + 1.0), egui::pos2(min.x + 2.0, max.y)),
-        0.0,
-        LIGHT,
-    );
-    painter.text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        label,
-        font_id(font_size),
-        TEXT,
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// A picture with a column of buttons, like the menu of the game:
-    /// the buttons are thirty tall and forty apart, with a free place
-    /// after the ninth and after the twelfth.
+    /// every button has the frame of the game (the dark line on the top,
+    /// on the left and on the right, the light line inside) and there is a
+    /// free place between the ninth and the tenth button.
     fn menu() -> egui::ColorImage {
         let mut image = egui::ColorImage::new([800, 600], egui::Color32::from_rgb(160, 148, 80));
-        for top in [22, 62, 102, 142, 182, 222, 262, 302, 342, 402, 442, 482, 542] {
-            for y in top..top + 28 {
-                for x in 82..250 {
-                    image.pixels[(y as usize) * 800 + x as usize] = FILL;
-                }
-            }
+        for top in [20, 60, 100, 140, 180, 220, 260, 300, 340, 400, 440, 480, 540] {
+            button(&mut image, top);
         }
         image
     }
 
+    /// Draws a button of the game, with the frame it has.
+    fn button(image: &mut egui::ColorImage, top: i32) {
+        let put = |image: &mut egui::ColorImage, y: i32, x: i32, colour: egui::Color32| {
+            image.pixels[(y as usize) * 800 + x as usize] = colour;
+        };
+        for x in 80..=251 {
+            put(image, top, x, DARK);
+            put(image, top + 1, x, LIGHT);
+            put(image, top + 30, x, DARK);
+            put(image, top + 31, x, LIGHT);
+        }
+        for y in top + 2..top + 30 {
+            for x in 82..250 {
+                put(image, y, x, FILL);
+            }
+        }
+        for y in top..top + 32 {
+            put(image, y, 80, DARK);
+            put(image, y, 250, DARK);
+        }
+        for y in top + 1..top + 31 {
+            put(image, y, 81, LIGHT);
+            put(image, y, 251, LIGHT);
+        }
+    }
+
     #[test]
     fn the_free_place_of_the_menu_is_where_a_button_fits() {
-        let slot = free_slot(&menu()).expect("a free place in the column");
+        let slot = free_slot(&menu(), None).expect("a free place in the column");
+        // The place has the measures of a button of the game.
         assert_eq!(slot.min.x, 80.0);
         assert_eq!(slot.width(), 172.0);
-        assert_eq!(slot.height(), 32.0);
-        // The place is between the ninth and the tenth button.
-        assert_eq!(slot.min.y, 370.0);
+        // The place is between the ninth and the tenth button, and it
+        // does not touch them.
+        assert_eq!(slot.min.y, 372.0);
+        assert_eq!(slot.max.y, 400.0);
+    }
+
+    #[test]
+    fn the_place_does_not_move_when_the_button_is_drawn() {
+        // The button that the launcher drew is in the picture of the
+        // game: the place of the next one must not move.
+        let mut image = menu();
+        let slot = free_slot(&image, None).expect("a free place in the column");
+        for y in slot.min.y as i32..slot.max.y as i32 {
+            for x in slot.min.x as i32..slot.max.x as i32 {
+                image.pixels[(y as usize) * 800 + x as usize] = FILL;
+            }
+        }
+        let again = free_slot(&image, Some(slot)).expect("a free place in the column");
+        assert_eq!(again, slot);
     }
 
     #[test]
@@ -308,30 +443,29 @@ mod tests {
                 image.pixels[(y as usize) * 800 + x as usize] = LIGHT;
             }
         }
-        let slot = free_slot(&image).expect("a free place in the column");
+        let slot = free_slot(&image, None).expect("a free place in the column");
         // The place is still the one between the ninth and the tenth button.
-        assert_eq!(slot.min.y, 370.0);
+        assert_eq!(slot.min.y, 372.0);
     }
 
     #[test]
-    fn a_column_without_room_gives_no_place() {
-        // The buttons are close to each other: there is no room for one more.
+    fn a_column_without_room_gives_the_place_of_the_options() {
+        // The buttons are close to each other: there is no room for one
+        // more, so the button of the launcher takes the place of the
+        // options of the game, the ninth voice of the column.
         let mut image = egui::ColorImage::new([800, 600], egui::Color32::from_rgb(160, 148, 80));
-        for button in 0..13 {
-            let top = 22 + (button as i32) * 40;
-            for y in top..top + 28 {
-                for x in 82..250 {
-                    image.pixels[(y as usize) * 800 + x as usize] = FILL;
-                }
-            }
+        for number in 0..13 {
+            button(&mut image, 20 + number * 40);
         }
-        assert!(free_slot(&image).is_none());
+        let slot = free_slot(&image, None).expect("the place of the options");
+        assert_eq!(slot.min.y, 340.0);
+        assert_eq!(slot.height(), 32.0);
     }
 
     #[test]
     fn a_picture_without_buttons_gives_no_place() {
         let image = egui::ColorImage::new([800, 600], egui::Color32::from_rgb(20, 60, 120));
-        assert!(free_slot(&image).is_none());
+        assert!(free_slot(&image, None).is_none());
     }
 
 

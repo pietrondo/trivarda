@@ -19,6 +19,9 @@ jobs:
         run: cargo build --release --locked
       - name: Test
         run: cargo test --locked
+      - name: Check the size of the files
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check_file_sizes.ps1
       - name: Validate the RecompLauncher manifest
         if: runner.os == 'Linux'
         run: |

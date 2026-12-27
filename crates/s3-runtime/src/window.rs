@@ -466,18 +466,17 @@ pub fn pump(cpu: &mut Cpu) {
     let fresh = String::from_utf8_lossy(&data[read..]).to_string();
     cpu.window.input_read = data.len() as u64;
     for line in fresh.lines() {
-        let mut parts = line.split_whitespace();
-        let Some(kind) = parts.next() else {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let Some(kind) = words.first() else {
             continue;
         };
         let number = |index: usize| -> i32 {
-            parts
-                .clone()
-                .nth(index)
+            words
+                .get(index + 1)
                 .and_then(|text| text.parse().ok())
                 .unwrap_or(0)
         };
-        match kind {
+        match *kind {
             // The mouse moved.
             "m" => {
                 cpu.window.move_mouse(number(0), number(1));
@@ -486,7 +485,7 @@ pub fn pump(cpu: &mut Cpu) {
             "d" | "u" => {
                 cpu.window.move_mouse(number(1), number(2));
                 let button = number(0) as u32;
-                cpu.window.button(button, kind == "d");
+                cpu.window.button(button, *kind == "d");
             }
             // A key went down or up.
             "k" => {
@@ -500,6 +499,18 @@ pub fn pump(cpu: &mut Cpu) {
             "v" => {
                 cpu.dsound
                     .set_master_volume(number(0).clamp(0, 100) as u8);
+            }
+            // The button of the launcher, in the pixels of the game: the
+            // guest draws it with the font of the game.
+            "b" => {
+                cpu.ddraw.launcher_button = Some(crate::ddraw::LauncherButton {
+                    rect: [number(0), number(1), number(2), number(3)],
+                    hovered: number(4) != 0,
+                    text: words
+                        .get(6..)
+                        .map(|rest| rest.join(" "))
+                        .unwrap_or_default(),
+                });
             }
             // The player wants to leave.
             "q" => {
