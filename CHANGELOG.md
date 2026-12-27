@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 0.1.13, 28 December 2026
+
+- The words of the game are back. The guest writes them down instead of
+  drawing them in the picture, and the launcher paints them with its own
+  font, at the size of the window: the text of the menu is sharp, in the
+  language of the game, and it stays on the screen until the game draws
+  the screen again.
+- The button of the launcher in the menu of the game says "Opzioni" with
+  the same sharp font as the other words of the menu.
+- The words of the launcher are light on the dark panel: before, the
+  words of the toolkit were dark grey on the dark brown of the panel and
+  could not be read. The words of the gold button stay dark.
+- The field of the folder of the game leaves the room for the "Sfoglia…"
+  button, the folder the player types is kept for the next time the
+  launcher opens, and the escape key closes the browser of the folders.
+- A music track that the decode cuts short is written aside and moved in
+  place: a half track did not stay on the disk and the music stayed quiet.
+- The launcher says when the browser did not open the page.
+- The fullscreen chosen in the options is still there the next time the
+  launcher opens.
 - The button of the launcher in the menu of the game is drawn by the game
   itself, with the font of the game: the launcher only says where it is
   and what it says. The place of the button is measured on the picture of
