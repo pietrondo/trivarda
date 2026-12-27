@@ -62,13 +62,30 @@ pub fn resolution_number(mode: &str) -> u32 {
 /// nine English, ten Spanish, twelve French, sixteen Italian and
 /// thirty-one Polish.
 pub fn language_id(language: &str) -> u32 {
-    match language.trim().to_lowercase().as_str() {
-        "german" | "de" => 7,
-        "spanish" | "es" => 10,
-        "french" | "fr" => 12,
-        "italian" | "it" => 16,
-        "polish" | "pl" => 31,
+    match language_code(language) {
+        "de" => 7,
+        "es" => 10,
+        "fr" => 12,
+        "it" => 16,
+        "pl" => 31,
         _ => 9,
+    }
+}
+
+/// The code of a language, as the launcher and the runtime name it.
+///
+/// The player chooses the language by its name ("Italian"), the runtime
+/// counts with the code ("it"): every place that asks the language of the
+/// game goes through here, so that the choice of the player is the same
+/// everywhere.
+pub fn language_code(language: &str) -> &'static str {
+    match language.trim().to_lowercase().as_str() {
+        "de" | "german" | "tedesco" => "de",
+        "es" | "spanish" | "spagnolo" => "es",
+        "fr" | "french" | "francese" => "fr",
+        "it" | "italian" | "italiano" => "it",
+        "pl" | "polish" | "polacco" => "pl",
+        _ => "en",
     }
 }
 
@@ -428,6 +445,14 @@ mod tests {
         assert_eq!(language_id("Spanish"), 10);
         assert_eq!(language_id("French"), 12);
         assert_eq!(language_id("Polish"), 31);
+        // The name the player chooses and the code the runtime counts
+        // with are the same language.
+        assert_eq!(language_code("Italian"), "it");
+        assert_eq!(language_code("italiano"), "it");
+        assert_eq!(language_code("it"), "it");
+        assert_eq!(language_code("German"), "de");
+        assert_eq!(language_code("auto"), "en");
+        assert_eq!(language_code(""), "en");
         // The modes of the screen: the numbers the game counts with.
         assert_eq!(resolution_number("640x480"), 3);
         assert_eq!(resolution_number("800x600"), 1);

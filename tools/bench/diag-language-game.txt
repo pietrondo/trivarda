@@ -1,0 +1,14 @@
+timeout 150s
+wait 2f
+wait 3s
+screenshot menu
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 6s
+screenshot gioco1
+wait 4s
+screenshot gioco2
+quit

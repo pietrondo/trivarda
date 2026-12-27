@@ -129,6 +129,10 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
         return None;
     }
     let pixel = |x: i32, y: i32| image.pixels[(y as usize) * image.size[0] + x as usize];
+    // A button under the pointer is drawn in the light colour: it is a
+    // button all the same, and the launcher must not take its place for
+    // a free one.
+    let button = |colour: egui::Color32| near(colour, FILL) || near(colour, LIGHT);
 
     // The columns of pixels that hold the buttons of the menu. Every
     // second row is enough: the buttons of the menu are twenty tall.
@@ -136,7 +140,7 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     for x in 0..width {
         let mut number = 0;
         for y in (0..height).step_by(2) {
-            if near(pixel(x, y), FILL) {
+            if button(pixel(x, y)) {
                 number += 1;
             }
         }
@@ -173,7 +177,7 @@ pub fn free_slot(image: &egui::ColorImage) -> Option<egui::Rect> {
     for y in 0..height {
         let mut number = 0;
         for x in first..=last {
-            if near(pixel(x, y), FILL) {
+            if button(pixel(x, y)) {
                 number += 1;
             }
         }
@@ -291,6 +295,21 @@ mod tests {
         assert_eq!(slot.width(), 172.0);
         assert_eq!(slot.height(), 32.0);
         // The place is between the ninth and the tenth button.
+        assert_eq!(slot.min.y, 370.0);
+    }
+
+    #[test]
+    fn a_button_under_the_pointer_is_not_a_free_place() {
+        // The game draws the button under the pointer in the light colour:
+        // the launcher must not take the place of that button for its own.
+        let mut image = menu();
+        for y in 102..130 {
+            for x in 82..250 {
+                image.pixels[(y as usize) * 800 + x as usize] = LIGHT;
+            }
+        }
+        let slot = free_slot(&image).expect("a free place in the column");
+        // The place is still the one between the ninth and the tenth button.
         assert_eq!(slot.min.y, 370.0);
     }
 

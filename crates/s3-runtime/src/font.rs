@@ -359,7 +359,7 @@ pub fn layout_in_rect(text: &str, font: &Font, rect: [i32; 4], flags: u32) -> La
 /// Translate only the known main-menu captions. All other text remains
 /// the player's installed language, including the tutorial and missions.
 pub fn menu_label<'a>(text: &'a str, language: &str) -> &'a str {
-    if language != "it" {
+    if crate::registry::language_code(language) != "it" {
         return text;
     }
     match text {
@@ -388,6 +388,10 @@ mod tests {
         let font = Font::default();
         assert_eq!(menu_label("Campaign", "en"), "Campaign");
         assert_eq!(menu_label("Campaign", "it"), "Campagna");
+        // The player chooses the language by its name: the name is the
+        // same language as the code, or the menu stays in English.
+        assert_eq!(menu_label("Campaign", "Italian"), "Campagna");
+        assert_eq!(menu_label("Campaign", "auto"), "Campaign");
         assert_eq!(menu_label("Unrelated text", "it"), "Unrelated text");
         for label in ["Single Player: Scenario", "Multi-player Game: Internet", "Amazon Campaign"] {
             assert_ne!(menu_label(label, "it"), label);

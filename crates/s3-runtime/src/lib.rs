@@ -1430,7 +1430,10 @@ pub enum Flow {
 /// game speaks English, the language of the copy of GOG.
 pub fn game_language() -> &'static str {
     static LANGUAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    LANGUAGE.get_or_init(|| std::env::var("TRIVARDA_GAME_LANGUAGE").unwrap_or_default())
+    LANGUAGE.get_or_init(|| {
+        let asked = std::env::var("TRIVARDA_GAME_LANGUAGE").unwrap_or_default();
+        crate::registry::language_code(&asked).to_string()
+    })
 }
 
 /// The folder where the launcher keeps the data of the game.

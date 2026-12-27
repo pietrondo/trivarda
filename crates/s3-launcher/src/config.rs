@@ -40,7 +40,7 @@ impl Settings {
             game_resolution: "auto".to_string(),
             game_folder: String::new(),
             screen_mode: "fullscreen".to_string(),
-            screen_scale: "fit".into(),
+            screen_scale: "stretch".into(),
             screen_filter: "sharp".into(),
             widescreen: false,
             audio_volume: 100,
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn settings_round_trip() {
-        assert_eq!(Settings::default().screen_scale, "fit");
+        assert_eq!(Settings::default().screen_scale, "stretch");
         assert_eq!(Settings::default().screen_mode, "fullscreen");
         assert_eq!(Settings::default().effective_audio_volume(), 100);
         let dir = std::env::temp_dir().join("s3-settings-test");
@@ -280,7 +280,7 @@ mod tests {
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.screen_mode, "fullscreen");
-        assert_eq!(read.screen_scale, "fit");
+        assert_eq!(read.screen_scale, "stretch");
         assert_eq!(read.screen_filter, "sharp");
         assert_eq!(read.game_resolution, "auto");
         assert_eq!(read.audio_volume, 100);

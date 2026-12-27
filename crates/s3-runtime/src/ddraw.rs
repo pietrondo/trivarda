@@ -18,6 +18,13 @@ const S_OK: u32 = 0;
 const S_NOT_IMPLEMENTED: u32 = 0x8000_0001;
 /// DirectDraw error: no color key is attached to the surface.
 const DDERR_NOCOLORKEY: u32 = 0x8876_0190;
+/// The result of a call that ran out of memory.
+const E_OUTOFMEMORY: u32 = 0x8007_000E;
+/// The flags of a description of a surface: the height, the width and the
+/// pixel format. The game asks for them one at a time.
+const DDSD_HEIGHT: u32 = 0x2;
+const DDSD_WIDTH: u32 = 0x4;
+const DDSD_PIXELFORMAT: u32 = 0x1000;
 
 const DDBLT_COLORFILL: u32 = 0x0000_0400;
 const DDBLT_KEYSRC: u32 = 0x0000_8000;
@@ -97,8 +104,8 @@ pub struct Surface {
     /// True for the surface of the screen.
     pub primary: bool,
     /// Optional source/destination color key ranges `(low, high)` for blits.
-    pub src_blt_key: Option<(u32, u32)>,
-    pub dst_blt_key: Option<(u32, u32)>,
+    pub src_blt_key: Option<u32>,
+    pub dst_blt_key: Option<u32>,
 }
 
 impl Ddraw {
@@ -313,26 +320,56 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 4);
     let desc = args[1];
     let flags = cpu.mem.read_u32(desc + 4);
-    let height = cpu.mem.read_u32(desc + 8);
-    let width = cpu.mem.read_u32(desc + 12);
+    // The game asks for the width and the height only when the flags of
+    // the structure say so: the other fields can hold what an earlier use
+    // of the place left there, and the surface takes the mode of the
+    // screen, as on Windows.
+    let asked_width = if flags & DDSD_WIDTH != 0 {
+        cpu.mem.read_u32(desc + 12)
+    } else {
+        0
+    };
+    let asked_height = if flags & DDSD_HEIGHT != 0 {
+        cpu.mem.read_u32(desc + 8)
+    } else {
+        0
+    };
+    let width = if asked_width == 0 {
+        cpu.ddraw.width
+    } else {
+        asked_width
+    };
+    let height = if asked_height == 0 {
+        cpu.ddraw.height
+    } else {
+        asked_height
+    };
     let caps = cpu.mem.read_u32(desc + 104);
     // The caps of the primary surface say that it is the screen.
     let primary = caps & 0x200 != 0;
-    let (width, height) = if width == 0 || height == 0 {
-        (cpu.ddraw.width, cpu.ddraw.height)
-    } else {
-        (width, height)
-    };
     // The depth of the surface: the game asks for it in the pixel
     // format of the structure, when it asks for one.
-    let asked = if flags & 0x1000 != 0 {
+    let asked = if flags & DDSD_PIXELFORMAT != 0 {
         cpu.mem.read_u32(desc + 84)
     } else {
         0
     };
     let bpp = if asked == 0 { cpu.ddraw.bpp } else { asked };
     let pitch = width * (bpp / 8);
-    let address = cpu.mem.alloc(pitch * height);
+    let bytes = pitch.checked_mul(height).unwrap_or(u32::MAX);
+    if bytes.saturating_add(16) > cpu.mem.room() {
+        // Windows gives NULL and the game takes another road.
+        if args[2] != 0 {
+            cpu.mem.write_u32(args[2], 0);
+        }
+        return finish(cpu, E_OUTOFMEMORY, continuation);
+    }
+    if crate::win32::trace_wanted("surface", "create") {
+        eprintln!(
+            "surface create desc {desc:#x} flags {flags:#x} {width}x{height} bpp {bpp} pitch {pitch} bytes {bytes} caps {caps:#x} primary {primary}"
+        );
+    }
+    let address = cpu.mem.alloc(bytes);
     let vtable = build_vtable(cpu, "surface", SURFACE_METHODS);
     let object = cpu.mem.alloc(8);
     cpu.mem.write_u32(object, vtable);
@@ -353,11 +390,6 @@ fn create_surface(cpu: &mut Cpu) -> u32 {
     }
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], object);
-    }
-    if crate::win32::trace_wanted("surface", "create") {
-        eprintln!(
-            "surface create {number}: {width}x{height} bpp {bpp} primary {primary}"
-        );
     }
     finish(cpu, S_OK, continuation)
 }
@@ -470,6 +502,10 @@ fn get_display_mode(cpu: &mut Cpu) -> u32 {
 
 /// The mode the game asks for.
 fn set_display_mode(cpu: &mut Cpu) -> u32 {
+    // The game pushes six words before the call (the object, the width,
+    // the height, the depth of the pixels and two more) and reads the
+    // width, the height and the depth from the second, the third and the
+    // fourth word.
     let (args, continuation) = pop_frame(cpu, 6);
     cpu.ddraw.width = args[1];
     cpu.ddraw.height = args[2];
@@ -669,10 +705,11 @@ fn blt(cpu: &mut Cpu) -> u32 {
     finish(cpu, S_OK, continuation)
 }
 
-fn resolve_src_key(cpu: &Cpu, source: &Surface, flags: u32, fx: u32) -> Option<(u32, u32)> {
+fn resolve_src_key(cpu: &Cpu, source: &Surface, flags: u32, fx: u32) -> Option<u32> {
     if flags & DDBLT_KEYSRCOVERRIDE != 0 && fx != 0 && cpu.mem.is_readable(fx, 100) {
-        // DDBLTFX::ddckSrcColorkey is at offset +92 (low) and +96 (high).
-        Some((cpu.mem.read_u32(fx + 92), cpu.mem.read_u32(fx + 96)))
+        // DDBLTFX::ddckSrcColorkey is at offset +92: the key of the colour
+        // that is not drawn, one word like every DDCOLORKEY.
+        Some(cpu.mem.read_u32(fx + 92))
     } else if flags & DDBLT_KEYSRC != 0 {
         source.src_blt_key
     } else {
@@ -774,10 +811,11 @@ fn get_color_key(cpu: &mut Cpu) -> u32 {
         _ => None,
     };
     match key {
-        Some((low, high)) => {
+        Some(key) => {
+            // DDCOLORKEY is one word: the four bytes after it belong to the
+            // game and must not be touched.
             if args[2] != 0 {
-                cpu.mem.write_u32(args[2], low);
-                cpu.mem.write_u32(args[2] + 4, high);
+                cpu.mem.write_u32(args[2], key);
             }
             finish(cpu, S_OK, continuation)
         }
@@ -791,11 +829,16 @@ fn set_color_key(cpu: &mut Cpu) -> u32 {
         return finish(cpu, S_NOT_IMPLEMENTED, continuation);
     }
     let number = cpu.mem.read_u32(args[0] + 4) as usize;
-    let key = if args[2] != 0 && cpu.mem.is_readable(args[2], 8) {
-        Some((cpu.mem.read_u32(args[2]), cpu.mem.read_u32(args[2] + 4)))
+    // DDCOLORKEY is one word: the game writes the colour that must not
+    // be drawn, and nothing else.
+    let key = if args[2] != 0 && cpu.mem.is_readable(args[2], 4) {
+        Some(cpu.mem.read_u32(args[2]))
     } else {
         None
     };
+    if crate::win32::trace_enabled() {
+        eprintln!("surface colour key {:08X}", key.unwrap_or(0));
+    }
     if let Some(surface) = cpu.ddraw.surfaces.get_mut(number) {
         if args[1] & DDCKEY_SRCBLT != 0 {
             surface.src_blt_key = key;
@@ -1123,14 +1166,14 @@ fn read_rect(cpu: &Cpu, pointer: u32) -> Option<(u32, u32, u32, u32)> {
 }
 
 /// Copies or scales pixels from `source` to `target`, optionally skipping
-/// pixels inside `src_key` (`low..=high`).
+/// the pixels of the colour `src_key`.
 fn blit_surface(
     cpu: &mut Cpu,
     source: &Surface,
     target: &Surface,
     source_rect: Option<(u32, u32, u32, u32)>,
     target_rect: Option<(u32, u32, u32, u32)>,
-    src_key: Option<(u32, u32)>,
+    src_key: Option<u32>,
 ) {
     let bytes = source.bpp / 8;
     if bytes == 0 || source.bpp != target.bpp {
@@ -1166,8 +1209,8 @@ fn blit_surface(
             let sx = sl + (dx as u64 * sw as u64 / tw as u64) as u32;
             let from = source.address + sy * source.pitch + sx * bytes;
             let pixel = read_pixel(cpu, from);
-            if let Some((low, high)) = src_key {
-                if pixel >= low && pixel <= high {
+            if let Some(key) = src_key {
+                if pixel == key {
                     continue;
                 }
             }
@@ -1600,6 +1643,83 @@ mod tests {
     }
 
     #[test]
+    fn the_change_of_the_mode_leaves_the_stack_of_the_game_where_it_was() {
+        // The game pushes six words before the call to SetDisplayMode (the
+        // width 800, the height 600, the depth of the pixels 16 and three
+        // more) and the address of the return. The runtime has to take
+        // exactly those six words: one too many and the game reads
+        // rubbish from its stack after the change of the mode.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let stack = 0x0050_0000;
+        cpu.sr(Reg::Esp, stack);
+        cpu.push_u32(0);
+        cpu.push_u32(0);
+        cpu.push_u32(16);
+        cpu.push_u32(600);
+        cpu.push_u32(800);
+        cpu.push_u32(0x0040_0000);
+        cpu.push_u32(0x0050_1000);
+        assert_eq!(set_display_mode(&mut cpu), 0x0050_1000);
+        // The stack of the guest is the one it had before the call.
+        assert_eq!(cpu.r(Reg::Esp), stack);
+        assert_eq!(cpu.ddraw.width, 800);
+        assert_eq!(cpu.ddraw.height, 600);
+        assert_eq!(cpu.ddraw.bpp, 16);
+    }
+
+    #[test]
+    fn the_surface_takes_the_mode_of_the_screen_when_the_game_does_not_ask_for_a_size() {
+        // The game asks only for the caps of the surface of the screen and
+        // leaves the width and the height of the description with what an
+        // earlier use left there: the surface takes the mode of the screen,
+        // as on Windows, and not the rubbish of the place.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 800;
+        cpu.ddraw.height = 600;
+        cpu.ddraw.bpp = 16;
+        let desc = 0x0041_0000;
+        cpu.mem.write_u32(desc, 108);
+        cpu.mem.write_u32(desc + 4, 0x1);
+        cpu.mem.write_u32(desc + 8, 85000);
+        cpu.mem.write_u32(desc + 12, 90000);
+        cpu.mem.write_u32(desc + 104, 0x200);
+        let out = 0x0041_1000;
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0u32, out, desc, 0x0040_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(create_surface(&mut cpu), 0x0040_0001);
+        let surface = surface_of(&cpu, cpu.mem.read_u32(out)).unwrap();
+        assert_eq!((surface.width, surface.height), (800, 600));
+    }
+
+    #[test]
+    fn the_surface_keeps_the_size_the_game_asks_for() {
+        // When the flags of the description ask for the width and the
+        // height, the surface takes them and not the mode of the screen.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 800;
+        cpu.ddraw.height = 600;
+        cpu.ddraw.bpp = 16;
+        let desc = 0x0041_0000;
+        cpu.mem.write_u32(desc, 108);
+        cpu.mem.write_u32(desc + 4, 0x1 | 0x2 | 0x4);
+        cpu.mem.write_u32(desc + 8, 870);
+        cpu.mem.write_u32(desc + 12, 840);
+        cpu.mem.write_u32(desc + 104, 0x200);
+        let out = 0x0041_1000;
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0u32, out, desc, 0x0040_0200] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(create_surface(&mut cpu), 0x0040_0001);
+        let surface = surface_of(&cpu, cpu.mem.read_u32(out)).unwrap();
+        assert_eq!((surface.width, surface.height), (840, 870));
+    }
+
+    #[test]
     fn the_game_finds_its_methods_in_the_table_of_the_surface() {
         // The game calls the surface by the place of its method in the
         // table: these are the ones it was seen calling.
@@ -1931,6 +2051,59 @@ mod tests {
         assert_eq!(surface_method(&mut cpu, 5), 0x0040_0001);
         assert_eq!(cpu.mem.read_u16(dst_s.address), 0xF81F);
         assert_eq!(cpu.mem.read_u16(dst_s.address + 2), 0x3333);
+    }
+
+
+    #[test]
+    fn the_colour_key_is_one_word_and_skips_only_that_colour() {
+        // The game writes the key of the colour that must not be drawn in
+        // four bytes: the word after it belongs to the game. The pixels of
+        // that colour are the only ones that are skipped.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 2;
+        let dst = create_surface_of(&mut cpu, 0);
+        let src = create_surface_of(&mut cpu, 0);
+        let dst_s = surface_of(&cpu, dst).unwrap();
+        let src_s = surface_of(&cpu, src).unwrap();
+
+        fill_surface(&mut cpu, &dst_s, None, 0x1111);
+        cpu.mem.write_u16(src_s.address, 0xF81F);
+        cpu.mem.write_u16(src_s.address + 2, 0x2222);
+
+        let key = cpu.mem.alloc(8);
+        cpu.mem.write_u32(key, 0xF81F);
+        cpu.mem.write_u32(key + 4, 0x9999);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [key, DDCKEY_SRCBLT, src] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 29), 0x0040_0001);
+        assert_eq!(cpu.r(Reg::Eax), S_OK);
+
+        // The key comes back in four bytes, and the four bytes after it
+        // are the ones of the game.
+        let out_key = cpu.mem.alloc(8);
+        cpu.mem.write_u32(out_key + 4, 0xA5A5_A5A5);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [out_key, DDCKEY_SRCBLT, src] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 16), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u32(out_key), 0xF81F);
+        assert_eq!(cpu.mem.read_u32(out_key + 4), 0xA5A5_A5A5);
+
+        // Only the pixels of the key colour are skipped.
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [DDBLTFAST_SRCCOLORKEY, 0, src, 0, 0, dst] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 7), 0x0040_0001);
+        assert_eq!(cpu.mem.read_u16(dst_s.address), 0x1111);
+        assert_eq!(cpu.mem.read_u16(dst_s.address + 2), 0x2222);
     }
 
     #[test]

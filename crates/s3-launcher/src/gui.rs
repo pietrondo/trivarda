@@ -64,7 +64,8 @@ fn corner_tab(screen: egui::Rect) -> egui::Rect {
 
 /// The languages of the game: the name the runtime knows and the key of
 /// the word for the player.
-const GAME_LANGUAGES: [(&str, &str); 6] = [
+const GAME_LANGUAGES: [(&str, &str); 7] = [
+    ("auto", "lang_auto"),
     ("English", "lang_english"),
     ("German", "lang_german"),
     ("French", "lang_french"),
@@ -72,6 +73,10 @@ const GAME_LANGUAGES: [(&str, &str); 6] = [
     ("Spanish", "lang_spanish"),
     ("Polish", "lang_polish"),
 ];
+/// The height of the toolbar of the window when the game is in a window.
+const TOOLBAR_HEIGHT: f32 = 48.0;
+/// The margin of the picture of the game in the window, on every side.
+const PICTURE_MARGIN: f32 = 8.0;
 /// The modes of the screen of the game: the mode the game starts with and
 /// the key of the word for the player.
 const GAME_RESOLUTIONS: [(&str, &str); 4] = [
@@ -109,6 +114,9 @@ struct Game {
     started: std::time::Instant,
     /// True when the launcher already said the game draws nothing.
     no_frame_warned: bool,
+    /// The size of the picture of the game the last time the window was
+    /// fitted to it: the game can change the mode while it runs.
+    applied_size: Option<(usize, usize)>,
     /// Where the mouse was the last time.
     mouse: (i32, i32),
     mouse_down: [bool; 3],
@@ -898,6 +906,7 @@ impl Launcher {
             menu_slot: None,
             started: std::time::Instant::now(),
             no_frame_warned: false,
+            applied_size: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -982,7 +991,13 @@ impl Launcher {
             changed |= ui
                 .selectable_value(&mut self.settings.screen_scale, "fit".into(), tr("scale_fit"))
                 .changed();
+            // The wide screen: the picture fills the whole screen, with no
+            // black band on the sides.
+            changed |= ui
+                .selectable_value(&mut self.settings.screen_scale, "stretch".into(), tr("scale_stretch"))
+                .changed();
         });
+        ui.small(tr("widescreen_note"));
         ui.label(tr("graphics_filter"));
         ui.horizontal_wrapped(|ui| {
             changed |= ui
@@ -992,11 +1007,6 @@ impl Launcher {
                 .selectable_value(&mut self.settings.screen_filter, "smooth".into(), tr("filter_smooth"))
                 .changed();
         });
-        ui.label(tr("widescreen"));
-        if ui.checkbox(&mut self.settings.widescreen, tr("widescreen_check")).changed() {
-            changed = true;
-        }
-        ui.small(tr("widescreen_note"));
         ui.small(tr("game_language_note"));
         ui.separator();
         ui.strong(tr("options_audio"));
@@ -1168,6 +1178,7 @@ impl Launcher {
                 }
             }
         }
+        let fullscreen = self.fullscreen;
         if let Some((image, size, seq, stamp)) = fresh_frame {
             let slot = game_menu::free_slot(&image);
             if let Some(game) = self.game.as_mut() {
@@ -1178,6 +1189,17 @@ impl Launcher {
                     game.texture = Some(ctx.load_texture("frame", image, filter));
                 }
                 game.size = size;
+                // The game can change the mode while it runs (the F1 key):
+                // the window follows it, so the picture stays whole.
+                if game.applied_size != Some(size) {
+                    game.applied_size = Some(size);
+                    if !fullscreen {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(
+                            size.0 as f32 + PICTURE_MARGIN,
+                            size.1 as f32 + TOOLBAR_HEIGHT + PICTURE_MARGIN,
+                        )));
+                    }
+                }
                 if let Some(seq) = seq {
                     game.frame_seq = seq;
                 } else {
@@ -2093,6 +2115,7 @@ mod tests {
             menu_slot: None,
             started: std::time::Instant::now(),
             no_frame_warned: false,
+            applied_size: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -2165,6 +2188,7 @@ mod tests {
             )),
             started: std::time::Instant::now(),
             no_frame_warned: false,
+            applied_size: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -2259,6 +2283,7 @@ mod tests {
             menu_slot: None,
             started: std::time::Instant::now(),
             no_frame_warned: false,
+            applied_size: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
@@ -2401,6 +2426,7 @@ mod tests {
             menu_slot: None,
             started: std::time::Instant::now(),
             no_frame_warned: false,
+            applied_size: None,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],
