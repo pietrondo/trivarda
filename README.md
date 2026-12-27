@@ -51,13 +51,13 @@ work.
 
 ## Status
 
-The current release is 0.1.11; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.12; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 241 tests: 33 of the launcher, 22 of the recompiler, 185
+workspace has 243 tests: 34 of the launcher, 22 of the recompiler, 186
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:

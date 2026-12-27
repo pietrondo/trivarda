@@ -228,9 +228,12 @@ pub fn place(slot: egui::Rect, picture: egui::Rect, size: (usize, usize)) -> egu
 }
 
 /// Draws a button in the style of the game.
-pub fn draw(painter: &egui::Painter, rect: egui::Rect, label: &str, font_size: f32) {
+///
+/// A button under the pointer wears the light colour of the menu, the
+/// way the buttons of the game do.
+pub fn draw(painter: &egui::Painter, rect: egui::Rect, label: &str, font_size: f32, hovered: bool) {
     let (min, max) = (rect.min, rect.max);
-    painter.rect_filled(rect, 0.0, FILL);
+    painter.rect_filled(rect, 0.0, if hovered { LIGHT } else { FILL });
     // The dark line on the top and on the left.
     painter.rect_filled(
         egui::Rect::from_min_max(min, egui::pos2(max.x, min.y + 1.0)),

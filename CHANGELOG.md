@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.1.12, 27 December 2026
+
+- The buttons of the launcher are a small tab in the corner of the
+  screen, in the colours of the menu of the game. The picture of the game
+  is not covered until the player puts the pointer on the tab: before,
+  a corner of three hundred pixels woke up the buttons under the pointer
+  of the player.
+- The button of the launcher in the column of the menu of the game lights
+  up when the pointer is on it, the way the buttons of the game do, and
+  the pointer becomes a hand.
+- The panel of the options says what the game reads and when: the
+  language and the resolution of the game are read once, when the game
+  starts, and the F1 of the game does not change them while it runs. The
+  other choices (the size of the picture, the filter, the sound, the
+  window) apply at once.
+- What is not in this release: the bigger pictures of the copy. The game
+  draws the world at 1024x768 with the double-size pictures of the copy,
+  but the F1 of the game asks the runtime there for a block of 2,4 GB that
+  the heap of the guest cannot give, and the game stops: three runs of the
+  bench, three stops. The pictures the launcher enlarges are still the ones
+  of 800x600 (the menu) and of 640x480 (the tutorial).
+
 ## 0.1.11, 27 December 2026
 
 - The panel of the options wears the colours of the game: the beige of the
@@ -16,9 +38,13 @@
   GFX\Siedler3_00.f8007e01f.dat). The music plays even when the machine
   has no sound card, so the game does not wait for a sound that never comes.
 - The panel of the options is in the middle of the screen and never bigger
+
   than it: the player does not lose the lines at the top and at the bottom.
+
   The buttons of the launcher are in the corner on the right, so they do
+
   not cover the column of the buttons of the menu of the game.
+
 - The game does not stall when it starts: the picture of the screen is written
   once per frame and not at every turn of the guest, and the sound of the CD
   does not hold the mixer of the game.

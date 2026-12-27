@@ -49,13 +49,17 @@ const MUTED: egui::Color32 = egui::Color32::from_rgb(0xc8, 0xb8, 0xa7);
 const HOVER: egui::Color32 = egui::Color32::from_rgb(0x4d, 0x39, 0x2b);
 const SELECTED: egui::Color32 = egui::Color32::from_rgb(0x69, 0x47, 0x2f);
 
-/// True when the pointer is near the corner that holds the buttons of the
-/// launcher, so they show only when the player looks for them.
+/// The little tab in the corner that holds the buttons of the launcher.
 ///
-/// The buttons are in the corner on the right: the column of the buttons
-/// of the menu of the game is on the left, and it must stay clear.
-fn pointer_at_corner(pos: Option<egui::Pos2>, screen: egui::Rect) -> bool {
-    pos.is_some_and(|pos| screen.right() - pos.x < 300.0 && pos.y - screen.top() < 110.0)
+/// The tab is small and it opens the buttons: the picture of the game is
+/// not covered until the player asks for the buttons. The corner is on
+/// the right, because the column of the buttons of the menu of the game
+/// is on the left and it must stay clear.
+fn corner_tab(screen: egui::Rect) -> egui::Rect {
+    egui::Rect::from_min_size(
+        egui::pos2(screen.right() - 30.0, screen.top() + 6.0),
+        egui::vec2(24.0, 24.0),
+    )
 }
 
 /// The languages of the game: the name the runtime knows and the key of
@@ -416,6 +420,11 @@ pub struct Launcher {
     game: Option<Game>,
     game_options: bool,
     fullscreen: bool,
+    /// The buttons of the launcher are open: the pointer is on the tab of
+    /// the corner or on the buttons themselves.
+    controls_open: bool,
+    /// Where the buttons of the launcher were drawn the last time.
+    controls_rect: egui::Rect,
     gamepad: crate::gamepad::Gamepad,
     rebinding_target: Option<&'static str>,
     logo: Option<egui::TextureHandle>,
@@ -611,6 +620,8 @@ impl Launcher {
             game: None,
             game_options: false,
             fullscreen: false,
+            controls_open: false,
+            controls_rect: egui::Rect::ZERO,
             gamepad: crate::gamepad::Gamepad::new(),
             rebinding_target: None,
             logo: None,
@@ -949,6 +960,7 @@ impl Launcher {
                     .changed();
             }
         });
+        ui.small(tr("game_resolution_note"));
         ui.label(tr("screen_mode"));
         ui.horizontal(|ui| {
             let fs = ui
@@ -1302,7 +1314,16 @@ impl Launcher {
                 if let Some(slot) = menu_slot {
                     let button = game_menu::place(slot, picture_rect, dimensions);
                     let size = 12.0 * picture_rect.height() / dimensions.1 as f32;
-                    game_menu::draw(ui.painter(), button, &option_label, size);
+                    // The button of the launcher wears the same look of the
+                    // menu of the game: the light colour and the hand of
+                    // the pointer when it is on it.
+                    let hovered = ctx
+                        .input(|input| input.pointer.hover_pos())
+                        .is_some_and(|pos| button.contains(pos));
+                    game_menu::draw(ui.painter(), button, &option_label, size, hovered);
+                    if hovered {
+                        ctx.set_cursor_icon(egui::CursorIcon::Grab);
+                    }
                     if ui
                         .interact(button, ui.id().with("game-menu-options"), egui::Sense::click())
                         .clicked()
@@ -1315,41 +1336,76 @@ impl Launcher {
                 painted = true;
             });
 
-        // The buttons of the launcher are in the way of the game: they
-        // show only when the pointer is near the corner that holds them,
-        // and while the panel of the options is open.
+        // The buttons of the launcher are a small tab in the corner: the
+        // picture of the game is not covered until the player opens them.
         let screen = ctx.screen_rect();
-        let pointer_at_corner = ctx.input(|input| pointer_at_corner(input.pointer.hover_pos(), screen));
-        if self.fullscreen && painted && (pointer_at_corner || self.game_options) {
-            egui::Area::new(egui::Id::new("trivarda-game-controls"))
-                .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-8.0, 8.0))
-                .order(egui::Order::Foreground)
-                .show(ctx, |ui| {
-                    egui::Frame::new()
-                        .fill(egui::Color32::from_black_alpha(184))
-                        .corner_radius(4.0)
-                        .inner_margin(egui::Margin::symmetric(6, 4))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                let stop_button = ui.button(stop_label.clone());
-                                controls.push(stop_button.rect);
-                                if stop_button.clicked() {
-                                    stop = true;
-                                }
-                                let back_button = ui.button(back_label.clone());
-                                controls.push(back_button.rect);
-                                if back_button.clicked() {
-                                    back = true;
-                                }
-                                let options_button = ui.button(tr("game_options"));
-                                controls.push(options_button.rect);
-                                if options_button.clicked() {
-                                    self.game_options = true;
-                                    blocked = true;
-                                }
+        let tab = corner_tab(screen);
+        let pointer = ctx.input(|input| input.pointer.hover_pos());
+        if self.fullscreen && painted {
+            if pointer.is_some_and(|pos| tab.contains(pos)) {
+                self.controls_open = true;
+            } else if self.controls_open
+                && !pointer.is_some_and(|pos| self.controls_rect.contains(pos))
+            {
+                self.controls_open = false;
+            }
+            if self.controls_open || self.game_options {
+                egui::Area::new(egui::Id::new("trivarda-game-controls"))
+                    .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-6.0, 6.0))
+                    .order(egui::Order::Foreground)
+                    .show(ctx, |ui| {
+                        let frame = egui::Frame::new()
+                            .fill(egui::Color32::from_black_alpha(184))
+                            .corner_radius(4.0)
+                            .inner_margin(egui::Margin::symmetric(6, 4))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    let stop_button = ui.button(stop_label.clone());
+                                    controls.push(stop_button.rect);
+                                    if stop_button.clicked() {
+                                        stop = true;
+                                    }
+                                    let back_button = ui.button(back_label.clone());
+                                    controls.push(back_button.rect);
+                                    if back_button.clicked() {
+                                        back = true;
+                                    }
+                                    let options_button = ui.button(tr("game_options"));
+                                    controls.push(options_button.rect);
+                                    if options_button.clicked() {
+                                        self.game_options = true;
+                                        blocked = true;
+                                    }
+                                });
                             });
-                        });
-                });
+                        self.controls_rect = frame.response.rect;
+                    });
+            } else {
+                // The tab of the corner, in the colours of the game.
+                let painter = ctx.layer_painter(egui::LayerId::new(
+                    egui::Order::Foreground,
+                    egui::Id::new("trivarda-game-tab"),
+                ));
+                painter.rect_filled(tab, 0.0, game_menu::FILL);
+                painter.rect_stroke(
+                    tab,
+                    0.0,
+                    egui::Stroke::new(1.0, game_menu::DARK),
+                    egui::StrokeKind::Inside,
+                );
+                for line in 0..3 {
+                    let y = tab.top() + 6.0 + line as f32 * 5.0;
+                    painter.rect_filled(
+                        egui::Rect::from_min_size(
+                            egui::pos2(tab.left() + 6.0, y),
+                            egui::vec2(12.0, 2.0),
+                        ),
+                        0.0,
+                        game_menu::DARK,
+                    );
+                }
+                controls.push(tab);
+            }
         }
 
         if painted {
@@ -1567,6 +1623,9 @@ impl Launcher {
         self.busy = false;
         self.building_since = None;
         self.game_options = false;
+        // The buttons of the launcher start closed again with the next
+        // game: they open when the player puts the pointer on the tab.
+        self.controls_open = false;
     }
 
     /// The window of the launcher.
@@ -2310,18 +2369,9 @@ mod tests {
 
 
 
-    #[test]
-    fn the_buttons_of_the_game_show_only_near_the_corner() {
-        // The corner of the screen is the only place where the buttons of
-        // the launcher show: the rest of the picture is the game.
-        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0));
-        assert!(pointer_at_corner(Some(egui::pos2(948.0, 12.0)), screen));
-        assert!(pointer_at_corner(Some(egui::pos2(680.0, 100.0)), screen));
-        assert!(!pointer_at_corner(Some(egui::pos2(640.0, 12.0)), screen));
-        assert!(!pointer_at_corner(Some(egui::pos2(948.0, 140.0)), screen));
-        assert!(!pointer_at_corner(None, screen));
-
-        let ctx = egui::Context::default();
+    /// A launcher with a game that draws a picture, for the tests of the
+    /// view of the game.
+    fn launcher_with_game(ctx: &egui::Context) -> Launcher {
         let mut settings = config::Settings::default();
         settings.game_folder = "unused".into();
         settings.ui_language = "en".into();
@@ -2356,22 +2406,61 @@ mod tests {
             keys_down: [false; 256],
         });
         launcher.fullscreen = true;
+        launcher
+    }
+
+    /// One frame of the view of the game, with the pointer at a point.
+    fn frame_with_pointer(ctx: &egui::Context, launcher: &mut Launcher, pointer: egui::Pos2) {
         let _ = ctx.run(
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
                     egui::vec2(1280.0, 720.0),
                 )),
-                events: vec![egui::Event::PointerMoved(egui::pos2(1268.0, 12.0))],
+                events: vec![egui::Event::PointerMoved(pointer)],
                 ..Default::default()
             },
             |ctx| launcher.draw_game(ctx),
         );
+    }
+
+    #[test]
+    fn the_buttons_of_the_game_show_only_near_the_corner() {
+        // The corner of the screen holds a small tab: the rest of the
+        // picture is the game.
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960.0, 680.0));
+        let tab = corner_tab(screen);
+        assert_eq!(tab.width(), 24.0);
+        assert_eq!(tab.height(), 24.0);
+        assert!(tab.contains(egui::pos2(948.0, 12.0)));
+        assert!(!tab.contains(egui::pos2(680.0, 100.0)));
+        assert!(!tab.contains(egui::pos2(640.0, 12.0)));
+        assert!(!tab.contains(egui::pos2(948.0, 140.0)));
+
+        let ctx = egui::Context::default();
+        let mut launcher = launcher_with_game(&ctx);
+        // The pointer is on the tab of the corner.
+        frame_with_pointer(&ctx, &mut launcher, egui::pos2(1268.0, 12.0));
         // The buttons of the launcher are there, at the corner.
         assert!(
             ctx.memory(|memory| memory.area_rect(egui::Id::new("trivarda-game-controls")))
                 .is_some(),
             "the buttons of the game show when the pointer is at the corner"
+        );
+        launcher.stop_game();
+    }
+
+    #[test]
+    fn the_buttons_of_the_game_stay_away_from_the_picture() {
+        // The pointer is in the middle of the picture: the buttons of the
+        // launcher do not show, so the picture of the game is not covered.
+        let ctx = egui::Context::default();
+        let mut launcher = launcher_with_game(&ctx);
+        frame_with_pointer(&ctx, &mut launcher, egui::pos2(640.0, 360.0));
+        assert!(
+            ctx.memory(|memory| memory.area_rect(egui::Id::new("trivarda-game-controls")))
+                .is_none(),
+            "the buttons of the launcher stay out of the picture of the game"
         );
         launcher.stop_game();
     }

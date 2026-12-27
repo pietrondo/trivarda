@@ -73,6 +73,11 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("scale_fit", "Fit to window", "Adatta alla finestra"),
     ("graphics_filter", "Image filter", "Filtro immagine"),
     ("game_resolution", "Resolution of the game", "Risoluzione del gioco"),
+    (
+        "game_resolution_note",
+        "Set before launching: the game reads the resolution when it starts. F1 does not change it while it runs, and in the widest mode it stops the game.",
+        "Da impostare prima di giocare: il gioco legge la risoluzione quando parte. F1 non la cambia mentre gira, e nella modalità più larga ferma il gioco.",
+    ),
     ("resolution_auto", "Automatic", "Automatica"),
     ("resolution_640x480", "640x480", "640x480"),
     ("resolution_800x600", "800x600", "800x600"),

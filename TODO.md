@@ -3,7 +3,7 @@
 High-level open work. The detailed log of changes and measurements is in
 [docs/roadmap.md](docs/roadmap.md); the task tracker is Beads (`bd ready`).
 
-## Before the 0.1.1 release
+## Before the next release
 
 - [ ] Rerun `tutorial-sem1` with the faster build, win the battle at the
       enemy Guard Tower and verify the end sequence (v19 finished its

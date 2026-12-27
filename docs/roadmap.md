@@ -3241,3 +3241,39 @@ that is not translated: the report of the last run says `not translated:
      What is not done: the report to Microsoft and to Acronis is the
      owner's (bead 3vub.31), the battle at the enemy Guard Tower and the
      music of the game are still open.
+
+120. The release 0.1.12 of 27 December 2026 carries the panel of the
+     options as the player finds it: the buttons of the launcher (Stop,
+     Back, Options) are a small tab of 24x24 pixels in the corner on the
+     right, in the colours of the menu of the game, and they open when
+     the pointer is on the tab and stay open while the pointer is on them.
+     Before, a region of 300x110 pixels around the corner woke them up
+     under the pointer of the player, and the picture of the game was
+     covered by three buttons. The button of the launcher in the column
+     of the menu of the game lights up under the pointer, with the light
+     colour of the menu, and the pointer becomes a hand.
+     The panel of the options says what the game reads and when: the
+     language and the resolution of the game are read once, when the
+     game starts. The bench says why the launcher cannot change them
+     while the game runs: the F1 reaches the guest (the same path of
+     the launcher, crates/s3-runtime/src/bench.rs:383 and
+     crates/s3-runtime/src/window.rs:493) but the mode of the screen
+     does not change, neither in the menu (800x600, script
+     tools/bench/diag-f1.txt) nor in the tutorial (640x480, script
+     tools/bench/diag-f1-game.txt).
+     The pictures are measured too. The game draws the world at 1024x768
+     with the double-size pictures of the copy (script
+     tools/bench/diag-resolution.txt: the surface is 1024x768 after the
+     click on the tutorial, and the run ends well), but the F1 of the
+     game in that mode dies every time: three runs of
+     tools/bench/diag-f1-game.txt with TRIVARDA_GAME_RESOLUTION=
+     1024x768, three stops at 5,2 s with "guest heap is full: 2415098112
+     bytes asked, room left 624839832". The guest asks for a block of
+     2,4 GB and the heap of the guest (half of the address space of the
+     game, at most 1 GB, crates/s3-runtime/src/lib.rs:112) cannot give
+     it; the call that asks for it is still to be found (the panic comes
+     from crates/s3-runtime/src/lib.rs:412, so it is not the VirtualAlloc
+     of crates/s3-runtime/src/win32.rs:749). The bigger pictures
+     therefore need the parser of the container GFX (bead 3vub.29) and a
+     mode the game can use (bead 3vub.25): the launcher still enlarges
+     the pictures of 800x600 and of 640x480.
