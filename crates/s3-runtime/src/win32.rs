@@ -2730,6 +2730,23 @@ fn host_path(name: &str, _root: &std::path::Path, _cwd: &std::path::Path) -> std
 
 #[cfg(unix)]
 fn host_path(name: &str, root: &std::path::Path, cwd: &std::path::Path) -> std::path::PathBuf {
+    host_path_unix(name, root, cwd)
+}
+
+/// The path of the machine, on Unix.
+///
+/// The game speaks Windows: its paths are counted from the folder of the
+/// copy. The paths of the machine (the ones that begin with a slash) are
+/// the paths they are.
+#[cfg(any(unix, test))]
+fn host_path_unix(name: &str, root: &std::path::Path, cwd: &std::path::Path) -> std::path::PathBuf {
+    if name.starts_with('/') {
+        let parts: Vec<String> = split_path_parts(name)
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        return resolve_case(std::path::Path::new("/"), &parts);
+    }
     let parts = game_parts(name, root, cwd);
     let base = if is_absolute_guest_path(name) { root } else { cwd };
     resolve_case(base, &parts)
@@ -2800,7 +2817,7 @@ fn find_ignore_case(folder: &std::path::Path, name: &str) -> Option<std::path::P
 ///
 /// Windows does not care for the case of a name, Linux does: the exact
 /// name comes first, and the name with another case is the second try.
-#[cfg(unix)]
+#[cfg(any(unix, test))]
 fn resolve_case(base: &std::path::Path, parts: &[String]) -> std::path::PathBuf {
     let mut path = base.to_path_buf();
     for part in parts {
@@ -3829,6 +3846,19 @@ mod tests {
         } else {
             assert_eq!(path, "/home/player/Settlers 3/S3.EXE");
         }
+    }
+
+    #[test]
+    fn a_path_of_the_machine_is_the_path_it_is() {
+        // The paths of the machine are not counted from the folder of the
+        // copy: they are the paths they are.
+        let root = std::path::Path::new("/games/s3");
+        let cwd = std::path::Path::new("/games/s3");
+        let path = host_path_unix("/tmp/data/logs/trivarda.log", root, cwd);
+        assert_eq!(
+            path.to_string_lossy().replace('\\', "/"),
+            "/tmp/data/logs/trivarda.log"
+        );
     }
 
     #[test]
