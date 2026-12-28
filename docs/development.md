@@ -2,7 +2,7 @@
 
 ## Building
 
-Rust 1.81 or later and a C compiler, because Capstone is built from
+Rust 1.93 or later and a C compiler, because Capstone is built from
 source:
 
 ```

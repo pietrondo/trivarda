@@ -333,7 +333,7 @@ Your game folder is only read. The launcher never writes into it.
 
 ## Building
 
-Rust 1.81 or later and a C compiler (Capstone is built from source):
+Rust 1.93 or later and a C compiler (Capstone is built from source):
 
 ```
 cargo build --release
