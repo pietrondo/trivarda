@@ -132,7 +132,7 @@ before it.
 | `timeout 20s`, `timeout 300f` | the hard limit of the whole run; when it passes the bench leaves with code 0 and says why |
 | `move x y` | moves the mouse |
 | `mouse_down x y`, `mouse_up x y` | presses or releases the left button, moving first; the coordinates can be omitted to stay where the mouse is |
-| `click x y [left\|right\|middle]` | moves the mouse on one frame, presses the button on the next frame, and releases it on the following frame (left by default) |
+| `click x y [left\|right\|middle]` | moves the mouse, presses the button 50 ms later and releases it 50 ms later (left by default); the press and the release wait for a moment and not for a frame, because the game can stop drawing while the button is down and a frame that never comes would leave the button pressed |
 | `dot x0 y0 x1 y1 r g b [tolerance]` | clicks the leftmost small group of pixels of that colour inside the rectangle (the placement dots of a building mode); nothing when none is there or in a blank frame |
 | `drag x1 y1 x2 y2 [left\|right\|middle] [steps]` | moves to the first point on one frame, presses on the next frame, moves in `steps` steps one frame apart (8 by default), and releases on the frame after the final move |
 | `wheel delta` | turns the wheel: one notch is 120, positive away from the player, negative towards them |
@@ -184,6 +184,19 @@ open in this test. The mouse-state fix does not resolve that menu issue.
 | `tools/bench/first-frame.txt` | waits for the first presented frame, captures it and leaves |
 | `tools/bench/save-game.txt` | starts a single-player Beginner map, opens the in-game Save/Quit panel, saves to Slot 1 (`{data}/saves/slot 1.sav`), and captures `saved.png` |
 | `tools/bench/load-game.txt` | opens Load Game from the 800x600 menu, lists saves from `{data}/saves/`, clicks Slot 1, waits for the map load, and captures `reloaded.png` |
+| `tools/bench/tutorial-sem1.txt` | walks the whole tutorial of the game, from the menu to the battle at the enemy Guard Tower, and saves the game there |
+| `tools/bench/battle-attack.txt` | loads the game saved at the battle and repeats the orders of the attack, so the orders can be tried in minutes instead of the hours of the whole tutorial |
+| `tools/bench/bench-click.txt` | presses the button of the main menu with a `click` and captures the screen: the check that the click of a script does not wait for a frame |
+| `tools/bench/diag-audio.txt` | opens the menu of the game and leaves it there, with the trace of the calls of DirectSound |
+| `tools/bench/diag-music-mci.txt` | opens the menu of the game and lets it play, with the trace of the commands of MCI |
+
+The tool `tools/bench/pixels.py` reads a capture of the bench and says
+where a colour is, so a click is placed on the real thing and not on a
+number of an old run:
+
+```
+python tools/bench/pixels.py target/bench/out/<script>/<capture>.png --rgb 56,252,136 --tolerance 14
+```
 
 Today the game opens its two windows, starts its two threads and runs
 its message loop: the `boot` script ends with `completed`, `frames: 1`,

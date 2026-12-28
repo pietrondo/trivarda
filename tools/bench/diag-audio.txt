@@ -1,0 +1,19 @@
+# Sound of the game: the effects through DirectSound and the music of the
+# CD through the device of MCI. The run is short: it only needs the menu
+# and the first pictures of the game. The trace of the calls of the
+# system (RECOMP_TRACE_ONLY=dsound,music) says what the game asks and
+# what the runtime answers.
+timeout 120s
+wait 2f
+wait 350ms
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 2s
+screenshot menu
+wait 10s
+screenshot after-10s
+wait 20s
+screenshot after-30s

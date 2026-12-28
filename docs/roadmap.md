@@ -3277,3 +3277,108 @@ that is not translated: the report of the last run says `not translated:
      therefore need the parser of the container GFX (bead 3vub.29) and a
      mode the game can use (bead 3vub.25): the launcher still enlarges
      the pictures of 800x600 and of 640x480.
+
+121. The work of 28 December 2026 on the release 0.1.14: the setup
+     from an empty folder is measured and the packages are checked on
+     Windows, and the documentation is put back in line with the code.
+     A clean setup was run on a folder with nothing in it: the launcher
+     read the copy of the player (S3.EXE sha256
+     00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b,
+     the build the recompiler knows), translated the game, wrote the
+     translated code and built it: the whole build of the translated game
+     took 1m04s (cargo build --release, sixteen crates of the blocks,
+     the runtime and the core) and the guest (39,360,000 bytes) was
+     built from it. The launcher of the same build says "Already built"
+     when it is called again on the same folder, and the benchmark of the
+     tutorial runs on it.
+     The portable package of the release was made for Windows
+     (tools/package.ps1 -Version 0.1.14:
+     dist/the-settlers-3-recomp-0.1.14-Windows-x64.zip, 7,034,369 bytes)
+     and checked against the contract of RecompLauncher
+     (tools/check-recomplauncher.py with the schema of
+     https://recomplauncher.com/schema/recomplauncher.json: "RecompLauncher
+     contract checks passed"): the archive holds the launcher, the
+     manifest, the readme and the licences, and the manifest is the one
+     of the repository. The manifest alone, checked against the same
+     schema, passes too.
+     The formats of the files of the copy of the player still hold
+     (tools/check-formats.py on the copy of the player: 91 pictures of
+     GFX and one that is a program, 2 sounds, 250 maps, 48 voices, 16
+     films, 13 tracks of music; all the checks passed).
+     The documentation was wrong about the profile of the build:
+     docs/development.md and docs/architecture.md said that the
+     translated blocks are compiled with `opt-level = "z"` and the
+     runtime with `opt-level = 3`, which was the profile of entry 86.
+     The release 0.1.11 (commit 9ace107) took it away and left
+     `opt-level = 3` for every crate of the generated build. The
+     measurements of 28 December 2026 say that the size-optimized build
+     was the slower one and not only for the game (8.5 frames a second
+     against 41 at 1024x768, entry 120) but also for the compiler: the
+     whole build with `opt-level = 3` takes 1m04s, against the 1m49s
+     the size-optimized one took. The two pages now say what the code
+     does.
+     CREDITS.md named three of the eight crates the project uses: the
+     window of the launcher (eframe and egui, with glow and winit), the
+     decoder of the OGG tracks of the music (lewton) and the reader of
+     the settings (toml_edit) were missing, and the licence of the
+     capstone crate was written BSD-3-Clause, the one of the crate on
+     crates.io being MIT. The page now lists every crate with the
+     licence of the crate itself.
+     What is not verified: the battle at the enemy Guard Tower and the
+     end sequence of the tutorial, the first objective of the Beginner I
+     scenario, and the launch of the game on a clean Windows setup and on
+     Linux. The run of the tutorial of 28 December 2026 that was started
+     with the clean build walked the tutorial to message 55 and placed
+     the first two Guard Towers of the west expansion (the captures
+     `t1dots.png`, `t1scan.png`, `t1done.png`, `t2dots.png` and
+     `t2scan.png` are in target/bench/out/tutorial-sem1-v40); it was cut
+     short by the end of the session while it was placing the third one,
+     not by the game: the guest was still running and its captures were
+     still being written. The tower of the west expansion is still the
+     open step (bead 3vub.3.1).
+
+122. The battle of the tutorial, measured on 28 December 2026: the run of
+     the tutorial reached the messages 56 and 57 ("Excellent! That should
+     help your warriors to defeat the enemy..." and "Are you in enemy
+     territory yet? Then get ready for battle!"), and the game saved the
+     state of the battle in the slot 1 of the saves. The orders of the
+     attack can be tried in minutes with
+     tools/bench/battle-attack.txt, instead of the hour and a half of the
+     whole tutorial. The captures are in
+     target/bench/out/tutorial-sem1-v41 (msg56.png, msg57.png) and the
+     save in target/bench/data/clean-014/saves/slot 1.sav (2.6 MB). The
+     three Guard Towers of the west expansion are placed: the tower of
+     the west is not the open step of the bead 3vub.3.1 any more.
+     What the state of the battle says:
+     - the camera of the save is on the enemy camp, north of the map, and
+       the Guard Tower of the enemy is drawn from (345,112) to (420,225);
+       the ground around it is explored, so the order of the attack can
+       be given on it;
+     - the colony is south of the camp: the click on the minimap at
+       (119,93) puts the camera on it, the click at (108,32) puts it back
+       on the camp;
+     - the garrison of a Guard Tower of the colony is 2 Swordsmen, 3
+       Bowmen and 2 Spearmen, and the icons of the panel of the tower
+       recruit more of them ("Add Swordsman", "Add Bowman", "Add
+       Spearman"); the soldier in the window of the tower at (267,327)
+       is what opens the panel;
+     - the colony has 19 military units (the panel of the population:
+       8, 3, 2, 0 and 5, 1, 0, 0) and the recruitment was left in the
+       manual mode with 15 Bowmen and 15 Spearmen and 0 Swordsmen: the
+       click of the script of the recruitment was on the arrow of the
+       second row and missed the arrow of the first one;
+     - the panel of the recruitment shows the mode of the recruiting as
+       "Automatic" or "Manual": the click of the script at (75,416)
+       turned the automatic recruiting off.
+     What is not verified: the tower of the enemy does not fall. The
+     order of the attack needs the soldiers of the colony to be selected
+     first, and the rubber band of the bench opens the panel of a
+     building when it starts on one: the drag of the run of the tutorial
+     that selected a group of soldiers started on the ground of a view
+     that the save does not have.
+     The bench was fixed in the meantime: the click of a script pressed
+     the button and waited for a frame before releasing it, and the game
+     can stop drawing while the button is down, so the release never
+     came and the bench waited for it forever. The press and the release
+     wait a moment (50 ms) now, and tools/bench/bench-click.txt is the
+     check of it.

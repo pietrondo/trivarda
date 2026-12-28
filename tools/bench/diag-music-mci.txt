@@ -1,0 +1,21 @@
+# The music of the game: the device of MCI and the commands the game sends
+# to it. The run is short: it opens the menu of the game and lets it play
+# the first track. The trace of the calls of the system
+# (RECOMP_TRACE_ONLY=music,mci) says what the game asks and what the
+# runtime answers.
+timeout 180s
+wait 2f
+wait 350ms
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 2s
+screenshot menu
+wait 15s
+screenshot music-15s
+wait 30s
+screenshot music-45s
+wait 30s
+screenshot music-75s

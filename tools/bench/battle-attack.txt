@@ -1,0 +1,60 @@
+# Load the game saved at the battle of the tutorial and try the orders of
+# the attack on the enemy Guard Tower.
+#
+# The run that saves the game at the battle is tools/bench/tutorial-sem1.txt:
+# it ends with the Save/Quit panel and the slot 1. This script loads that
+# slot and repeats the orders of the attack, so the orders can be tried in
+# minutes instead of the hour and a half of the whole tutorial.
+#
+# The save is in {data}/saves/slot 1.sav of the data folder of the bench.
+# What the save holds:
+# - the camera is on the enemy camp, north of the map, and the Guard Tower
+#   of the enemy is drawn from (345,112) to (420,225);
+# - the ground around the tower is explored, so the order of the attack can
+#   be given on it;
+# - the colony is south of the camp: the click on the minimap at (119,93)
+#   puts the camera on it, the click at (108,32) puts it back on the camp;
+# - the Guard Tower of the colony is drawn from (243,245) to (315,355): the
+#   soldier in its window at (267,327) opens the panel of the tower, whose
+#   garrison is 2 Swordsmen, 3 Bowmen and 2 Spearmen.
+# The open step is the selection of the soldiers of the colony: the rubber
+# band of the bench opens the panel of a building when it starts on one.
+timeout 900s
+wait 2f
+wait 350ms
+# Load Game from the main menu, then the slot 1 of the saves.
+click 166 355
+wait 3s
+screenshot load-list
+click 400 124
+wait 25s
+screenshot reloaded
+# The colony.
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 6s
+screenshot colony
+# The Guard Tower of the colony and its garrison.
+click 267 327
+wait 2s
+screenshot tower
+# The enemy camp.
+move 108 32
+wait 200ms
+mouse_down 108 32
+wait 150ms
+mouse_up 108 32
+wait 6s
+screenshot north
+# The order of the attack on the enemy Guard Tower.
+click 390 150 right
+wait 30s
+screenshot attack1
+click 390 150 right
+wait 30s
+screenshot attack2
+wait 60s
+screenshot attack3

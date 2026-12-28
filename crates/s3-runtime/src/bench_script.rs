@@ -46,8 +46,12 @@ pub(super) fn parse(text: &str) -> Result<Script, String> {
                 let (x, y) = parse_point(&words, 1).map_err(|error| fail(&error))?;
                 let button = parse_button(words.get(3).copied()).map_err(|error| fail(&error))?;
                 push(&mut steps, &mut pending, Op::Move { x, y });
-                push_next_frame(&mut steps, Op::Button { button, down: true });
-                push_next_frame(&mut steps, Op::Button { button, down: false });
+                // The press and the release wait a moment and not a frame: the
+                // game can stop drawing while it waits for the mouse, and a
+                // frame that never comes would leave the button pressed and
+                // the game waiting for it.
+                push_after(&mut steps, 0.05, Op::Button { button, down: true });
+                push_after(&mut steps, 0.05, Op::Button { button, down: false });
             }
             "mouse_down" | "mouse_up" => {
                 let down = words[0] == "mouse_down";
@@ -179,6 +183,16 @@ pub(super) fn parse(text: &str) -> Result<Script, String> {
 pub(super) fn push(steps: &mut Vec<Step>, pending: &mut Wait, op: Op) {
     steps.push(Step {
         wait: std::mem::take(pending),
+        op,
+    });
+}
+
+pub(super) fn push_after(steps: &mut Vec<Step>, seconds: f64, op: Op) {
+    steps.push(Step {
+        wait: Wait {
+            seconds,
+            frames: 0,
+        },
         op,
     });
 }
@@ -351,8 +365,8 @@ mod tests {
         assert_eq!(
             script.steps[1].wait,
             Wait {
-                seconds: 0.0,
-                frames: 1
+                seconds: 0.05,
+                frames: 0
             }
         );
         assert_eq!(
@@ -365,8 +379,8 @@ mod tests {
         assert_eq!(
             script.steps[2].wait,
             Wait {
-                seconds: 0.0,
-                frames: 1
+                seconds: 0.05,
+                frames: 0
             }
         );
         assert_eq!(
@@ -388,15 +402,15 @@ mod tests {
         assert_eq!(
             waited.steps[1].wait,
             Wait {
-                seconds: 0.0,
-                frames: 1
+                seconds: 0.05,
+                frames: 0
             }
         );
         assert_eq!(
             waited.steps[2].wait,
             Wait {
-                seconds: 0.0,
-                frames: 1
+                seconds: 0.05,
+                frames: 0
             }
         );
     }

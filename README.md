@@ -35,7 +35,9 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
 
 1. Win the tutorial's battle at the enemy Guard Tower and verify its end sequence.
 2. Complete a first objective in a single-player scenario and the campaigns, with saving, loading, controls and graphics against the original.
-3. Validate installation and launch from a clean setup on Windows and Linux.
+3. Validate installation and launch from a clean setup on Windows and
+   Linux: the setup from an empty folder and the portable package of
+   Windows are checked today, the launch of the installed game is not.
 4. Write a true 16:9 mode of the game, with its own layout and the bigger
    pictures derived from the copy of the player: the option of the launcher fills
    the screen today, stretched, but the world of the game is still 4:3.

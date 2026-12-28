@@ -261,7 +261,7 @@ mod tests {
 
 
     #[test]
-    fn click_interleaves_move_and_button_across_frames() {
+    fn click_interleaves_move_and_button_over_time() {
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         cpu.window.register_class("game".to_string(), 0x0040_1000);
         assert_ne!(cpu.window.create_window("game"), 0);
@@ -292,10 +292,22 @@ mod tests {
         assert_eq!(drain(&mut cpu), [(0x0200, 0, place)]);
         assert_eq!((cpu.window.mouse_x, cpu.window.mouse_y), (100, 50));
 
-        assert!(!advance_steps(&mut cpu, &mut bench, now, 1));
+        // The press and the release wait a moment and not a frame: the
+        // clock moves with them.
+        assert!(!advance_steps(
+            &mut cpu,
+            &mut bench,
+            now + std::time::Duration::from_millis(50),
+            1
+        ));
         assert_eq!(drain(&mut cpu), [(0x0201, 1, place)]);
 
-        assert!(advance_steps(&mut cpu, &mut bench, now, 2));
+        assert!(advance_steps(
+            &mut cpu,
+            &mut bench,
+            now + std::time::Duration::from_millis(100),
+            2
+        ));
         assert_eq!(drain(&mut cpu), [(0x0202, 0, place)]);
     }
 

@@ -1,0 +1,9 @@
+# The click of a script must not wait for a frame between the press and
+# the release of the button: the game can stop drawing while the button is
+# down and the bench would wait for a frame that never comes.
+timeout 120s
+wait 2f
+wait 350ms
+click 166 355
+wait 3s
+screenshot c1

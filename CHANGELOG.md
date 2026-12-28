@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- The setup of the game from an empty folder is measured: the launcher
+  reads the copy of the player, translates the code and builds it, and the
+  whole build of the translated game takes 1m04s. The launcher says
+  "Already built" when it is called again on the same folder.
+- The portable package of Windows is checked against the contract of
+  RecompLauncher, with the schema of the launcher: the archive holds the
+  launcher, the manifest, the readme and the licences, and the manifest
+  is the one of the repository.
+- The page of the credits names every crate the project uses, with the
+  licence of the crate itself: the window of the launcher (eframe, egui,
+  glow, winit), the decoder of the music (lewton) and the reader of the
+  settings (toml_edit) were missing.
+- The pages of the development and of the architecture say the profile of
+  the build that the code really uses: the whole translated game is
+  compiled with `opt-level = 3`, which is also the fastest build (1m04s
+  against 1m49s of the size-optimized one).
 - The paths of the saves of the game are checked as Windows checks them: the
   trailing dots and spaces go away, the reserved names (CON, PRN, COM1, LPT1,
   ...) are refused, and a path cannot leave the data folder of the launcher.
@@ -12,6 +28,9 @@
   file that lies about the size of the directory or about the name of a
   function is refused instead of being half read.
 - The bench script can press F1, F2 and F3.
+- The click of a bench script does not wait for a frame between the press and
+  the release of the button: the game can stop drawing while the button is
+  down, and the release never came, so the bench waited for it forever.
 
 ## 0.1.13, 28 December 2026
 
