@@ -1,0 +1,44 @@
+# Load the tutorial save and open the construction menu to see the markers.
+timeout 300s
+wait 2f
+wait 350ms
+click 166 355
+wait 3s
+screenshot load-list
+click 400 124
+wait 25s
+screenshot reloaded
+# The colony on the minimap.
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 6s
+screenshot colony
+# The construction menu and the Guard Tower.
+move 26 163
+wait 250ms
+mouse_down 26 163
+wait 150ms
+mouse_up 26 163
+wait 350ms
+move 82 199
+wait 250ms
+mouse_down 82 199
+wait 150ms
+mouse_up 82 199
+wait 350ms
+move 40 235
+wait 250ms
+mouse_down 40 235
+wait 150ms
+mouse_up 40 235
+wait 500ms
+move 320 240
+wait 2s
+screenshot dots
+move 400 300
+wait 2s
+screenshot dots2
+quit

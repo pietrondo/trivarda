@@ -21,6 +21,7 @@ impl Launcher {
         let tr = move |key: &str| i18n::t(&language, key).to_string();
         let folder_label = tr("gui_folder");
         let browse_label = tr("gui_browse");
+        let install_label = tr("gui_install");
         let check_label = tr("gui_check");
         let translate_label = tr("gui_translate");
         let play_label = tr("gui_play");
@@ -115,6 +116,10 @@ impl Launcher {
                 ui.add_space(12.0);
                 ui.add_enabled_ui(!self.busy, |ui| {
                     ui.horizontal_wrapped(|ui| {
+                        if ui.button(install_label).clicked() {
+                            self.save();
+                            self.install();
+                        }
                         if play_button(ui, play_label).clicked() {
                             self.save();
                             self.play(ui.ctx());

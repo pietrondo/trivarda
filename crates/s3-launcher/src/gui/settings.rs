@@ -15,11 +15,12 @@ const GAME_LANGUAGES: [(&str, &str); 7] = [
 
 /// The modes of the screen of the game: the mode the game starts with and
 /// the key of the word for the player.
-const GAME_RESOLUTIONS: [(&str, &str); 4] = [
+const GAME_RESOLUTIONS: [(&str, &str); 5] = [
     ("auto", "resolution_auto"),
     ("640x480", "resolution_640x480"),
     ("800x600", "resolution_800x600"),
     ("1024x768", "resolution_1024x768"),
+    ("16:9", "resolution_16x9"),
 ];
 
 impl Launcher {
@@ -113,6 +114,30 @@ impl Launcher {
                 }
             }
         });
+        ui.label(tr("bigger_pictures"));
+        if ui
+            .checkbox(&mut self.settings.bigger_pictures, "")
+            .changed()
+        {
+            changed = true;
+            // The pictures of the game are made bigger on the machine of
+            // the player: the game reads them from the data folder.
+            let bigger = self.settings.bigger_pictures;
+            let folder = self.folder.clone();
+            let data_dir = self.data_dir.clone();
+            match crate::gfx::apply(std::path::Path::new(&folder), &data_dir, bigger) {
+                Ok(report) => {
+                    if report.pictures > 0 {
+                        self.log(tr("pictures_bigger").replace("{}", &report.pictures.to_string()));
+                    }
+                    if report.removed > 0 {
+                        self.log(tr("pictures_removed").replace("{}", &report.removed.to_string()));
+                    }
+                }
+                Err(error) => self.log(error),
+            }
+        }
+        ui.small(tr("bigger_pictures_note"));
         ui.small(tr("game_language_note"));
         ui.separator();
         ui.strong(tr("options_audio"));

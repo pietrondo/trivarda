@@ -28,6 +28,8 @@ pub struct Settings {
     pub audio_muted: bool,
     /// Whether optional XInput gamepad translation is enabled.
     pub gamepad_enabled: bool,
+    /// Whether the pictures of the game are made bigger.
+    pub bigger_pictures: bool,
     /// Remapped host key name -> guest key name.
     pub controls: BTreeMap<String, String>,
 }
@@ -46,6 +48,7 @@ impl Settings {
             audio_volume: 100,
             audio_muted: false,
             gamepad_enabled: false,
+            bigger_pictures: false,
             controls: BTreeMap::new(),
         }
     }
@@ -89,6 +92,9 @@ impl Settings {
             }
             if let Some(enabled) = doc.get("widescreen").and_then(toml_edit::Item::as_bool) {
                 settings.widescreen = enabled;
+            }
+            if let Some(enabled) = doc.get("bigger_pictures").and_then(toml_edit::Item::as_bool) {
+                settings.bigger_pictures = enabled;
             }
             if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
                 for (host, guest) in table.iter() {
@@ -137,6 +143,11 @@ impl Settings {
                         settings.widescreen = v;
                     }
                 }
+                "bigger_pictures" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.bigger_pictures = v;
+                    }
+                }
                 _ => {}
             }
         }
@@ -148,7 +159,7 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_resolution = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_resolution = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             toml_string(&self.game_resolution),
@@ -160,6 +171,7 @@ impl Settings {
             self.audio_volume.min(100),
             self.audio_muted,
             self.gamepad_enabled,
+            self.bigger_pictures,
         );
         if !self.controls.is_empty() {
             text.push_str("\n[controls]\n");
@@ -240,6 +252,7 @@ mod tests {
             audio_volume: 65,
             audio_muted: true,
             gamepad_enabled: true,
+            bigger_pictures: true,
             controls,
         };
         assert_eq!(settings.effective_audio_volume(), 0);
@@ -262,6 +275,7 @@ mod tests {
         assert_eq!(read.audio_volume, 65);
         assert!(read.audio_muted);
         assert!(read.gamepad_enabled);
+        assert!(read.bigger_pictures);
         assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
         assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
         std::fs::remove_file(&path).unwrap();
@@ -287,6 +301,7 @@ mod tests {
         assert!(!read.audio_muted);
         assert!(!read.gamepad_enabled);
         assert!(!read.widescreen);
+        assert!(!read.bigger_pictures);
         assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
     }

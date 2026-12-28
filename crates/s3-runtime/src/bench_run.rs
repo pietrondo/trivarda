@@ -121,13 +121,25 @@ pub(super) fn execute_op(cpu: &mut Cpu, bench: &mut Bench, op: &Op) {
     }
 }
 
+/// The picture of the screen, with the markers of the building places in
+/// white, as the game of 1998 showed them.
+///
+/// The copy of the screen is the one that changes: the memory of the guest
+/// keeps the colours of its own art, so the bench still finds the markers.
+fn picture_of(cpu: &Cpu) -> Option<(u32, u32, Vec<u8>)> {
+    let mut raw = Vec::new();
+    let (width, height, bpp) = crate::ddraw::primary_raw_copy(cpu, &mut raw)?;
+    let pixels = crate::ddraw::raw_to_rgb24(width, height, bpp, &raw);
+    Some((width, height, pixels))
+}
+
 /// Writes the picture of the game, or a blank screen if none was drawn.
 pub(super) fn save_capture(cpu: Option<&Cpu>, bench: &mut Bench, path: &PathBuf) -> String {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_else(|| "screen.png".to_string());
-    let (width, height, pixels, origin) = match cpu.and_then(crate::ddraw::primary_picture) {
+    let (width, height, pixels, origin) = match cpu.and_then(picture_of) {
         Some((width, height, pixels)) => (width, height, pixels, "primary surface"),
         None if bench.last_frame.width > 0 && bench.last_frame.height > 0 => {
             let pixels = crate::ddraw::raw_to_rgb24(

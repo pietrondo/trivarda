@@ -177,6 +177,7 @@ pub(crate) fn primary_raw_copy(cpu: &Cpu, out: &mut Vec<u8>) -> Option<(u32, u32
                 out.extend_from_slice(&source[start..start + row_bytes]);
             }
         }
+        white_markers_in(out.as_mut_slice());
         return Some((surface.width, surface.height, surface.bpp));
     }
     None
@@ -271,6 +272,51 @@ pub fn primary_picture(cpu: &Cpu) -> Option<(u32, u32, Vec<u8>)> {
 /// How long the picture of the screen is kept before it is written
 /// again.
 pub(super) const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+
+/// The white of the art of the game.
+const WHITE: u16 = 0xFFFD;
+
+/// Tells if the colour is one of the sprite of the marker of a building
+/// place.
+///
+/// The sixteen colours of that sprite belong to it alone: no other picture
+/// of the game has them.
+fn is_marker_colour(value: u16) -> bool {
+    matches!(value,
+        0x87D6 | 0x7FF6 | 0x4FF2 | 0x3FB0 | 0x8FF7 | 0x77F5 | 0x3FF1 | 0x1FEF
+        | 0x47F1 | 0x37F0 | 0x0FED | 0x072B | 0x1E4A | 0x06EB | 0x062A | 0x04C7)
+}
+
+/// Draws the markers of the building places in white, as the game of 1998
+/// did: the guest draws them with the green sprite of its own art.
+fn white_markers(cpu: &mut Cpu) {
+    let Some(surface) = cpu.ddraw.primary().cloned() else {
+        return;
+    };
+    if surface.bpp != 16 {
+        return;
+    }
+    for row in 0..surface.height {
+        let start = surface.address + row * surface.pitch;
+        for column in 0..surface.width {
+            let at = start + column * 2;
+            if is_marker_colour(cpu.mem.read_u16(at)) {
+                cpu.mem.write_u16(at, WHITE);
+            }
+        }
+    }
+}
+
+/// Puts the markers of a copy of the screen in white: the memory of the
+/// guest keeps its own colours, so the game still finds them.
+fn white_markers_in(raw: &mut [u8]) {
+    for word in raw.chunks_exact_mut(2) {
+        let value = u16::from_le_bytes([word[0], word[1]]);
+        if is_marker_colour(value) {
+            word.copy_from_slice(&WHITE.to_le_bytes());
+        }
+    }
+}
 
 /// Writes the picture of the screen, if the last one is old enough.
 ///
@@ -371,6 +417,8 @@ fn write_overlay(cpu: &mut Cpu) {
 /// RGB565 rows, mode 3: RGB bytes), so the guest only copies it and the
 /// launcher expands it for the GPU texture.
 pub(super) fn write_picture(cpu: &mut Cpu) {
+    // The markers of the building places are white, as in the game of 1998.
+    white_markers(cpu);
     if cpu.ddraw.frame_shm.is_some() {
         let Some(surface) = cpu.ddraw.primary().cloned() else {
             return;
@@ -499,6 +547,29 @@ mod tests {
         assert_eq!(cpu.mem.read_u16(surface.address + surface.pitch * 2), 0);
     }
 
+
+    #[test]
+    fn the_markers_of_the_buildings_are_white() {
+        // The guest draws the marker of a building place with its own
+        // green sprite; the game of 1998 showed it in white.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 4;
+        cpu.ddraw.height = 2;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, primary).unwrap();
+        cpu.mem.write_u16(surface.address, 0x3FF1);
+        cpu.mem.write_u16(surface.address + 2, 0x07E0);
+        // The copy of the screen has the marker in white.
+        let mut copy = Vec::new();
+        assert!(primary_raw_copy(&cpu, &mut copy).is_some());
+        assert_eq!(u16::from_le_bytes([copy[0], copy[1]]), WHITE);
+        // The memory of the guest keeps its own colours.
+        assert_eq!(cpu.mem.read_u16(surface.address), 0x3FF1);
+        // The screen of the game has the marker in white.
+        white_markers(&mut cpu);
+        assert_eq!(cpu.mem.read_u16(surface.address), WHITE);
+        assert_eq!(cpu.mem.read_u16(surface.address + 2), 0x07E0);
+    }
 
     #[test]
     fn dump_frame_prefers_shared_memory_over_file() {

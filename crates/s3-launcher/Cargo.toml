@@ -13,7 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 eframe = "0.31"
+flate2 = "1.2.0"
+inno = { version = "0.7", features = ["extract"] }
 lewton = "0.10"
+lzma-rust2 = { version = "0.25", default-features = false, features = ["std"] }
 s3-recomp = { path = "../s3-recomp" }
 s3-runtime = { path = "../s3-runtime" }
 sha2 = "0.10"

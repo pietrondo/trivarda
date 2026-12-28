@@ -166,6 +166,17 @@ F1 or the item of the menu). The game is translated to Rust, so the
 branch is ours to write in the translated code: that is where the wide
 world has to be written.
 
+The runtime can already give the game the screen of 16:9: the setting
+of the launcher asks the game for its widest mode (1024x768) and the
+runtime puts a screen of 1280x720 in its place. Only the screen changes:
+the surfaces the game asks with a size of its own keep it, because the
+game writes the world in them with the geometry of 4:3 and went outside
+the memory when the runtime changed them (the guest stopped at the
+address 0xA4AAA52A). With the fix the game runs: a bench of the tutorial
+at 16:9 completes 1882 frames and the picture is 1280x720, with the world
+of 4:3 on the left and the black bar on the right, waiting for the
+fourth branch of the table of the layout.
+
 ### The resolution the player chooses
 
 The bench says what every mode costs, with the same script in the tutorial

@@ -22,6 +22,9 @@ platform. The code here is new.
 | [glow](https://github.com/glow-rs/glow) and [winit](https://github.com/rust-windowing/winit) (through `eframe`) | MIT OR Apache-2.0 OR Zlib, Apache-2.0 | The drawing of the window |
 | [lewton](https://github.com/catdad/lewton) (through the `lewton` crate) | MIT OR Apache-2.0 | Decodes the OGG tracks of the music of the copy |
 | [toml_edit](https://github.com/toml-rs/toml) (through the `toml_edit` crate) | MIT OR Apache-2.0 | Reads and writes the settings of the launcher |
+| [inno](https://github.com/kxxt/inno) (through the `inno` crate) | MIT OR Apache-2.0 | Reads the installer of the game |
+| [flate2](https://github.com/rust-lang/flate2-rs) (through the `flate2` crate) | MIT OR Apache-2.0 | Unpacks the layers of the files of the installer |
+| [lzma-rust2](https://github.com/AaronErhardt/lzma-rust) (through the `lzma-rust2` crate) | Apache-2.0 | Reads the header of the installer |
 | [Rust](https://www.rust-lang.org/) and its crates | MIT OR Apache-2.0 | The language the project is written in |
 
 The licenses of the crates are in their own repositories and in the

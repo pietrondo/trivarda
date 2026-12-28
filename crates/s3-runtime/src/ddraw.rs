@@ -478,11 +478,14 @@ mod ddraw_surface;
 mod ddraw_text;
 #[path = "ddraw_vtable.rs"]
 mod ddraw_vtable;
+#[path = "ddraw_wide.rs"]
+mod ddraw_wide;
 
 use self::ddraw_blit::*;
 use self::ddraw_frame::*;
 use self::ddraw_surface::*;
 use self::ddraw_text::*;
+use self::ddraw_wide::*;
 
 pub use self::ddraw_frame::primary_picture;
 pub use self::ddraw_text::{OverlayText, overlay_text};

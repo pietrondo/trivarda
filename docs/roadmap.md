@@ -3382,3 +3382,115 @@ that is not translated: the report of the last run says `not translated:
      came and the bench waited for it forever. The press and the release
      wait a moment (50 ms) now, and tools/bench/bench-click.txt is the
      check of it.
+
+123. The wide screen of 16:9, on the release 0.1.14: the launcher has the
+     setting "16:9" and the runtime puts a screen of 1280x720 in place of
+     the mode of 1024x768, the widest the game of 1998 knows.
+     The first run of it stopped the guest: "guest access out of range at
+     0xA4AAA52A, instruction 0x0042EAC5", after 3 frames and 0.86
+     seconds. The trace of the guest (RECOMP_BENCH_TRACE=1,
+     RECOMP_TRACE_ONLY=surface) shows why: the runtime gave 1280x720 also
+     to the surfaces the game asks with a size of its own (the surface of
+     the world, 1024x768, and the one of 840x870), and the game writes
+     the world in them with the geometry of 4:3 and reads a pixel as a
+     pointer. Now only the screen changes (crates/s3-runtime/src/
+     ddraw_surface.rs, the helper in ddraw_wide.rs) and the surfaces
+     the game asks keep their size.
+     The proof is the run of the tutorial with TRIVARDA_GAME_RESOLUTION
+     =16:9: it completes, 1882 frames in 100.70 seconds, and the
+     picture is 1280x720 (target/bench/out/wide16b/g3.png). The world of
+     the game is still 4:3 on the left with the black bar on the right:
+     the fourth branch of the table of the layout (the width 1280, the
+     height 720, the side panel, the minimap) is still to be written in
+     the translated code.
+     The language of the texts is not the registry: the guest reads the
+     value of "Language" twice at the start
+     (target/bench/out/trace-lang2/trace.log, lines 260 and 262) and
+     every value leaves the texts in English. The languages live in the
+     same data files, each in its own block (German, English, Italian,
+     French, Spanish, Polish): GFX/Siedler3_09.dat has "Exit Game" at
+     0x5FD5 and "Esci dal gioco" at 0x896B, "Campaign" at 0x63C7 and
+     "Campagna" at 0x9BF7; GFX/Siedler3_07.dat has "Greetings chosen" at
+     0x32C5C and "Benvenuto" at 0x4C916. The game chooses the block
+     itself: the lever is that choice, not the registry (bead 3vub.44).
+
+124. The game out of the installer, on the release 0.1.14: the launcher
+     takes the installer of GOG and lays the game out without installing
+     anything. The crate "inno" reads the installer and the bytes of every
+     file, but it drops the names: the installers of GOG are "Galaxy"
+     content-addressed and every destination is a hashed path
+     ("{tmp}/2c/5f/2c5f0bdc..."), and the real name
+     ("GFX/Siedler3_00.f8007e01f.dat") is in the condition
+     before_install('id','path',parts) that the crate reads and throws
+     away (entry/file/mod.rs:70 of the crate). The launcher therefore
+     reads the header of the installer again (the crate gives its place,
+     setup_loader().header_offset(); the header is LZMA1 or zlib in 4 KiB
+     blocks with a CRC), recovers those conditions, matches them with the
+     entries of the crate by the id of the file and by its size, and
+     unpacks every payload, choosing the raw or the packed bytes by the
+     size the installer declares
+     (crates/s3-launcher/src/installer.rs).
+     The proof is the installer of the player, run on this machine:
+     "The game is laid out 1830 (1348 MiB, 1613 named)": the tree holds
+     S3.EXE (3.842.048 bytes), the 92 files of GFX, 176 maps of Map, the
+     59 files of S3, the 51 of S3QOTA, the 24 of S3MCD, the music, the
+     sounds, the manual and the solution. The sha256 of S3.EXE is
+     00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b,
+     the build the recompiler knows, and the launcher says so when it
+     reads the copy it laid out. The launcher takes the installer itself
+     as the game folder, and the game that comes out of it is built and
+     run like an installed one.
+     The crate inno needs Rust 1.93, so the workspace moved from 1.81.
+     What is not verified: 217 of the 1830 files carry no name (the
+     resources of the installer and about twenty large files that GOG
+     names only in its own list) and land in "parts" under their hash;
+     one of them is a film, so the introduction of the game may be
+     missing. The patch installer lays out only its own resources and its
+     patch of the program is not applied: it is not needed, the setup
+     already carries the patched S3.EXE.
+
+125. The bigger pictures, on the release 0.1.14: the launcher has the
+     option "Bigger pictures (experiment)". It reads the containers of
+     pictures of the copy of the player, makes every picture twice as
+     big and writes them in the GFX folder of the data folder of the
+     launcher, with the names they have in the copy: the game reads the
+     data folder first, so it reads the bigger pictures. Nothing of the
+     game enters the program of the launcher and no file of the game
+     enters the repository.
+     The container of pictures is read and written again: the header of
+     96 bytes, the table of the pictures, the pictures one after the
+     other with the mark of the end of every row, and the six pointers
+     of the header that point at the end of the file
+     (crates/s3-launcher/src/gfx.rs). On the copy of the player the
+     check is 143,360 pixels with 0 differences and the trailer of 52
+     bytes byte for byte the same.
+     The risk is written on the option itself: the game draws the
+     pictures at the size of its own tables, so the land can look wrong
+     (in the tutorial, 202,643 of 307,200 pixels differ, against 13,031
+     of noise between two runs of the same picture). The bigger elements
+     of the copy are the ones the game draws in its own mode of
+     1024x768, and the launcher has that mode. The option is off by
+     default.
+126. The markers of the building places, on the release 0.1.14: they are
+     white now, as in the game of 1998. The green comes from the art of the
+     game itself: GFX/Siedler3_04.f8007e01f.dat holds at the offsets
+     582604-582658 a sprite of 4x4 whose core word is 0x3FF1 (RGB565, the
+     colour 56,252,136), and the pixels on the screen match it exactly.
+     The sixteen colours of that sprite belong to it alone: over 185
+     captures of the tutorial the median is 0 pixels a frame and the
+     maximum is only in the marker itself.
+     The guest picks the sprite by itself: there is no SetColorKey and no
+     call of the palette, and BuildHelp and Resolution have no effect
+     (215 green pixels either way), so the choice of the green or of the
+     white could not be found in S3.EXE. The runtime therefore presents
+     the markers in white, on the copy of the screen it writes and not
+     in the memory of the guest, so the game still finds its own colours
+     (crates/s3-runtime/src/ddraw_frame.rs).
+     The proof is the bench of the tutorial with the construction menu
+     open (tools/bench/diag-markers.txt): the green goes from 172 pixels
+     to 0 and the white goes from 17 to 766 (41 marks of 16 pixels), and
+     the picture of the colony is the same as before.
+     What is not verified: the window of the launcher was not looked at
+     with the eye, and the original art of 1998 has a mark of two pixels
+     (the offsets 582490, 582580 and 582670) that the guest never asks
+     for in our run, so our mark is of 4x4 white pixels.

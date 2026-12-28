@@ -13,9 +13,11 @@ mod config;
 mod copy;
 mod game_menu;
 mod gamepad;
+mod gfx;
 mod gui;
 mod home;
 mod i18n;
+mod installer;
 mod setup;
 mod toolchain;
 
@@ -70,6 +72,31 @@ fn main() {
     if let Some(language) = language {
         settings.ui_language = language;
     }
+    // The game may come from an installer: it is laid out first, and the
+    // folder of the game is then the folder it was laid out in.
+    let folder = match folder.as_deref() {
+        Some(path) if installer::is_installer(path) => {
+            let root = installer::folder_of(path, &data_dir);
+            match installer::extract(path, &root) {
+                Ok(report) => {
+                    println!(
+                        "{} {} ({} MiB, {} named) {}",
+                        i18n::t(&settings.ui_language, "installed"),
+                        report.files,
+                        report.bytes / 1048576,
+                        report.named,
+                        report.root.display()
+                    );
+                    Some(root)
+                }
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        _ => folder,
+    };
     if let Some(path) = &folder {
         settings.game_folder = path.display().to_string();
     }
@@ -87,6 +114,16 @@ fn main() {
             prepare_step(folder.as_deref(), &settings, &data_dir, &args, max_functions)
         }
         "detect" | "info" => describe(folder.as_deref(), &settings),
+        "install" => {
+            // The installer was laid out above.
+            match folder.as_deref() {
+                Some(path) => {
+                    println!("{}", path.display());
+                    Ok(())
+                }
+                None => Err("give the installer to lay out".to_string()),
+            }
+        }
         "run" => start(folder.as_deref(), &settings, &data_dir),
         "play" => {
             gui::run(settings, data_dir, true);
@@ -135,6 +172,30 @@ fn prepare_step(
         },
         None => None,
     };
+
+    // The pictures of the game: bigger, when the player asks for them.
+    // They are written in the data folder: the game reads them first.
+    if let Some(game) = &copy {
+        match gfx::apply(&game.root, data_dir, settings.bigger_pictures) {
+            Ok(report) => {
+                if report.pictures > 0 {
+                    println!(
+                        "{}",
+                        i18n::t(language, "pictures_bigger")
+                            .replace("{}", &report.pictures.to_string())
+                    );
+                }
+                if report.removed > 0 {
+                    println!(
+                        "{}",
+                        i18n::t(language, "pictures_removed")
+                            .replace("{}", &report.removed.to_string())
+                    );
+                }
+            }
+            Err(error) => eprintln!("{error}"),
+        }
+    }
 
     // The build of this copy is already there: nothing to do.
     if let Some(game) = &copy {
@@ -212,6 +273,7 @@ chooses the folder of the game, checks the copy, translates it and plays.
 commands:
   detect    show the copy of the game the launcher found
   prepare   translate the copy and build the translated game
+  install   lay the game out of an installer of GOG
   run       start the translated guest directly
   play      open the translated game in its window
   bench     run the game headless with a script and write its summary
@@ -219,8 +281,10 @@ commands:
   help      this text
 
 The game folder is the folder GOG installed the game in. Without it the
-launcher looks in the usual places. The language is en or it and applies to
-the launcher's own words."
+launcher looks in the usual places. It may also be the installer of the
+game: it is then laid out in the data folder of the launcher, and the
+game is used from there. The language is en or it and applies to the
+launcher's own words."
     );
 }
 

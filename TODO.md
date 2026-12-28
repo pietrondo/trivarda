@@ -33,7 +33,9 @@ of the list is the one being worked on now.
 - [ ] **The game of the player**: the campaigns of The Settlers III and
       of Quest of the Amazons from the beginning to the end, the map
       editor, the gamepad and the remappable controls, the monitor modes
-      and the widescreen.
+      and the widescreen. The 16:9 runs in the launcher: the screen is
+      1280x720 and the world is still 4:3, waiting for the fourth branch
+      of the table of the layout (bead `pietr-3vub.36`).
 - [ ] **The sound**: the music of the CD is in the runtime and the
       effects go through DirectSound, but the game has not been heard
       playing the tracks of the copy of the player yet (bead

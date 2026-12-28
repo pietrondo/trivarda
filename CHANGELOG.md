@@ -1,10 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.1.14, 28 December 2026
 
+- The launcher takes the installer of GOG in place of the copy of the
+  game: it lays the game out in the data folder of the launcher, with the
+  names the installer gives its files, and the copy that comes out of it
+  is used like any other copy. The command is `install`, and the window
+  of the launcher has the button "Install from installer".
+- The wide screen of 16:9 does not crash the game any more. The runtime
+  gave the game a screen of 1280x720 in place of the mode of 1024x768,
+  but it also changed the surfaces the game asks with a size of its own:
+  the game wrote the world in them with the geometry of 4:3 and went
+  outside the memory. Now only the screen changes, and the game runs:
+  a bench of the tutorial at 16:9 completes 1882 frames and the picture
+  is 1280x720.
+- The setting of 16:9 asks the game for its widest mode (1024x768) and
+  the runtime puts a screen of 1280x720 in its place: the game of 1998
+  knows three modes and the wide one is the fourth branch of the table
+  of the layout, to be written in the translated code.
+- The click of a bench script does not wait for a frame between the press
+  and the release of the button: the game can stop drawing while the
+  button is down, and the release never came, so the bench waited for it
+  forever.
 - The setup of the game from an empty folder is measured: the launcher
-  reads the copy of the player, translates the code and builds it, and the
-  whole build of the translated game takes 1m04s. The launcher says
+  reads the copy of the player, translates the code and builds it, and
+  the whole build of the translated game takes 1m04s. The launcher says
   "Already built" when it is called again on the same folder.
 - The portable package of Windows is checked against the contract of
   RecompLauncher, with the schema of the launcher: the archive holds the
@@ -18,9 +38,9 @@
   the build that the code really uses: the whole translated game is
   compiled with `opt-level = 3`, which is also the fastest build (1m04s
   against 1m49s of the size-optimized one).
-- The paths of the saves of the game are checked as Windows checks them: the
-  trailing dots and spaces go away, the reserved names (CON, PRN, COM1, LPT1,
-  ...) are refused, and a path cannot leave the data folder of the launcher.
+- The paths of the saves of the game are checked as Windows checks them:
+  the trailing dots and spaces go away, the reserved names (CON, PRN, COM1, LPT1, ...)
+  are refused, and a path cannot leave the data folder of the launcher.
 - A write that stops halfway tells the game how many bytes were written, and
   a handle that does not exist answers with the error of Windows instead of
   the quiet of a success.
@@ -28,9 +48,24 @@
   file that lies about the size of the directory or about the name of a
   function is refused instead of being half read.
 - The bench script can press F1, F2 and F3.
-- The click of a bench script does not wait for a frame between the press and
-  the release of the button: the game can stop drawing while the button is
-  down, and the release never came, so the bench waited for it forever.
+- The launcher takes the installer of GOG and lays the game out without
+  installing anything: the command `install` and the button "Install from
+  installer" in the launcher. The copy that comes out is the one the
+  recompiler knows (sha256 00a925cf...d950b) with its 92 pictures, its
+  176 maps, its music and its manual. The crate inno reads the installer
+  and the launcher recovers the names of the files, that the crate
+  throws away.
+- The launcher has the option "Bigger pictures (experiment)": it makes
+  the pictures of the copy of the player twice as big and writes them in
+  the data folder, and the game reads them from there. The game draws
+  them at the size of its own tables, so the land can look wrong: the
+  option is off by default and says so.
+- The markers of the building places are white, as in the game of 1998:
+  the guest draws his own green sprite and the runtime presents the
+  markers in white. The green goes from 172 pixels to 0 and the white
+  from 17 to 766 in the bench of the tutorial.
+
+## Unreleased
 
 ## 0.1.13, 28 December 2026
 

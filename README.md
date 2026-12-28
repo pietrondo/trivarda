@@ -39,8 +39,12 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
    Linux: the setup from an empty folder and the portable package of
    Windows are checked today, the launch of the installed game is not.
 4. Write a true 16:9 mode of the game, with its own layout and the bigger
-   pictures derived from the copy of the player: the option of the launcher fills
-   the screen today, stretched, but the world of the game is still 4:3.
+   pictures derived from the copy of the player: the launcher has the 16:9
+   setting and the game runs in it without a crash, but the world of the game
+   is still laid out in 4:3, with the black bar on the side. The launcher
+   can also make the pictures of the copy twice as big (an experiment, off by
+   default): the game draws them at the size of its own tables, so the land
+   can look wrong.
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -49,17 +53,19 @@ work.
 > [!IMPORTANT]
 > **No game files are included.** You need your own copy of *The Settlers 3 -
 > Ultimate Collection* from GOG. The packages hold the launcher and the
-> recompiler; the launcher translates your copy on your machine.
+> recompiler; the launcher translates your copy on your machine. If you
+> have only the installer of GOG, the launcher can lay the game out from it
+> without installing anything.
 
 ## Status
 
-The current release is 0.1.13; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.14; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 264 tests: 39 of the launcher, 27 of the recompiler, 197
+workspace has 273 tests: 45 of the launcher, 27 of the recompiler, 200
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -76,6 +82,8 @@ runtime unit tests and one integration test.
   messages 55 and 56 reach score 172 with three Guard Towers placed on the
   green dots of the real tutorial state; the battle at the enemy Guard
   Tower is the next step,
+- the markers of the building places are white, as in the original: the green
+  sprite of the art of the game is shown in white by the runtime,
 - the single-player scenario starts: the briefing of Beginner I is drawn
   with the preview of the island, and its OK button at (731,564) loads
   the map of Beginner I (the Cancel button at (610,565) returns to the

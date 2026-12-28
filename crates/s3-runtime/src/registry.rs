@@ -41,6 +41,9 @@ const GAME_KEY: &str = "HKEY_LOCAL_MACHINE\\Software\\BlueByte\\Siedler3\\1.0";
 /// The numbers are the ones the game counts with, measured on it: one
 /// gives the mode of 800x600, two the mode of 1024x768 (the widest the
 /// game has, with its own pictures) and three the mode of 640x480.
+///
+/// The mode of 16:9 is not one the game knows: the runtime gives the
+/// game its widest mode and puts a screen of 1280x720 in its place.
 pub fn resolution_setting() -> u32 {
     resolution_number(&std::env::var("TRIVARDA_GAME_RESOLUTION").unwrap_or_default())
 }
@@ -50,7 +53,7 @@ pub fn resolution_number(mode: &str) -> u32 {
     match mode.trim().to_lowercase().as_str() {
         "640x480" => 3,
         "800x600" => 1,
-        "1024x768" => 2,
+        "1024x768" | "16:9" | "1280x720" => 2,
         _ => 0,
     }
 }
@@ -460,6 +463,11 @@ mod tests {
         assert_eq!(resolution_number("800x600"), 1);
         assert_eq!(resolution_number("1024x768"), 2);
         assert_eq!(resolution_number(""), 0);
+        // The mode of 16:9 is not one the game knows: it gets the widest
+        // mode it has and the runtime puts a screen of 1280x720 in its
+        // place.
+        assert_eq!(resolution_number("16:9"), 2);
+        assert_eq!(resolution_number("1280x720"), 2);
         for (language, id) in [("en", 9u32), ("it", 16)] {
             let mut registry = Registry::with_language(language);
             let handle = registry

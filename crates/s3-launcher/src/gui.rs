@@ -21,6 +21,7 @@ use eframe::egui;
 use crate::config;
 use crate::game_menu;
 use crate::i18n;
+use crate::installer;
 use crate::setup;
 
 use brand::logo_texture;
@@ -183,6 +184,43 @@ fn install_game_font(ctx: &egui::Context) {
     );
     ctx.set_fonts(fonts);
     game_menu::set_font_installed(true);
+}
+
+impl Launcher {
+    /// Lays the game out of the installer the player gave.
+    pub(super) fn install(&mut self) {
+        let path = PathBuf::from(self.folder.trim());
+        if !installer::is_installer(&path) {
+            let message = i18n::t(&self.language, "gui_no_installer").to_string();
+            self.status = message.clone();
+            self.log(message);
+            return;
+        }
+        // The game is laid out in the data folder of the launcher, and the
+        // field of the folder points there from now on.
+        let root = installer::folder_of(&path, &self.data_dir);
+        let language = self.language.clone();
+        let sender = self.sender.clone();
+        self.busy = true;
+        self.folder = root.display().to_string();
+        self.save();
+        self.status = i18n::t(&language, "gui_installing").to_string();
+        std::thread::spawn(move || {
+            match installer::extract(&path, &root) {
+                Ok(report) => {
+                    let _ = sender.send(Message::Log(
+                        i18n::t(&language, "gui_installed")
+                            .replace("{}", &report.root.display().to_string()),
+                    ));
+                    let _ = sender.send(Message::Done(i18n::t(&language, "gui_ready").to_string()));
+                }
+                Err(error) => {
+                    let _ = sender.send(Message::Log(error.clone()));
+                    let _ = sender.send(Message::Done(error));
+                }
+            }
+        });
+    }
 }
 
 /// Opens the window of the launcher.
