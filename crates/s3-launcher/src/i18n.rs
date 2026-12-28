@@ -145,6 +145,7 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("bind_cam_right", "Camera right", "Camera destra"),
     ("bind_pause", "Pause", "Pausa"),
     ("bind_menu", "Menu / Back", "Menu / Indietro"),
+    ("gui_news", "What is new in this release", "Cosa c'e di nuovo in questa versione"),
     ("gui_details", "Details", "Dettagli"),
     ("gui_log_file", "Log file", "File di log"),
     (

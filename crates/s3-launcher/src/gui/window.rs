@@ -198,6 +198,13 @@ impl Launcher {
                     );
                 }
                 ui.add_space(8.0);
+                // What the new version brings, and what is still open.
+                egui::CollapsingHeader::new(tr("gui_news")).show(ui, |ui| {
+                    for line in crate::news::notes(&self.language) {
+                        ui.label(egui::RichText::new(line).color(PARCHMENT).size(13.0));
+                    }
+                });
+                ui.add_space(8.0);
                 egui::CollapsingHeader::new(log_label).show(ui, |ui| {
                     egui::Frame::new()
                         .fill(DARKEST)

@@ -18,6 +18,7 @@ mod gui;
 mod home;
 mod i18n;
 mod installer;
+mod news;
 mod setup;
 mod toolchain;
 

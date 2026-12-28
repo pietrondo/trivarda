@@ -57,6 +57,21 @@ work.
 > have only the installer of GOG, the launcher can lay the game out from it
 > without installing anything.
 
+## What is new in this release
+
+The launcher says the same thing in the panel "What is new in this release".
+
+- The wide screen of 16:9 runs without a crash: the screen is 1280x720. The
+  world of the game is still 4:3, with the black bar on the side.
+- The game comes out of the installer of GOG without installing anything:
+  the button "Install from installer" and the command `install`.
+- The markers of the building places are white, as in the original.
+- The option "Bigger pictures" makes the pictures of your copy twice as
+  big. The game draws them at the size of its own, so the land can look
+  wrong: it is off by default.
+- Still open: the texts of the game in the chosen language, the battle at
+  the enemy Guard Tower and the first objective of the scenarios.
+
 ## Status
 
 The current release is 0.1.14; see [CHANGELOG.md](CHANGELOG.md).
