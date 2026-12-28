@@ -601,4 +601,27 @@ mod tests {
         assert!(words > 0, "the word of the button is not on it");
     }
 
+    #[test]
+    fn the_word_of_the_button_of_the_launcher_is_on_the_screen() {
+        // The launcher paints the words of the game at the size of the
+        // window: the word of the button of the launcher is one of them,
+        // on the surface of the screen.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 200;
+        cpu.ddraw.height = 100;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        cpu.ddraw.overlay_on = true;
+        cpu.ddraw.launcher_button = Some(LauncherButton {
+            rect: [10, 10, 90, 40],
+            hovered: false,
+            text: "Opzioni".to_string(),
+        });
+        draw_launcher_button(&mut cpu);
+        let words = cpu.ddraw.screen_words();
+        assert_eq!(words.len(), 1);
+        assert_eq!(words[0].text, "Opzioni");
+        assert!(overlay_text(&cpu).contains("Opzioni"));
+        let _ = primary;
+    }
+
 }

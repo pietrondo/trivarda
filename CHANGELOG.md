@@ -15,6 +15,9 @@
 - The bench paints the words of the game as the game of 1998 did, and
   writes them in the folder of the run: the bench sees the words of the
   screen, like the launcher does.
+- The window of the launcher was looked at with the eye: the menu of the
+  game speaks with the words of the launcher, and the screen that comes
+  after has only its own words.
 
 ## 0.1.14, 28 December 2026
 

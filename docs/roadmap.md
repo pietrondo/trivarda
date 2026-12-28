@@ -3519,3 +3519,8 @@ that is not translated: the report of the last run says `not translated:
      are gone; in the world of the tutorial the file is empty.
      The bench paints the words as pixels, as the game of 1998 did, so
      that the pictures of the bench still show the menu.
+     The window of the launcher was looked at with the eye: the menu of
+     the game speaks with the words of the launcher, and after the click
+     on "Load Game" the new window has only its own words ("Saved
+     Games", "Campaigns", "Cancel") and the button of the launcher is
+     still there.
