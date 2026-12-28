@@ -12,36 +12,31 @@ pub(super) fn blt(cpu: &mut Cpu) -> u32 {
     let source = surface_of(cpu, args[2]);
     let flags = args[4];
     let fx = args[5];
-    // The game fills the screen from scratch when the screen changes: it
-    // has no other surface to copy.
-    let fills = source.is_none();
     if let Some(target) = target {
         let target_rect = read_rect(cpu, args[1]);
+        // True when the game paints the rectangle of the target, false
+        // when it copies the pixels of another surface there.
+        let mut painted = false;
         let mut drawn = false;
         if flags & DDBLT_ROP != 0 && fx != 0 && cpu.mem.is_readable(fx, 12) {
             let rop = cpu.mem.read_u32(fx + 8);
             match rop {
                 BLACKNESS => {
                     fill_surface(cpu, &target, target_rect, 0);
+                    painted = true;
                     drawn = true;
                 }
                 WHITENESS => {
                     fill_surface(cpu, &target, target_rect, 0xFFFF_FFFF);
+                    painted = true;
                     drawn = true;
-                }
-                SRCCOPY => {
-                    if let Some(source) = source.as_ref() {
-                        let source_rect = read_rect(cpu, args[3]);
-                        let src_key = resolve_src_key(cpu, source, flags, fx);
-                        blit_surface(cpu, source, &target, source_rect, target_rect, src_key);
-                        drawn = true;
-                    }
                 }
                 _ => {
                     if let Some(source) = source.as_ref() {
                         let source_rect = read_rect(cpu, args[3]);
                         let src_key = resolve_src_key(cpu, source, flags, fx);
                         blit_surface(cpu, source, &target, source_rect, target_rect, src_key);
+                        carry_words(cpu, source, &target, source_rect, target_rect);
                         drawn = true;
                     }
                 }
@@ -50,31 +45,23 @@ pub(super) fn blt(cpu: &mut Cpu) -> u32 {
             let source_rect = read_rect(cpu, args[3]);
             let src_key = resolve_src_key(cpu, &source, flags, fx);
             blit_surface(cpu, &source, &target, source_rect, target_rect, src_key);
+            carry_words(cpu, &source, &target, source_rect, target_rect);
             drawn = true;
         } else if flags & DDBLT_COLORFILL != 0 && fx != 0 {
             let colour = cpu.mem.read_u32(fx + 80);
             fill_surface(cpu, &target, target_rect, colour);
+            painted = true;
             drawn = true;
         }
+        if painted {
+            // The words that were on the painted pixels are gone with them.
+            erase_words(cpu, &target, target_rect);
+        }
         if drawn && target.primary {
-            if fills && covers_all(&target, target_rect) {
-                // The words of the old screen are gone with it.
-                cpu.ddraw.overlay.clear();
-            }
             dump_frame(cpu);
         }
     }
     finish(cpu, S_OK, continuation)
-}
-
-/// True when the rectangle covers the whole surface.
-fn covers_all(target: &Surface, rect: Option<(u32, u32, u32, u32)>) -> bool {
-    match rect {
-        None => true,
-        Some((left, top, right, bottom)) => {
-            left == 0 && top == 0 && right >= target.width && bottom >= target.height
-        }
-    }
 }
 
 pub(super) fn resolve_src_key(cpu: &Cpu, source: &Surface, flags: u32, fx: u32) -> Option<u32> {
@@ -114,6 +101,7 @@ pub(super) fn blt_fast(cpu: &mut Cpu) -> u32 {
             None
         };
         blit_surface(cpu, &source, &target, source_rect, target_rect, src_key);
+        carry_words(cpu, &source, &target, source_rect, target_rect);
         if target.primary {
             dump_frame(cpu);
         }
@@ -272,6 +260,8 @@ pub(super) fn fill_surface(cpu: &mut Cpu, target: &Surface, rect: Option<(u32, u
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The rop of the copy of the pixels of a surface.
+    const SRCCOPY: u32 = 0x00CC_0020;
 
     #[test]
     fn the_screen_takes_the_colour_the_game_asks_with_a_blt() {
@@ -516,33 +506,5 @@ mod tests {
         assert_eq!(cpu.mem.read_u16(dst_s.address + 6), 0xBBBB);
         assert_eq!(cpu.mem.read_u16(dst_s.address + dst_s.pitch + 4), 0xBBBB);
     }
-
-    #[test]
-    fn a_screen_drawn_from_scratch_throws_the_words_of_the_old_one_away() {
-        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
-        crate::register_symbol("surface:0", 0x7FFF_0010);
-        let object = create_surface_of(&mut cpu, 0x200);
-        cpu.ddraw.overlay.push(OverlayText {
-            x: 10,
-            y: 20,
-            height: 12,
-            colour: 0x00FF_FFFF,
-            text: "Ciao".to_string(),
-        });
-        let fx = 0x0041_2000;
-        cpu.mem.write_u32(fx, 100);
-        cpu.mem.write_u32(fx + 80, 0x1234);
-        cpu.sr(Reg::Esp, 0x0050_0000);
-        for value in [fx, 0x400, 0, 0, 0, object] {
-            cpu.push_u32(value);
-        }
-        cpu.push_u32(0x0040_0001);
-        assert_eq!(blt(&mut cpu), 0x0040_0001);
-        assert!(
-            cpu.ddraw.overlay.is_empty(),
-            "the words of the old screen are gone with it"
-        );
-    }
-
 
 }

@@ -24,7 +24,7 @@ pub struct OverlayText {
 /// The words of the game, in the format the launcher reads.
 pub fn overlay_text(cpu: &Cpu) -> String {
     let mut text = String::new();
-    for word in &cpu.ddraw.overlay {
+    for word in cpu.ddraw.screen_words() {
         let red = word.colour & 0xFF;
         let green = (word.colour >> 8) & 0xFF;
         let blue = (word.colour >> 16) & 0xFF;
@@ -39,14 +39,17 @@ pub fn overlay_text(cpu: &Cpu) -> String {
 /// Writes a line of text on the surface of the device context of the game:
 /// the TextOutA path, with the font selected in the surface device context.
 pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
-    let surface = match cpu
-        .ddraw
-        .dc_surface
-        .and_then(|number| cpu.ddraw.surfaces.get(number as usize))
-    {
+    let number = cpu.ddraw.dc_surface;
+    let surface = match number.and_then(|number| cpu.ddraw.surfaces.get(number as usize)) {
         Some(surface) => surface.clone(),
         None => return,
     };
+    if crate::win32::trace_wanted("gdi32.dll", "TextOutA") {
+        eprintln!(
+            "text {x} {y} surface {number:?} primary {} {text:?}",
+            surface.primary
+        );
+    }
     if surface.bpp / 8 == 0 {
         return;
     }
@@ -57,14 +60,18 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
         // guest only writes it down. The game draws the same word again
         // in the next frame: the word of the screen is the last one the
         // game drew, so the old one goes away.
-        cpu.ddraw.push_overlay(OverlayText {
+        cpu.ddraw.push_word(surface.address, OverlayText {
             x,
             y,
             height: font.height,
             colour,
             text: text.to_string(),
         });
-        return;
+        if !crate::bench::active() {
+            return;
+        }
+        // The bench has no launcher to paint the words: the guest draws
+        // them, as the game of 1998 did.
     }
     if let Some(mask) = crate::font::render_line(text, &font) {
         paint_mask_surface(
@@ -328,7 +335,7 @@ mod tests {
         draw_text(&mut cpu, 10, 20, "Ciao");
         draw_text(&mut cpu, 10, 20, "Ciao");
         assert_eq!(
-            cpu.ddraw.overlay.len(),
+            cpu.ddraw.screen_words().len(),
             1,
             "the same word in two frames is one word"
         );
@@ -336,14 +343,14 @@ mod tests {
         // it is still the same word.
         draw_text(&mut cpu, 12, 21, "Ciao");
         assert_eq!(
-            cpu.ddraw.overlay.len(),
+            cpu.ddraw.screen_words().len(),
             1,
             "the word that the mouse moves is one word"
         );
-        assert_eq!(cpu.ddraw.overlay[0].text, "Ciao");
+        assert_eq!(cpu.ddraw.screen_words()[0].text, "Ciao");
         dump_picture(&mut cpu);
         assert_eq!(
-            cpu.ddraw.overlay.len(),
+            cpu.ddraw.screen_words().len(),
             1,
             "the words stay until the game draws the screen again"
         );

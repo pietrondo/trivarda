@@ -3494,3 +3494,28 @@ that is not translated: the report of the last run says `not translated:
      with the eye, and the original art of 1998 has a mark of two pixels
      (the offsets 582490, 582580 and 582670) that the guest never asks
      for in our run, so our mark is of 4x4 white pixels.
+127. The words of the old screen, on the way to the release 0.1.15: they
+     do not stay on the screens that come after any more.
+     The game does not draw its words on the surface of the screen: it
+     draws them in a place of its own and copies that place on the
+     screen. The trace of the menu says it all: the game paints the
+     place from scratch (a Blt with DDBLT_COLORFILL on the offscreen of
+     800x600, the whole rectangle), then it writes the thirteen words of
+     the menu on it (the surface 2, not the primary), then it copies the
+     place on the screen (BltFast).
+     The runtime kept the words of the screen in one list and cleared it
+     only when the game painted the screen itself from scratch: the game
+     paints its place instead, so the list was never cleared and the
+     words of the menu stayed on the screen of the game.
+     Now every word belongs to the surface it is drawn on: a paint takes
+     away the words that were on the pixels it paints, and a copy carries
+     the words of the source on the target with the pixels
+     (crates/s3-runtime/src/ddraw_words.rs).
+     The proof is the bench of the menu (tools/bench/bench-click.txt):
+     the bench now tells the guest that the launcher paints the words
+     and writes them in overlay.txt of the run. After the click on "Load
+     Game" only the three words of the new window are there ("Saved
+     Games", "Campaigns", "Cancel") and the thirteen words of the menu
+     are gone; in the world of the tutorial the file is empty.
+     The bench paints the words as pixels, as the game of 1998 did, so
+     that the pictures of the bench still show the menu.

@@ -94,6 +94,10 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
         }
     }
 
+    // The launcher tells the guest that it paints the words of the game:
+    // the bench wants them too, to see the words of the screen.
+    let _ = std::fs::write(data_dir.join("input.txt"), "o\n");
+
     let mut command = Command::new(&guest);
     command
         .arg(&game_exe)
@@ -125,6 +129,12 @@ pub fn run(args: &[String], data_dir: &Path) -> Result<i32, String> {
         let path = out.join("trace.log");
         let _ = std::fs::write(&path, &output.stderr);
         println!("trace: {}", path.display());
+    }
+
+    // The words of the game, as the launcher paints them on the screen.
+    let words = data_dir.join("overlay.txt");
+    if words.is_file() {
+        let _ = std::fs::copy(&words, out.join("overlay.txt"));
     }
 
     let summary_path = out.join("summary.txt");

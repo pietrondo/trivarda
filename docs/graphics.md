@@ -53,11 +53,14 @@ block of pixels. The guest writes the words down instead (the place, the
 height of the font, the colour of the ink) and the launcher paints them
 with its own font, at the size of the window, where they are sharp.
 
-The words of the screen live until the game draws the screen from
-scratch again (the blit that fills the whole screen): that is the sign
-of a new screen. The word that the game moves under the mouse, by two
-pixels, takes the place of the old one. The file of the words is written
-and then renamed, so the launcher never reads half of it.
+The words live on the surface they are drawn on, and the game
+does not draw them on the surface of the screen: it draws them in a
+place of its own and copies that place on the screen. The words travel
+with the copy, and the words that were on the pixels the game paints
+again are gone with them: that is the sign of a new screen. The word
+that the game moves under the mouse, by two pixels, takes the place of
+the old one. The file of the words is written and then renamed, so the
+launcher never reads half of it.
 
 ## Window, fullscreen and scaling
 

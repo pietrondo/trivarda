@@ -33,6 +33,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("ddraw_text.rs", include_str!("../../s3-runtime/src/ddraw_text.rs")),
     ("ddraw_vtable.rs", include_str!("../../s3-runtime/src/ddraw_vtable.rs")),
     ("ddraw_wide.rs", include_str!("../../s3-runtime/src/ddraw_wide.rs")),
+    ("ddraw_words.rs", include_str!("../../s3-runtime/src/ddraw_words.rs")),
     ("ddraw.rs", include_str!("../../s3-runtime/src/ddraw.rs")),
     ("dinput_data.rs", include_str!("../../s3-runtime/src/dinput_data.rs")),
     ("dinput_device.rs", include_str!("../../s3-runtime/src/dinput_device.rs")),

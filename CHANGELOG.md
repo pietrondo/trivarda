@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- The words of the menu do not stay on the screens that come after. The
+  game writes its words in the place it draws in and copies that place
+  on the screen: the words travel with the copy, and the words that were
+  on the pixels the game paints again are gone with them. Before, the
+  words were cleared only when the game painted the screen itself from
+  scratch, and the game paints its own place instead: the menu stayed on
+  the screen of the game. The bench of the menu writes the words of the
+  screen in `overlay.txt`: after the click on "Load Game" only the three
+  words of the new window are left ("Saved Games", "Campaigns",
+  "Cancel"), and the world of the tutorial has none.
+- The bench paints the words of the game as the game of 1998 did, and
+  writes them in the folder of the run: the bench sees the words of the
+  screen, like the launcher does.
+
 ## 0.1.14, 28 December 2026
 
 - The launcher takes the installer of GOG in place of the copy of the

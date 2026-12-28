@@ -342,6 +342,7 @@ pub(super) fn flip(cpu: &mut Cpu) -> u32 {
     if let (Some(source), Some(target)) = (source, target) {
         if source.address != target.address {
             copy_surface(cpu, &source, &target, None, None);
+            carry_words(cpu, &source, &target, None, None);
         }
         if target.primary {
             dump_picture(cpu);

@@ -33,7 +33,6 @@ const DDBLT_ROP: u32 = 0x0002_0000;
 const DDBLTFAST_SRCCOLORKEY: u32 = 0x0000_0001;
 const DDCKEY_DESTBLT: u32 = 0x0000_0002;
 const DDCKEY_SRCBLT: u32 = 0x0000_0008;
-const SRCCOPY: u32 = 0x00CC_0020;
 const BLACKNESS: u32 = 0x0000_0042;
 const WHITENESS: u32 = 0x00FF_0062;
 const VIDEO_MEMORY_BYTES: u32 = 16 * 1024 * 1024;
@@ -58,10 +57,11 @@ pub struct Ddraw {
     pub dc_surface: Option<u32>,
     /// The colour of the text, the one the game set.
     pub text_color: u32,
-    /// The words of the game, when the launcher paints them: the guest
-    /// writes them down and the launcher paints them at the size of the
-    /// window, where the font of the game is sharp.
-    pub overlay: Vec<OverlayText>,
+    /// The words of the game, by the surface they are drawn on: the
+    /// guest writes them down and the launcher paints the ones of the
+    /// screen at the size of the window, where the font of the game is
+    /// sharp.
+    pub words: BTreeMap<u32, Vec<OverlayText>>,
     /// True when the launcher paints the words of the game.
     pub overlay_on: bool,
     /// The words of the game, the last time they were written for the
@@ -136,16 +136,6 @@ pub struct Surface {
 const WORD_NEAR: i32 = 6;
 
 impl Ddraw {
-    /// Writes a word of the game down for the launcher, which paints it
-    /// at the size of the window. The same word drawn again takes the
-    /// place of the old one.
-    pub fn push_overlay(&mut self, word: OverlayText) {
-        self.overlay.retain(|old| {
-            (old.x - word.x).abs() > WORD_NEAR || (old.y - word.y).abs() > WORD_NEAR
-        });
-        self.overlay.push(word);
-    }
-
     pub fn new() -> Ddraw {
         let frame_path = crate::data_dir().map(|folder| folder.join("frame.raw"));
         let frame_shm = std::env::var(crate::frame_shm::ENV_VAR)
@@ -163,7 +153,7 @@ impl Ddraw {
             primary_object: None,
             dc_surface: None,
             text_color: 0x00FF_FFFF,
-            overlay: Vec::new(),
+            words: BTreeMap::new(),
             overlay_on: false,
             overlay_text: String::new(),
             text_font: None,
@@ -316,6 +306,11 @@ pub fn surface_method(cpu: &mut Cpu, slot: u32) -> u32 {
                     what(cpu.mem.read_u32(stack + 4)),
                     what(cpu.mem.read_u32(stack + 12))
                 );
+                eprintln!(
+                    "  blt dest {:?} source {:?}",
+                    read_rect(cpu, cpu.mem.read_u32(stack + 8)),
+                    read_rect(cpu, cpu.mem.read_u32(stack + 16))
+                );
             }
         }
     }
@@ -456,7 +451,7 @@ pub(crate) fn draw_launcher_button(cpu: &mut Cpu) {
     if cpu.ddraw.overlay_on {
         // The launcher paints the word of the button at the size of the
         // window: there the font is sharp too.
-        cpu.ddraw.push_overlay(OverlayText {
+        cpu.ddraw.push_word(surface.address, OverlayText {
             x,
             y,
             height: font.height,
@@ -480,12 +475,15 @@ mod ddraw_text;
 mod ddraw_vtable;
 #[path = "ddraw_wide.rs"]
 mod ddraw_wide;
+#[path = "ddraw_words.rs"]
+mod ddraw_words;
 
 use self::ddraw_blit::*;
 use self::ddraw_frame::*;
 use self::ddraw_surface::*;
 use self::ddraw_text::*;
 use self::ddraw_wide::*;
+use self::ddraw_words::*;
 
 pub use self::ddraw_frame::primary_picture;
 pub use self::ddraw_text::{OverlayText, overlay_text};
