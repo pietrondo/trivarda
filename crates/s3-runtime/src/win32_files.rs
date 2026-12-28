@@ -258,26 +258,35 @@ pub(super) fn create_file_with_roots(
 
 /// Reads a file of the game into its memory.
 pub(super) fn read_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    const ERROR_INVALID_HANDLE: u32 = 6;
+    const ERROR_READ_FAULT: u32 = 30;
     let handle = args[0];
     let buffer = args[1];
     let wanted = args[2] as usize;
     let read_pointer = args[3];
     let result = cpu.with_file(handle, |file, memory| {
         let mut bytes = vec![0u8; wanted];
-        let count = match file.read(&mut bytes) {
-            Ok(count) => count,
-            Err(_) => 0,
-        };
+        let count = file.read(&mut bytes)?;
         if count > 0 {
             memory.write_bytes(buffer, &bytes[..count]);
         }
-        count
+        Ok::<usize, std::io::Error>(count)
     });
-    let count = result.unwrap_or(0) as u32;
+    let (success, count) = match result {
+        Some(Ok(count)) => (1, count as u32),
+        Some(Err(_)) => {
+            cpu.last_error = ERROR_READ_FAULT;
+            (0, 0)
+        }
+        None => {
+            cpu.last_error = ERROR_INVALID_HANDLE;
+            (0, 0)
+        }
+    };
     if read_pointer != 0 {
         cpu.mem.write_u32(read_pointer, count);
     }
-    1
+    success
 }
 
 /// Writes from the memory of the game into a file.
@@ -286,16 +295,41 @@ pub(super) fn write_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let buffer = args[1];
     let wanted = args[2] as usize;
     let written_pointer = args[3];
-    let bytes = cpu.mem.read_bytes(buffer, wanted);
-    let result = cpu.with_file(handle, |file, _| match file.write_all(&bytes) {
-        Ok(()) => bytes.len(),
-        Err(_) => 0,
+    let result = cpu.with_file(handle, |file, memory| {
+        let bytes = memory.read_bytes(buffer, wanted);
+        write_counted(file, &bytes)
     });
-    let count = result.unwrap_or(0) as u32;
+    finish_write(cpu, written_pointer, result)
+}
+
+fn finish_write(cpu: &mut Cpu, written_pointer: u32, result: Option<(usize, std::io::Result<()>)>) -> u32 {
+    let (success, count) = match result {
+        Some((count, Ok(()))) => (1, count as u32),
+        Some((count, Err(_))) => {
+            cpu.last_error = 29;
+            (0, count as u32)
+        }
+        None => {
+            cpu.last_error = 6;
+            (0, 0)
+        }
+    };
     if written_pointer != 0 {
         cpu.mem.write_u32(written_pointer, count);
     }
-    1
+    success
+}
+
+fn write_counted(writer: &mut impl std::io::Write, bytes: &[u8]) -> (usize, std::io::Result<()>) {
+    let mut written = 0;
+    while written < bytes.len() {
+        match writer.write(&bytes[written..]) {
+            Ok(0) => return (written, Err(std::io::ErrorKind::WriteZero.into())),
+            Ok(count) => written += count,
+            Err(error) => return (written, Err(error)),
+        }
+    }
+    (written, Ok(()))
 }
 
 /// Moves the pointer of a file of the game and returns the new low DWORD.
@@ -560,6 +594,7 @@ mod tests {
         assert_eq!(length, 10);
         assert_eq!(cpu.mem.read_cstr(0x0050_1000, 32), "C:\\Windows");
     }
-
-
 }
+#[cfg(test)]
+#[path = "win32_files/partial_write_tests.rs"]
+mod partial_write_tests;

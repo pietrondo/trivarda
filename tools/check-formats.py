@@ -42,6 +42,9 @@ def check_gfx(game):
         data = path.read_bytes()
         if data[:2] == b"MZ":
             programs += 1
+            if len(data) < 0x40:
+                fail(f"GFX {path.name}: MZ file is shorter than the DOS header")
+                continue
             if u32(data, 0x3C) and data[u32(data, 0x3C):u32(data, 0x3C) + 4] != b"PE\x00\x00":
                 fail(f"GFX {path.name}: MZ without a PE header")
             continue

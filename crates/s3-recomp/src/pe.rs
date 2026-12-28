@@ -57,7 +57,10 @@ impl Pe {
             return Err("not a PE file: no MZ header".into());
         }
         let pe_offset = u32_at(data, 0x3c) as usize;
-        if pe_offset + 24 > data.len() || &data[pe_offset..pe_offset + 4] != b"PE\0\0" {
+        let Some(coff_end) = pe_offset.checked_add(24) else {
+            return Err("not a PE file: invalid PE header offset".into());
+        };
+        if coff_end > data.len() || &data[pe_offset..pe_offset + 4] != b"PE\0\0" {
             return Err("not a PE file: no PE header".into());
         }
         let coff = pe_offset + 4;
@@ -65,6 +68,12 @@ impl Pe {
         let section_count = u16_at(data, coff + 2) as usize;
         let optional_size = u16_at(data, coff + 16) as usize;
         let optional = coff + 20;
+        let Some(optional_end) = optional.checked_add(optional_size) else {
+            return Err("not a PE file: invalid optional header size".into());
+        };
+        if optional_end > data.len() || optional_size < 60 {
+            return Err("not a PE file: optional header is truncated".into());
+        }
         let magic = u16_at(data, optional);
         let pe32_plus = match magic {
             0x10b => false,
@@ -83,10 +92,15 @@ impl Pe {
             u32_at(data, optional + 28)
         };
         let size_of_image = u32_at(data, optional + 56);
-        let directory_offset = if pe32_plus { optional + 112 } else { optional + 96 };
+        let count_relative = if pe32_plus { 108 } else { 92 };
+        let count_offset = optional + count_relative;
+        if count_offset.checked_add(4).map_or(true, |end| end > optional_end) {
+            return Err("not a PE file: directory count is truncated".into());
+        }
+        let directory_count = u32_at(data, count_offset);
 
         let mut sections = Vec::new();
-        let section_table = optional + optional_size;
+        let section_table = optional_end;
         for i in 0..section_count {
             let entry = section_table + i * 40;
             if entry + 40 > data.len() {
@@ -106,11 +120,19 @@ impl Pe {
         }
 
         let mut imports = Vec::new();
-        if directory_offset + 8 <= data.len() {
+        if directory_count >= 2 {
+            let directory_relative = if pe32_plus { 112 } else { 96 };
+            let directory_offset = optional + directory_relative;
+            if directory_offset.checked_add(16).map_or(true, |end| end > optional_end) {
+                return Err("not a PE file: import directory entry is truncated".into());
+            }
             let import_rva = u32_at(data, directory_offset + 8);
             let import_size = u32_at(data, directory_offset + 12);
-            if import_rva != 0 && import_size != 0 {
-                parse_imports(data, &sections, import_rva, &mut imports);
+            if (import_rva == 0 && import_size != 0) || (import_rva != 0 && import_size == 0) {
+                return Err("PE import directory has an incomplete range".into());
+            }
+            if import_rva != 0 {
+                parse_imports(data, &sections, import_rva, import_size, &mut imports)?;
             }
         }
 
@@ -173,38 +195,32 @@ impl Pe {
     }
 }
 
-fn read_cstr(data: &[u8], offset: usize) -> String {
-    let end = data[offset..]
-        .iter()
-        .position(|b| *b == 0)
-        .map(|p| offset + p)
-        .unwrap_or(data.len());
-    String::from_utf8_lossy(&data[offset..end]).into_owned()
-}
-
 fn parse_imports(
     data: &[u8],
     sections: &[Section],
     import_rva: u32,
+    import_size: u32,
     imports: &mut Vec<Import>,
-) {
-    let mut descriptor = import_rva;
-    loop {
-        let offset = rva_to_offset(sections, descriptor);
-        let offset = match offset {
-            Some(offset) if offset + 20 <= data.len() => offset,
-            _ => break,
-        };
+) -> Result<(), String> {
+    const DESCRIPTOR_SIZE: u32 = 20;
+    if import_size < DESCRIPTOR_SIZE || import_size % DESCRIPTOR_SIZE != 0 {
+        return Err("PE import directory has an invalid size".into());
+    }
+    let (directory_offset, directory_end) = import_data_range(data, sections, import_rva, import_size)?;
+    let mut terminated = false;
+    for descriptor_offset in (directory_offset..directory_end).step_by(DESCRIPTOR_SIZE as usize) {
+        let offset = descriptor_offset;
         let original_first_thunk = u32_at(data, offset);
         let name_rva = u32_at(data, offset + 12);
         let first_thunk = u32_at(data, offset + 16);
-        if original_first_thunk == 0 && first_thunk == 0 && name_rva == 0 {
+        if data[offset..offset + DESCRIPTOR_SIZE as usize].iter().all(|byte| *byte == 0) {
+            terminated = true;
             break;
         }
-        let dll = match rva_to_offset(sections, name_rva) {
-            Some(offset) => read_cstr(data, offset),
-            None => String::new(),
-        };
+        if name_rva == 0 || first_thunk == 0 {
+            return Err("PE import descriptor has an invalid name or IAT".into());
+        }
+        let dll = read_import_cstr(data, sections, name_rva)?;
         let lookup = if original_first_thunk != 0 {
             original_first_thunk
         } else {
@@ -212,49 +228,178 @@ fn parse_imports(
         };
         let mut slot = 0u32;
         loop {
-            let thunk_rva = lookup + slot * 4;
-            let value = match rva_to_offset(sections, thunk_rva) {
-                Some(offset) if offset + 4 <= data.len() => u32_at(data, offset),
-                _ => break,
-            };
+            let thunk_rva = lookup
+                .checked_add(slot.checked_mul(4).ok_or("PE import thunk offset overflows")?)
+                .ok_or("PE import thunk RVA overflows")?;
+            let (offset, _) = import_data_range(data, sections, thunk_rva, 4)?;
+            let iat_rva = first_thunk
+                .checked_add(slot.checked_mul(4).ok_or("PE IAT offset overflows")?)
+                .ok_or("PE IAT RVA overflows")?;
+            import_data_range(data, sections, iat_rva, 4)?;
+            let value = u32_at(data, offset);
             if value == 0 {
                 break;
             }
             if value & 0x8000_0000 == 0 {
-                if let Some(offset) = rva_to_offset(sections, value) {
-                    if offset + 2 < data.len() {
-                        let name = read_cstr(data, offset + 2);
-                        imports.push(Import {
-                            dll: dll.clone(),
-                            name,
-                            iat_rva: first_thunk + slot * 4,
-                        });
-                    }
-                }
+                let name_rva = value.checked_add(2).ok_or("PE import name RVA overflows")?;
+                let name = read_import_cstr(data, sections, name_rva)?;
+                imports.push(Import {
+                    dll: dll.clone(),
+                    name,
+                    iat_rva,
+                });
             }
-            slot += 1;
+            slot = slot.checked_add(1).ok_or("PE import thunk count overflows")?;
         }
-        descriptor += 20;
     }
+    if !terminated {
+        return Err("PE import directory has no terminating descriptor".into());
+    }
+    Ok(())
 }
 
-fn rva_to_offset(sections: &[Section], rva: u32) -> Option<usize> {
+fn import_data_range(
+    data: &[u8],
+    sections: &[Section],
+    rva: u32,
+    size: u32,
+) -> Result<(usize, usize), String> {
     for section in sections {
-        let size = section.virtual_size.max(section.raw_size);
-        if rva >= section.virtual_address && rva < section.virtual_address + size {
-            return Some((section.raw_offset as usize) + (rva - section.virtual_address) as usize);
+        let Some(relative) = rva.checked_sub(section.virtual_address) else {
+            continue;
+        };
+        if relative >= section.raw_size {
+            continue;
         }
+        let start = (section.raw_offset as usize)
+            .checked_add(relative as usize)
+            .ok_or("PE import file offset overflows")?;
+        let end = start.checked_add(size as usize).ok_or("PE import data size overflows")?;
+        let section_end = (section.raw_offset as usize)
+            .checked_add(section.raw_size as usize)
+            .ok_or("PE section file range overflows")?;
+        if end > section_end || end > data.len() {
+            return Err("PE import data runs past the end of its section or file".into());
+        }
+        return Ok((start, end));
     }
-    None
+    Err("PE import RVA is outside file-backed section data".into())
+}
+
+fn read_import_cstr(data: &[u8], sections: &[Section], rva: u32) -> Result<String, String> {
+    let (offset, _) = import_data_range(data, sections, rva, 1)?;
+    let section = sections
+        .iter()
+        .find(|section| {
+            rva >= section.virtual_address
+                && rva - section.virtual_address < section.raw_size
+        })
+        .ok_or("PE import string RVA is outside file-backed section data")?;
+    let section_end = (section.raw_offset as usize)
+        .checked_add(section.raw_size as usize)
+        .ok_or("PE import string section range overflows")?
+        .min(data.len());
+    let tail = &data[offset..section_end];
+    let Some(end) = tail.iter().position(|byte| *byte == 0) else {
+        return Err("PE import string is not null-terminated".into());
+    };
+    if end == 0 {
+        return Err("PE import string is empty".into());
+    }
+    Ok(String::from_utf8_lossy(&tail[..end]).into_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn put_u16(data: &mut [u8], offset: usize, value: u16) {
+        data[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+    }
+
+    fn put_u32(data: &mut [u8], offset: usize, value: u32) {
+        data[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    fn pe_with_imports(import_size: u32) -> Vec<u8> {
+        let mut data = vec![0; 0x400];
+        data[..2].copy_from_slice(b"MZ");
+        put_u32(&mut data, 0x3c, 0x80);
+        data[0x80..0x84].copy_from_slice(b"PE\0\0");
+        let coff = 0x84;
+        put_u16(&mut data, coff, 0x014c);
+        put_u16(&mut data, coff + 2, 1);
+        put_u16(&mut data, coff + 16, 224);
+
+        let optional = coff + 20;
+        put_u16(&mut data, optional, 0x10b);
+        put_u32(&mut data, optional + 56, 0x2000);
+        put_u32(&mut data, optional + 92, 16);
+        put_u32(&mut data, optional + 104, 0x1000);
+        put_u32(&mut data, optional + 108, import_size);
+
+        let section = optional + 224;
+        data[section..section + 6].copy_from_slice(b".rdata");
+        put_u32(&mut data, section + 8, 0x200);
+        put_u32(&mut data, section + 12, 0x1000);
+        put_u32(&mut data, section + 16, 0x200);
+        put_u32(&mut data, section + 20, 0x200);
+
+        put_u32(&mut data, 0x200, 0x1040);
+        put_u32(&mut data, 0x20c, 0x10a0);
+        put_u32(&mut data, 0x210, 0x1060);
+        data[0x2a0..0x2ad].copy_from_slice(b"KERNEL32.dll\0");
+        put_u32(&mut data, 0x240, 0x1080);
+        put_u16(&mut data, 0x280, 0);
+        data[0x282..0x28e].copy_from_slice(b"ExitProcess\0");
+        data
+    }
+
     #[test]
     fn a_file_without_mz_is_refused() {
         let error = Pe::parse(b"not a pe file").unwrap_err();
         assert!(error.contains("MZ"));
+    }
+
+    #[test]
+    fn import_descriptors_must_fit_the_declared_directory_size() {
+        let error = Pe::parse(&pe_with_imports(20)).unwrap_err();
+        assert!(error.contains("terminating descriptor"));
+    }
+
+    #[test]
+    fn import_slot_is_ignored_when_directory_count_excludes_it() {
+        let mut data = pe_with_imports(40);
+        put_u32(&mut data, 0x98 + 92, 1);
+        put_u32(&mut data, 0x98 + 104, 0xffff_ffff);
+        assert!(Pe::parse(&data).unwrap().imports.is_empty());
+    }
+
+    #[test]
+    fn truncated_directory_count_is_rejected() {
+        let mut data = pe_with_imports(40);
+        put_u16(&mut data, 0x84 + 16, 94);
+        assert!(Pe::parse(&data).unwrap_err().contains("directory count is truncated"));
+    }
+
+    #[test]
+    fn malformed_import_names_and_thunks_return_errors() {
+        let mut bad_name = pe_with_imports(40);
+        put_u32(&mut bad_name, 0x20c, 0x1200);
+        assert!(Pe::parse(&bad_name).is_err());
+
+        let mut bad_thunk = pe_with_imports(40);
+        put_u32(&mut bad_thunk, 0x200, 0x11fc);
+        put_u32(&mut bad_thunk, 0x3fc, 0x1080);
+        assert!(Pe::parse(&bad_thunk).is_err());
+    }
+
+    #[test]
+    fn valid_import_descriptors_are_parsed() {
+        let pe = Pe::parse(&pe_with_imports(40)).unwrap();
+        assert_eq!(pe.imports.len(), 1);
+        assert_eq!(pe.imports[0].dll, "KERNEL32.dll");
+        assert_eq!(pe.imports[0].name, "ExitProcess");
+        assert_eq!(pe.imports[0].iat_rva, 0x1060);
     }
 }

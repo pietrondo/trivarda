@@ -221,7 +221,16 @@ pub(super) fn write_path_for(
     };
 
     let mut out = data.to_path_buf();
-    for (index, part) in relative.iter().enumerate() {
+    let parts: Vec<String> = relative
+        .iter()
+        .filter(|part| !part.contains(':'))
+        .map(|part| part.trim_end_matches(|character| character == ' ' || character == '.').to_string())
+        .filter(|part| !part.is_empty() && part != "." && part != "..")
+        .collect();
+    if parts.iter().any(|part| is_reserved_windows_device(part)) {
+        return data.to_path_buf();
+    }
+    for (index, part) in parts.iter().enumerate() {
         // Align S3.EXE's `Save\` folder with recomplauncher.json's `{data}/saves`.
         if index == 0 && part.eq_ignore_ascii_case("save") {
             out.push("saves");
@@ -229,7 +238,41 @@ pub(super) fn write_path_for(
             out.push(part);
         }
     }
-    out
+    match (canonicalize_with_missing(data), canonicalize_with_missing(&out)) {
+        (Some(root), Some(candidate)) if candidate.starts_with(&root) => out,
+        _ => data.to_path_buf(),
+    }
+}
+
+fn is_reserved_windows_device(part: &str) -> bool {
+    let base = part
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(|character| character == ' ' || character == '.');
+    let upper = base.to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
+        || ["COM", "LPT"].iter().any(|prefix| {
+            upper.strip_prefix(prefix).is_some_and(|number| {
+                matches!(number, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³")
+            })
+        })
+}
+
+fn canonicalize_with_missing(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let mut missing = Vec::new();
+    let mut ancestor = path;
+    loop {
+        if std::fs::symlink_metadata(ancestor).is_ok() {
+            let mut resolved = std::fs::canonicalize(ancestor).ok()?;
+            for part in missing.iter().rev() {
+                resolved.push(part);
+            }
+            return Some(resolved);
+        }
+        missing.push(ancestor.file_name()?.to_os_string());
+        ancestor = ancestor.parent()?;
+    }
 }
 
 pub(super) const FILETIME_UNIX_EPOCH_TICKS: u64 = 116_444_736_000_000_000;
@@ -329,6 +372,27 @@ mod tests {
             path.to_string_lossy().replace('\\', "/"),
             "/tmp/data/logs/trivarda.log"
         );
+    }
+
+    #[test]
+    fn windows_parent_components_with_trailing_spaces_cannot_escape_data() {
+        let data = std::env::temp_dir().join(format!("s3-path-data-{}", std::process::id()));
+        let cwd = std::path::Path::new("/game");
+        let path = write_path_for(".. \\outside.sav", &data, cwd);
+        assert_eq!(path, data.join("outside.sav"));
+    }
+
+    #[test]
+    fn windows_reserved_device_components_are_rejected_after_normalization() {
+        let data = std::env::temp_dir().join(format!("s3-device-data-{}", std::process::id()));
+        let cwd = std::path::Path::new("/game");
+        for device in [
+            "CON", "con.txt", "PRN.log", "AUX", "NUL.dat", "COM1", "COM9.txt", "COM¹",
+            "COM².log", "COM³", "LPT1", "LPT9.bak", "LPT¹", "LPT².txt", "LPT³",
+            "CONIN$", "conout$.txt",
+        ] {
+            assert_eq!(write_path_for(device, &data, cwd), data, "{device}");
+        }
     }
 
 

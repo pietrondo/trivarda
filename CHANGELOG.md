@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The paths of the saves of the game are checked as Windows checks them: the
+  trailing dots and spaces go away, the reserved names (CON, PRN, COM1, LPT1,
+  ...) are refused, and a path cannot leave the data folder of the launcher.
+- A write that stops halfway tells the game how many bytes were written, and
+  a handle that does not exist answers with the error of Windows instead of
+  the quiet of a success.
+- The import table of a PE is read only inside the data of its sections: a
+  file that lies about the size of the directory or about the name of a
+  function is refused instead of being half read.
+- The bench script can press F1, F2 and F3.
+
 ## 0.1.13, 28 December 2026
 
 - The words of the game are back. The guest writes them down instead of

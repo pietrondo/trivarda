@@ -5,7 +5,7 @@
 //! makes has an answer: some of them do the real work, the others answer
 //! what the game needs to go on.
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::window;

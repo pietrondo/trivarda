@@ -57,7 +57,7 @@ The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 255 tests: 39 of the launcher, 22 of the recompiler, 193
+workspace has 264 tests: 39 of the launcher, 27 of the recompiler, 197
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
