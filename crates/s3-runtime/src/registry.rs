@@ -77,6 +77,22 @@ pub fn language_id(language: &str) -> u32 {
     }
 }
 
+/// The block of the texts of a language, in the files of GFX.
+///
+/// The files keep the texts of every language in one table: the blocks
+/// follow each other, in the order German, English, Italian, French,
+/// Polish, Spanish, Korean.
+pub fn language_block(language: &str) -> usize {
+    match language_code(language) {
+        "de" => 0,
+        "es" => 5,
+        "fr" => 3,
+        "it" => 2,
+        "pl" => 4,
+        _ => 1,
+    }
+}
+
 /// The code of a language, as the launcher and the runtime name it.
 ///
 /// The player chooses the language by its name ("Italian"), the runtime
@@ -478,6 +494,22 @@ mod tests {
             assert_eq!(value.kind, REG_DWORD);
             assert_eq!(value.data, id.to_le_bytes());
         }
+    }
+
+    #[test]
+    fn the_blocks_of_the_texts_are_the_ones_of_the_languages() {
+        // The files of GFX keep the texts of every language in one
+        // table: the blocks follow each other, in the order German,
+        // English, Italian, French, Polish, Spanish, Korean.
+        assert_eq!(language_block("de"), 0);
+        assert_eq!(language_block("en"), 1);
+        assert_eq!(language_block("it"), 2);
+        assert_eq!(language_block("fr"), 3);
+        assert_eq!(language_block("pl"), 4);
+        assert_eq!(language_block("es"), 5);
+        // Without a language of the player, the game speaks English.
+        assert_eq!(language_block(""), 1);
+        assert_eq!(language_block("auto"), 1);
     }
 
     #[test]

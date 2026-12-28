@@ -76,6 +76,19 @@ impl Launcher {
             }
         });
         ui.small(tr("game_resolution_note"));
+        // The label and the choices on the same line: the panel is
+        // short and every row of it counts.
+        ui.horizontal(|ui| {
+            ui.label(tr("game_speed"));
+            for speed in 1..=5u8 {
+                let text = format!("{speed}x");
+                if Self::choice(ui, &text, self.settings.game_speed == speed) {
+                    self.settings.game_speed = speed;
+                    changed = true;
+                }
+            }
+        });
+        ui.small(tr("game_speed_note"));
         ui.label(tr("screen_mode"));
         ui.horizontal(|ui| {
             for (value, key) in [("fullscreen", "mode_fullscreen"), ("windowed", "mode_windowed")] {
@@ -239,7 +252,10 @@ impl Launcher {
         let width = 430.0f32.min(screen.width() - 24.0).max(240.0);
         // The panel leaves room for the buttons of the launcher, that sit
         // in the corner on the right.
-        let height = (screen.height() - 140.0).min(760.0).max(240.0);
+        // The panel is tall enough to show the sections of the options:
+        // the words of the game are long, and the section of the sound
+        // has to be there without scrolling.
+        let height = (screen.height() - 112.0).min(760.0).max(240.0);
         let panel = egui::Rect::from_center_size(screen.center(), egui::vec2(width, height));
         let painter = ctx.layer_painter(egui::LayerId::new(
             egui::Order::Middle,

@@ -59,7 +59,7 @@ fn main() {
         }
         if folder.is_none() {
             folder = Some(PathBuf::from(arg));
-        } else if language.is_none() {
+        } else if language.is_none() && is_ui_language(arg) {
             language = Some(arg.clone());
         }
     }
@@ -264,6 +264,15 @@ fn prepare_step(
     Ok(())
 }
 
+/// The language of the words of the launcher: "en" or "it".
+///
+/// A second word on the command line is the language only when it is
+/// one of these: a path of the game that was not put in quotes has
+/// spaces in it, and those spaces are not a language.
+fn is_ui_language(arg: &str) -> bool {
+    matches!(arg.trim().to_lowercase().as_str(), "en" | "it")
+}
+
 fn print_help() {
     println!(
         "s3-launcher [command] [game folder] [language]
@@ -375,6 +384,7 @@ fn start(
         .env("RECOMP_DATA_DIR", data_dir)
         .env("TRIVARDA_GAME_LANGUAGE", &settings.game_language)
         .env("TRIVARDA_GAME_RESOLUTION", &settings.game_resolution)
+        .env("TRIVARDA_GAME_SPEED", &settings.game_speed.to_string())
         .env("RECOMP_AUDIO_VOLUME", settings.effective_audio_volume().to_string())
         .status()
         .map_err(|error| error.to_string())?;
@@ -382,4 +392,23 @@ fn start(
         return Err(format!("the translated game stopped with {status}"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_language_is_taken_for_the_language() {
+        // The launcher speaks English and Italian: nothing else is a
+        // language of it.
+        assert!(is_ui_language("en"));
+        assert!(is_ui_language("it"));
+        assert!(is_ui_language("IT"));
+        // A path of the game that was not put in quotes has spaces in
+        // it: those spaces are not a language, and the settings of the
+        // player keep the language they had.
+        assert!(!is_ui_language("Galaxy\\Games\\Settlers 3 Ultimate"));
+        assert!(!is_ui_language(""));
+    }
 }

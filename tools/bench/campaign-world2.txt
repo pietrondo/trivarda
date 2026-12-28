@@ -1,0 +1,15 @@
+timeout 220s
+wait 2f
+wait 350ms
+click 150 71
+wait 3s
+click 295 460
+wait 4s
+screenshot briefing
+click 722 561
+wait 6s
+screenshot world-6s
+wait 10s
+screenshot world-16s
+wait 15s
+screenshot world-31s

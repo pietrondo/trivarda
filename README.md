@@ -61,6 +61,13 @@ work.
 
 The launcher says the same thing in the panel "What is new in this release".
 
+- The game speaks the language you chose: the menu, the briefings of the
+  missions and the texts of the tutorial are in Italian when you ask for
+  Italian.
+- The words of the menu do not stay on the screens that come after: the
+  menu is not painted over the world of the game any more.
+- The launcher has a new option, the speed of the game: one time, two
+  times, up to five.
 - The wide screen of 16:9 runs without a crash: the screen is 1280x720. The
   world of the game is still 4:3, with the black bar on the side.
 - The game comes out of the installer of GOG without installing anything:
@@ -69,18 +76,18 @@ The launcher says the same thing in the panel "What is new in this release".
 - The option "Bigger pictures" makes the pictures of your copy twice as
   big. The game draws them at the size of its own, so the land can look
   wrong: it is off by default.
-- Still open: the texts of the game in the chosen language, the battle at
-  the enemy Guard Tower and the first objective of the scenarios.
+- Still open: the battle at the enemy Guard Tower and the first objective
+  of the scenarios.
 
 ## Status
 
-The current release is 0.1.14; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.15; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 23 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 273 tests: 45 of the launcher, 27 of the recompiler, 200
+workspace has 283 tests: 48 of the launcher, 27 of the recompiler, 207
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:

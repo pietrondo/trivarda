@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.1.15, 28 December 2026
 
+- The game speaks the language the player chose. The game of the copy of
+  GOG keeps the texts of every language in the same file of the pictures,
+  and always takes the block of the language of its own build: the
+  runtime now points the rows of every block to the texts of the language
+  the player chose (crates/s3-runtime/src/gfx_text.rs). The menu, the
+  briefing of the mission and the texts of the tutorial are in Italian
+  when the player asks for Italian, and stay in English when the player
+  asks for English.
 - The words of the menu do not stay on the screens that come after. The
   game writes its words in the place it draws in and copies that place
   on the screen: the words travel with the copy, and the words that were
@@ -9,9 +17,23 @@
   words were cleared only when the game painted the screen itself from
   scratch, and the game paints its own place instead: the menu stayed on
   the screen of the game. The bench of the menu writes the words of the
-  screen in `overlay.txt`: after the click on "Load Game" only the three
-  words of the new window are left ("Saved Games", "Campaigns",
-  "Cancel"), and the world of the tutorial has none.
+  screen in `overlay.txt`: after the click on "Campagna" only the three
+  words of the screen of the races are left ("Romans", "Egyptians",
+  "Asians"), the briefing of the mission has only "Annulla" and "OK",
+  and the world of the tutorial has none.
+- The launcher has a new option, the speed of the game: one time, two
+  times, up to five. The game counts the minutes of its clock from the
+  time the multimedia timer gives it, and the runtime gives it that time
+  as many times faster as the player asks: the minutes of the game come
+  sooner, and nothing of the game of 1999 is changed. The choice is read
+  when the game starts.
+- The panel of the options shows the speed of the game on the same line
+  of its name, so that every section of the options is there without
+  scrolling: the words of the game are long, and the section of the
+  sound had gone under the edge of the panel.
+- The launcher does not take a path of the game for the language of its
+  words any more: a path that was not put in quotes has spaces in it, and
+  the spaces were written in the settings of the player.
 - The bench paints the words of the game as the game of 1998 did, and
   writes them in the folder of the run: the bench sees the words of the
   screen, like the launcher does.

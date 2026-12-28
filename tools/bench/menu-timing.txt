@@ -1,0 +1,8 @@
+timeout 120s
+wait 2f
+wait 3s
+screenshot m1-after-3s
+wait 3s
+screenshot m2-after-6s
+wait 4s
+screenshot m3-after-10s

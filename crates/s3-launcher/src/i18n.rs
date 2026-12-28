@@ -101,8 +101,14 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("game_resolution", "Resolution of the game", "Risoluzione del gioco"),
     (
         "game_resolution_note",
-        "Set before launching: the game reads the resolution when it starts. With F1 the game changes the mode by itself and the launcher follows the picture; the choice above is for the next start.",
-        "Da impostare prima di giocare: il gioco legge la risoluzione quando parte. Con l'F1 il gioco cambia la modalità da solo e il launcher segue il quadro; la scelta qui sopra vale per la prossima partenza.",
+        "Set before launching: the game reads the resolution when it starts. With F1 the game changes the mode by itself.",
+        "Da impostare prima di giocare: il gioco legge la risoluzione quando parte. Con l'F1 il gioco cambia la modalità da solo.",
+    ),
+    ("game_speed", "Speed of the game", "Velocità del gioco"),
+    (
+        "game_speed_note",
+        "Set before the next start.",
+        "Da impostare prima della prossima partenza.",
     ),
     ("resolution_auto", "Automatic", "Automatica"),
     ("resolution_640x480", "640x480", "640x480"),

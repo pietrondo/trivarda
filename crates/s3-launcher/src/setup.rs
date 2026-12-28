@@ -50,6 +50,7 @@ const RUNTIME_FILES: &[(&str, &str)] = &[
     ("font.rs", include_str!("../../s3-runtime/src/font.rs")),
     ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
     ("frame_shm.rs", include_str!("../../s3-runtime/src/frame_shm.rs")),
+    ("gfx_text.rs", include_str!("../../s3-runtime/src/gfx_text.rs")),
     ("history.rs", include_str!("../../s3-runtime/src/history.rs")),
     ("memory.rs", include_str!("../../s3-runtime/src/memory.rs")),
     ("music_worker.rs", include_str!("../../s3-runtime/src/music_worker.rs")),

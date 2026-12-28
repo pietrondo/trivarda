@@ -77,6 +77,21 @@ pub(super) fn current_directory(_cpu: &mut Cpu) -> String {
     }
 }
 
+/// The time of the game, in milliseconds.
+///
+/// The game counts the minutes of its clock from the time the multimedia
+/// timer gives it: the clock of the game goes faster when the player asks
+/// for a faster game, because the minutes of the game come sooner.
+pub(crate) fn game_time() -> u32 {
+    game_time_at(tick_count(), crate::game_speed())
+}
+
+/// The time of the game, when the time of the machine is `now` and the
+/// player asks for a game `speed` times faster.
+pub(crate) fn game_time_at(now: u32, speed: u32) -> u32 {
+    now.wrapping_mul(speed)
+}
+
 pub(crate) fn tick_count() -> u32 {
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -131,6 +146,16 @@ mod tests {
     fn civil_dates_are_right() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(19_000), (2022, 1, 8));
+    }
+
+    #[test]
+    fn the_time_of_the_game_goes_as_fast_as_the_player_asks() {
+        // One time is the time of the game of 1999.
+        assert_eq!(game_time_at(1_000, 1), 1_000);
+        assert_eq!(game_time_at(1_000, 5), 5_000);
+        // The minutes of the game come sooner: the difference of two
+        // times grows with the speed.
+        assert_eq!(game_time_at(2_000, 5) - game_time_at(1_000, 5), 5_000);
     }
 
 }

@@ -1,0 +1,11 @@
+timeout 200s
+wait 2f
+wait 350ms
+click 150 71
+wait 3s
+screenshot races
+click 295 460
+wait 4s
+screenshot campaign-list
+wait 4s
+screenshot campaign-list2

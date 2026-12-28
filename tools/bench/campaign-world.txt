@@ -1,0 +1,15 @@
+timeout 180s
+wait 2f
+wait 350ms
+screenshot menu
+move 295 460
+wait 400ms
+mouse_down 295 460
+wait 250ms
+mouse_up 295 460
+wait 3s
+screenshot camp
+wait 5s
+screenshot camp-later
+wait 10s
+screenshot camp-late

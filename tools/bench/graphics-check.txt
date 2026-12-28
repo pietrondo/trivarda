@@ -1,0 +1,38 @@
+# A walk through every screen of the game, to look at the pictures
+# with the eye: the menu, the list of the saved games, the screen of the
+# races, the briefing of the mission and the world with its panel.
+timeout 240s
+wait 2f
+wait 350ms
+screenshot g01-menu
+click 166 355
+wait 3s
+screenshot g02-load-game
+click 713 561
+wait 3s
+screenshot g03-back-to-menu
+click 150 71
+wait 3s
+screenshot g04-races
+click 295 460
+wait 4s
+screenshot g05-briefing
+click 722 561
+wait 8s
+screenshot g06-world-8s
+wait 12s
+screenshot g07-world-20s
+move 370 160
+wait 400ms
+mouse_down 370 160
+wait 200ms
+mouse_up 370 160
+wait 2s
+screenshot g08-building-selected
+move 355 335
+wait 400ms
+mouse_down 355 335
+wait 200ms
+mouse_up 355 335
+wait 2s
+screenshot g09-soldier-selected

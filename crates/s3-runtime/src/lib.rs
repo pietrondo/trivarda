@@ -25,6 +25,7 @@ pub mod font;
 #[cfg(windows)]
 mod font_gdi;
 mod font_bitmap;
+pub mod gfx_text;
 pub mod fpu;
 pub mod frame_shm;
 pub mod music;
@@ -114,6 +115,21 @@ pub fn game_language() -> &'static str {
     LANGUAGE.get_or_init(|| {
         let asked = std::env::var("TRIVARDA_GAME_LANGUAGE").unwrap_or_default();
         crate::registry::language_code(&asked).to_string()
+    })
+}
+
+/// How fast the time of the game goes, as the launcher asked for it.
+///
+/// The launcher gives it with TRIVARDA_GAME_SPEED; without it the time
+/// goes as it goes in the game of 1999: once.
+pub fn game_speed() -> u32 {
+    static SPEED: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *SPEED.get_or_init(|| {
+        std::env::var("TRIVARDA_GAME_SPEED")
+            .ok()
+            .and_then(|asked| asked.trim().parse::<u32>().ok())
+            .map(|speed| speed.clamp(1, 5))
+            .unwrap_or(1)
     })
 }
 

@@ -3494,7 +3494,38 @@ that is not translated: the report of the last run says `not translated:
      with the eye, and the original art of 1998 has a mark of two pixels
      (the offsets 582490, 582580 and 582670) that the guest never asks
      for in our run, so our mark is of 4x4 white pixels.
-127. The words of the old screen, on the way to the release 0.1.15: they
+127. The language of the texts, on the release 0.1.15: the game
+     speaks the language the player chose.
+     The game of the copy of GOG keeps the texts of every language in
+     the same file of the pictures, and always takes the block of the
+     language of its own build: the registry is read, but the block
+     that is drawn is the English one.
+     The fix is in the file the game maps: the runtime points the rows
+     of every block to the texts of the language the player chose
+     (crates/s3-runtime/src/gfx_text.rs), and the file the guest reads
+     is the one of that language.
+     The proof is the bench of the campaign (tools/bench/campaign-words.txt):
+     the briefing of "I PRIMI PASSI" is in Italian ("NOME MISSIONE",
+     "CONDIZIONE DI VITTORIA", "Annulla" e "OK") e il tutorial scrive
+     "Salute eletto! Benvenuto al tutorial di Settlers III".
+     What is not verified: the text of the diario del tutorial is cut
+     after some words, but the game cuts it in every language at the
+     same place (about five hundred bytes from the beginning of the
+     text): it is the buffer of the game, not the runtime.
+128. The speed of the game, on the release 0.1.15: one time, two
+     times, up to five.
+     The guest counts the minutes of its clock from the time the
+     multimedia timer gives it (the function FUN_005ff700 of S3.EXE:
+     it takes the difference with the last time and compares it with
+     60000), so the runtime gives it that time as many times faster as
+     the player asks (crates/s3-runtime/src/win32_trace.rs).
+     Nothing of the game of 1999 is changed: the minutes of the game
+     come sooner and nothing else moves.
+     What is not verified: the "jump of one minute" that a player on
+     Reddit asks about was not found; the guest clock was read, the
+     registry was read (the game asks only the values it knows, there
+     is no value of the speed), and the runtime has no logic of a jump.
+129. The words of the old screen, on the release 0.1.15: they
      do not stay on the screens that come after any more.
      The game does not draw its words on the surface of the screen: it
      draws them in a place of its own and copies that place on the

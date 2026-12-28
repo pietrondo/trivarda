@@ -138,6 +138,50 @@ use super::*;
 
 
     #[test]
+    fn the_words_of_the_game_are_gone_with_the_pixels_the_game_writes() {
+        // The game draws the world writing in the place it locks: the
+        // words that were on those pixels are gone with them.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        crate::register_symbol("surface:0", 0x7FFF_0010);
+        let object = create_surface_of(&mut cpu, 0x200);
+        let surface = cpu.ddraw.surfaces.first().unwrap().clone();
+        cpu.ddraw.push_word(
+            surface.address,
+            OverlayText {
+                x: 10,
+                y: 20,
+                height: 12,
+                colour: 0x00FF_FFFF,
+                text: "Ciao".to_string(),
+            },
+        );
+        // The game locks the place it writes in.
+        let rect = cpu.mem.alloc(16);
+        cpu.mem.write_u32(rect + 8, 100);
+        cpu.mem.write_u32(rect + 12, 100);
+        let desc = cpu.mem.alloc(108);
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        for value in [0, 0, desc, rect, object] {
+            cpu.push_u32(value);
+        }
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 25), 0x0040_0001);
+        assert_eq!(cpu.ddraw.screen_words().len(), 1);
+        // The word is still there: the game has not written yet.
+        // When it lets the place go, it has written, and the word is
+        // gone with the pixels it was on.
+        cpu.sr(Reg::Esp, 0x0050_0000);
+        cpu.push_u32(object);
+        cpu.push_u32(0x0040_0001);
+        assert_eq!(surface_method(&mut cpu, 32), 0x0040_0001);
+        assert!(
+            cpu.ddraw.screen_words().is_empty(),
+            "the words are gone with the pixels the game writes"
+        );
+    }
+
+
+    #[test]
     fn the_surface_answers_where_the_object_is_when_the_game_asks_for_its_interface() {
         // The game asks the surface for another interface and reads the
         // answer where it asked for it: with an empty answer it took the

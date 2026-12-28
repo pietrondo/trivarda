@@ -76,6 +76,11 @@ pub struct Ddraw {
     pub fonts: BTreeMap<u32, crate::font::Font>,
     /// The button of the launcher, drawn by the guest with the font of the game.
     pub launcher_button: Option<LauncherButton>,
+    /// The place the guest locked to write in it: the address of the
+    /// surface, the left, the top, the right and the bottom of the place.
+    /// The words that were on those pixels are gone when the guest lets
+    /// the place go.
+    pub locked: Option<(u32, u32, u32, u32, u32)>,
     // Known DIB handles; None denotes a bitmap outside our text-mask scope.
     pub(crate) dibs: BTreeMap<u32, Option<MonoDib>>,
     pub(crate) memory_dcs: BTreeMap<u32, MemoryDc>,
@@ -161,6 +166,7 @@ impl Ddraw {
             bk_colour: 0,
             fonts: BTreeMap::new(),
             launcher_button: None,
+            locked: None,
             dibs: BTreeMap::new(),
             memory_dcs: BTreeMap::new(),
             next_memory_dc: 0x8000_4000,

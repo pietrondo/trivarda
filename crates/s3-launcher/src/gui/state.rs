@@ -266,6 +266,7 @@ impl Launcher {
             .env("RECOMP_DATA_DIR", &self.data_dir)
             .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
             .env("TRIVARDA_GAME_RESOLUTION", &self.settings.game_resolution)
+            .env("TRIVARDA_GAME_SPEED", self.settings.game_speed.to_string())
             .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

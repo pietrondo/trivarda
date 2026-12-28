@@ -294,6 +294,9 @@ pub(super) fn lock(cpu: &mut Cpu) -> u32 {
     let mut address = surface.address;
     let mut width = surface.width;
     let mut height = surface.height;
+    // The place the guest is given to write in: the whole surface when
+    // it does not name one.
+    let mut place = (0u32, 0u32, surface.width, surface.height);
     if let Some((left, top, right, bottom)) = rect {
         let clamped_left = left.min(surface.width);
         let clamped_top = top.min(surface.height);
@@ -303,7 +306,17 @@ pub(super) fn lock(cpu: &mut Cpu) -> u32 {
         address = surface.address + clamped_top * surface.pitch + clamped_left * bytes;
         width = clamped_right - clamped_left;
         height = clamped_bottom - clamped_top;
+        place = (clamped_left, clamped_top, clamped_right, clamped_bottom);
     }
+    if crate::win32::trace_wanted("surface", "lock") {
+        eprintln!(
+            "lock surface {} {}x{} place {place:?} primary {}",
+            surface.address, surface.width, surface.height, surface.primary
+        );
+    }
+    // The guest writes in the place it locks: the words that were on
+    // those pixels are gone with them, when the guest lets the place go.
+    cpu.ddraw.locked = Some((surface.address, place.0, place.1, place.2, place.3));
     let desc = args[2];
     if desc != 0 {
         write_desc(
@@ -323,8 +336,26 @@ pub(super) fn lock(cpu: &mut Cpu) -> u32 {
 }
 
 /// The game is done with the place to draw.
+///
+/// The game has written in the place it locked: the words that were on
+/// those pixels are gone with them. Only the words of the screen matter:
+/// the launcher paints them, and the words of the other surfaces come
+/// back with the copy of their surface on the screen.
 pub(super) fn unlock(cpu: &mut Cpu) -> u32 {
     let (_, continuation) = pop_frame(cpu, 2);
+    if let Some((address, left, top, right, bottom)) = cpu.ddraw.locked.take() {
+        if let Some(surface) = cpu
+            .ddraw
+            .surfaces
+            .iter()
+            .find(|surface| surface.address == address)
+            .cloned()
+        {
+            if surface.primary {
+                erase_words(cpu, &surface, Some((left, top, right, bottom)));
+            }
+        }
+    }
     finish(cpu, S_OK, continuation)
 }
 

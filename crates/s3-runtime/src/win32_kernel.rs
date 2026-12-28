@@ -5,7 +5,10 @@ use super::*;
 
 pub(super) fn dispatch_kernel(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], _stack: u32) -> u32 {
     match (dll, name) {
-        ("kernel32.dll", "GetTickCount") | ("_inmm.dll", "timeGetTime") => tick_count(),
+        ("kernel32.dll", "GetTickCount") => tick_count(),
+        // The time of the multimedia timer is the time of the game: the
+        // game counts its minutes from it.
+        ("_inmm.dll", "timeGetTime") => game_time(),
         ("kernel32.dll", "GetVersion") => 0x0000_0a28,
         ("kernel32.dll", "GetModuleHandleA") => module_handle(cpu, args[0]),
         ("kernel32.dll", "GetCommandLineA") => {

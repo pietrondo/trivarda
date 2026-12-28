@@ -14,6 +14,13 @@ pub(super) fn blt(cpu: &mut Cpu) -> u32 {
     let fx = args[5];
     if let Some(target) = target {
         let target_rect = read_rect(cpu, args[1]);
+        if crate::win32::trace_wanted("surface", "blt") {
+            eprintln!(
+                "blt on the screen {} rect {target_rect:?} source {}",
+                target.primary,
+                source.is_some()
+            );
+        }
         // True when the game paints the rectangle of the target, false
         // when it copies the pixels of another surface there.
         let mut painted = false;

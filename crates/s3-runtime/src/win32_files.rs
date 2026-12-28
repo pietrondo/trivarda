@@ -147,7 +147,7 @@ pub(super) fn map_view_of_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
         Some(handle) => *handle,
         None => return 0,
     };
-    let data = cpu
+    let mut data = cpu
         .with_file(handle, |file, _| {
             let mut data = Vec::new();
             let _ = file.read_to_end(&mut data);
@@ -157,6 +157,12 @@ pub(super) fn map_view_of_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     if data.is_empty() {
         return 0;
     }
+    // The game takes the texts of the language of its own build: the
+    // runtime gives it the ones of the language the player chose.
+    crate::gfx_text::translate(
+        &mut data,
+        crate::registry::language_block(crate::game_language()),
+    );
     let address = allocate(cpu, data.len() as u32, "MapViewOfFile");
     cpu.mem.write_bytes(address, &data);
     address
