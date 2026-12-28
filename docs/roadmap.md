@@ -3555,3 +3555,19 @@ that is not translated: the report of the last run says `not translated:
      on "Load Game" the new window has only its own words ("Saved
      Games", "Campaigns", "Cancel") and the button of the launcher is
      still there.
+130. The words of the game take the place the game gave them, after
+     the release 0.1.15.
+     The guest draws its words with the font of 1998: GDI answers with
+     the raster "MS Sans Serif", whose letters are narrow. The launcher
+     draws the same words with a TrueType face of the system (the
+     "Microsoft Sans Serif" of the fonts of Windows), whose letters are
+     wider: the words of the menu came out a third too wide and in a
+     face of today (measured on the window of the launcher: 176 pixels
+     for "Mission CD Campaign", against the 103 pixels that the game
+     draws for the same word).
+     Now the guest writes the width of every word with it
+     (crates/s3-runtime/src/ddraw_text.rs) and the launcher measures
+     the word in its own face and gives it the size that keeps the
+     place of the game (crates/s3-launcher/src/game_menu.rs). The words
+     of an old run have no width: they keep the size of the font of the
+     game.

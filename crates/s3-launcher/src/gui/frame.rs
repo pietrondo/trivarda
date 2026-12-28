@@ -19,26 +19,43 @@ pub(super) fn input_path(data_dir: &Path) -> PathBuf {
 /// paints them at the size of the window, where the font is sharp.
 pub(super) fn read_overlay(
     data_dir: &Path,
-) -> Vec<(i32, i32, i32, egui::Color32, String)> {
+) -> Vec<(i32, i32, i32, u32, egui::Color32, String)> {
     let Ok(text) = std::fs::read_to_string(data_dir.join("overlay.txt")) else {
         return Vec::new();
     };
     text.lines()
         .filter_map(|line| {
-            let mut parts = line.splitn(7, ' ');
-            let x = parts.next()?.parse::<i32>().ok()?;
-            let y = parts.next()?.parse::<i32>().ok()?;
-            let height = parts.next()?.parse::<i32>().ok()?;
-            let red = parts.next()?.parse::<u8>().ok()?;
-            let green = parts.next()?.parse::<u8>().ok()?;
-            let blue = parts.next()?.parse::<u8>().ok()?;
-            let word = parts.next()?.to_string();
+            let fields: Vec<&str> = line.splitn(8, ' ').collect();
+            if fields.len() < 7 {
+                return None;
+            }
+            // The width of the word came with the words of the game: the
+            // words of an old run have none, and keep the size of the
+            // font of the game.
+            let (width, red, green, blue, word) = if fields.len() == 8 {
+                (
+                    fields[3].parse::<u32>().ok()?,
+                    fields[4],
+                    fields[5],
+                    fields[6],
+                    fields[7],
+                )
+            } else {
+                (0, fields[3], fields[4], fields[5], fields[6])
+            };
+            let x = fields[0].parse::<i32>().ok()?;
+            let y = fields[1].parse::<i32>().ok()?;
+            let height = fields[2].parse::<i32>().ok()?;
+            let red = red.parse::<u8>().ok()?;
+            let green = green.parse::<u8>().ok()?;
+            let blue = blue.parse::<u8>().ok()?;
             Some((
                 x,
                 y,
                 height,
+                width,
                 egui::Color32::from_rgb(red, green, blue),
-                word,
+                word.to_string(),
             ))
         })
         .collect()

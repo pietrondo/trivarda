@@ -247,7 +247,13 @@ impl Launcher {
                     // in the picture of the game it is a block of pixels.
                     let across = rect.width() / dimensions.0 as f32;
                     let down = rect.height() / dimensions.1 as f32;
-                    for (x, y, height, colour, word) in &game.overlay {
+                    for (x, y, height, width, colour, word) in &game.overlay {
+                        let size = game_menu::overlay_size(
+                            &ui.painter(),
+                            word,
+                            *width as f32 * across,
+                            *height as f32 * down,
+                        );
                         ui.painter().text(
                             egui::pos2(
                                 rect.min.x + *x as f32 * across,
@@ -255,7 +261,7 @@ impl Launcher {
                             ),
                             egui::Align2::LEFT_TOP,
                             word.clone(),
-                            game_menu::font_id(*height as f32 * down),
+                            game_menu::font_id(size),
                             *colour,
                         );
                     }

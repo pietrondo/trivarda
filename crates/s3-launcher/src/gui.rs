@@ -57,7 +57,7 @@ struct Game {
     button_sent: Option<String>,
     /// The words of the game, painted by the launcher at the size of the
     /// window: the guest writes them down instead of painting them.
-    overlay: Vec<(i32, i32, i32, egui::Color32, String)>,
+    overlay: Vec<(i32, i32, i32, u32, egui::Color32, String)>,
     /// When the game was started, to catch the game that never draws.
     started: std::time::Instant,
     /// True when the launcher already said the game draws nothing.

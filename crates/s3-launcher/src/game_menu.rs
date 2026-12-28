@@ -57,6 +57,41 @@ pub fn font_id(size: f32) -> egui::FontId {
     }
 }
 
+/// The size of a word of the game, in the window.
+///
+/// The guest draws its words with the font of 1998, a raster of the
+/// system; the launcher draws them with a TrueType face, whose letters
+/// are wider. The size is the one that gives the word the place the
+/// game gave it, so the menu of the game keeps its look.
+pub fn overlay_size(painter: &egui::Painter, text: &str, wanted: f32, fallback: f32) -> f32 {
+    const REFERENCE: f32 = 100.0;
+    if wanted <= 0.0 {
+        return fallback.max(8.0);
+    }
+    let width_at = |size: f32| {
+        painter
+            .layout_no_wrap(text.to_string(), font_id(size), egui::Color32::WHITE)
+            .rect
+            .width()
+    };
+    let reference = width_at(REFERENCE);
+    if reference <= 0.0 {
+        return fallback.max(8.0);
+    }
+    let estimate = REFERENCE * wanted / reference;
+    // The atlas of the font keeps the letters in a whole pixel: the
+    // sizes around the estimate are tried, and the one whose word is
+    // the closest to the place of the game is kept.
+    let mut best = (estimate, (width_at(estimate) - wanted).abs());
+    for size in [estimate.floor(), estimate.ceil()] {
+        let error = (width_at(size) - wanted).abs();
+        if error < best.1 {
+            best = (size, error);
+        }
+    }
+    best.0.clamp(4.0, 400.0)
+}
+
 /// The colours of the launcher when the game is on the screen.
 ///
 /// The window of the launcher wears the colours of the menu of the game:
@@ -476,6 +511,29 @@ mod tests {
         let on = place(slot, picture, (800, 600));
         assert_eq!(on.min, egui::pos2(90.0, 390.0));
         assert_eq!(on.size(), egui::vec2(172.0, 32.0));
+    }
+
+    #[test]
+    fn the_words_of_the_game_take_the_place_the_game_gave_them() {
+        // The guest draws its words with the font of 1998; the launcher
+        // draws them with a face whose letters are wider: the size must
+        // give the word the place of the game.
+        let ctx = egui::Context::default();
+        ctx.run(egui::RawInput::default(), |ctx| {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            let size = overlay_size(&painter, "Campaign", 100.0, 15.0);
+            let width = painter
+                .layout_no_wrap("Campaign".to_string(), font_id(size), egui::Color32::WHITE)
+                .rect
+                .width();
+            assert!(
+                (width - 100.0).abs() < 3.0,
+                "the word takes its place: {width} for {size}"
+            );
+            // A word of an old run has no width: the size of the font of
+            // the game is used.
+            assert_eq!(overlay_size(&painter, "Campaign", 0.0, 15.0), 15.0);
+        });
     }
 
     #[test]

@@ -15,6 +15,9 @@ pub struct OverlayText {
     pub y: i32,
     /// The height of the font of the game, in the pixels of the game.
     pub height: i32,
+    /// The width of the word, in the pixels of the game: the launcher
+    /// takes it, so that its word takes the same place.
+    pub width: u32,
     /// The colour of the ink, in the order of Windows.
     pub colour: u32,
     /// The word.
@@ -29,8 +32,8 @@ pub fn overlay_text(cpu: &Cpu) -> String {
         let green = (word.colour >> 8) & 0xFF;
         let blue = (word.colour >> 16) & 0xFF;
         text.push_str(&format!(
-            "{} {} {} {} {} {} {}\n",
-            word.x, word.y, word.height, red, green, blue, word.text
+            "{} {} {} {} {} {} {} {}\n",
+            word.x, word.y, word.height, word.width, red, green, blue, word.text
         ));
     }
     text
@@ -64,6 +67,7 @@ pub fn draw_text(cpu: &mut Cpu, x: i32, y: i32, text: &str) {
             x,
             y,
             height: font.height,
+            width: crate::font::extent(text, &font).0,
             colour,
             text: text.to_string(),
         });
@@ -348,6 +352,13 @@ mod tests {
             "the word that the mouse moves is one word"
         );
         assert_eq!(cpu.ddraw.screen_words()[0].text, "Ciao");
+        // The launcher needs the width of the word: its face is not the
+        // face of the game, and the word must keep its place.
+        let font = cpu.ddraw.font_of(cpu.ddraw.text_font);
+        assert_eq!(
+            cpu.ddraw.screen_words()[0].width,
+            crate::font::extent("Ciao", &font).0
+        );
         dump_picture(&mut cpu);
         assert_eq!(
             cpu.ddraw.screen_words().len(),

@@ -461,6 +461,7 @@ pub(crate) fn draw_launcher_button(cpu: &mut Cpu) {
             x,
             y,
             height: font.height,
+            width: mask.width,
             colour,
             text: button.text.clone(),
         });

@@ -89,6 +89,7 @@ pub(super) fn carry_words(
         word.x = (tl as i64 + (word.x as i64 - sl as i64) * wide / from_wide) as i32;
         word.y = (tt as i64 + (word.y as i64 - st as i64) * tall / from_tall) as i32;
         word.height = (word.height as i64 * tall / from_tall) as i32;
+        word.width = (word.width as i64 * wide / from_wide) as u32;
         words.push(word);
     }
 }
@@ -103,6 +104,7 @@ mod tests {
             x,
             y,
             height: 12,
+            width: 30,
             colour: 0x00FF_FFFF,
             text: text.to_string(),
         }

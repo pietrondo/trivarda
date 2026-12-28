@@ -151,6 +151,7 @@ use super::*;
                 x: 10,
                 y: 20,
                 height: 12,
+                width: 30,
                 colour: 0x00FF_FFFF,
                 text: "Ciao".to_string(),
             },

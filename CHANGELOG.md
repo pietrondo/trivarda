@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The words of the game take the place the game gave them. The guest
+  draws its words with the font of 1998, a raster of the system; the
+  launcher draws them with a TrueType face of the system, whose letters
+  are wider: the words of the menu came out a third too wide and in a
+  face of today. The guest writes the width of every word with it
+  (crates/s3-runtime/src/ddraw_text.rs) and the launcher gives the word
+  the size that keeps its place (crates/s3-launcher/src/game_menu.rs).
+
 ## 0.1.15, 28 December 2026
 
 - The game speaks the language the player chose. The game of the copy of
