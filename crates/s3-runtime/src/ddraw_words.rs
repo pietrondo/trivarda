@@ -64,9 +64,9 @@ pub(super) fn carry_words(
 ) {
     let (sl, st, sr, sb) = source_rect.unwrap_or((0, 0, source.width, source.height));
     let (tl, tt, tr, tb) = target_rect.unwrap_or((0, 0, target.width, target.height));
-    let mut moving: Vec<OverlayText> = Vec::new();
+    let mut travelling: Vec<OverlayText> = Vec::new();
     if let Some(words) = cpu.ddraw.words.get(&source.address) {
-        moving = words
+        travelling = words
             .iter()
             .filter(|word| {
                 let x = word.x as u32;
@@ -77,7 +77,7 @@ pub(super) fn carry_words(
             .collect();
     }
     erase_words(cpu, target, target_rect);
-    if moving.is_empty() {
+    if travelling.is_empty() {
         return;
     }
     let wide = (tr - tl) as i64;
@@ -85,7 +85,7 @@ pub(super) fn carry_words(
     let from_wide = (sr - sl).max(1) as i64;
     let from_tall = (sb - st).max(1) as i64;
     let words = cpu.ddraw.words.entry(target.address).or_default();
-    for mut word in moving {
+    for mut word in travelling {
         word.x = (tl as i64 + (word.x as i64 - sl as i64) * wide / from_wide) as i32;
         word.y = (tt as i64 + (word.y as i64 - st as i64) * tall / from_tall) as i32;
         word.height = (word.height as i64 * tall / from_tall) as i32;
