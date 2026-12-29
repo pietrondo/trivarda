@@ -32,8 +32,11 @@ the machine, because GOG installs the game wherever the player made it.
 ## The languages
 
 GOG sells the English, the German and the Polish texts of the game, each
-in its own installer. A copy therefore carries one language. The launcher
-reads the language from the GOG information file of the copy.
+in its own installer. The launcher reads the language from the GOG
+information file of the copy and writes it in its settings. The files of
+the pictures hold the texts of every language in one table, so the game
+can speak another language than the copy: the runtime gives it the block
+of the language the player chose (`docs/languages.md`).
 
 ## The files of a copy
 
