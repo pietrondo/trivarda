@@ -267,10 +267,8 @@ Do not publish local paths, private logs, or files from the original game.
 - The game speaks the language you choose in the settings
   (`game_language`: English, German, French, Italian, Spanish or Polish):
   the menu, the briefings of the missions and the texts of the tutorial.
-  The texts of every language live in the same file of the pictures of the
-  copy, so the language of the game is a choice and not a property of the
-  copy. The game follows the language of the launcher
-  (`game_language_follows`); the options can give the game another one.
+  The game follows the language of the launcher by default
+  (`game_language_follows`), and the options can give the game another one.
   `docs/languages.md` says the scope.
 
 ## Quick start
