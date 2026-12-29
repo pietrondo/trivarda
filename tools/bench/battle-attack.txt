@@ -10,51 +10,106 @@
 # What the save holds:
 # - the camera is on the enemy camp, north of the map, and the Guard Tower
 #   of the enemy is drawn from (345,112) to (420,225);
-# - the ground around the tower is explored, so the order of the attack can
-#   be given on it;
-# - the colony is south of the camp: the click on the minimap at (119,93)
-#   puts the camera on it, the click at (108,32) puts it back on the camp;
-# - the Guard Tower of the colony is drawn from (243,245) to (315,355): the
-#   soldier in its window at (267,327) opens the panel of the tower, whose
-#   garrison is 2 Swordsmen, 3 Bowmen and 2 Spearmen.
-# The open step is the selection of the soldiers of the colony: the rubber
-# band of the bench opens the panel of a building when it starts on one.
+# - the click on the minimap at (119,93) puts the camera on the colony, the
+#   click at (108,32) puts it back on the camp;
+# - the colony has two Guard Towers at (267,327) and (245,400), selected
+#   by a click; the panel counts 2, 3, 2 are the soldiers of the tower and
+#   Maximum Garrison (21,381) / Minimum Garrison (21,417) plus the plus and
+#   minus buttons of the three weapons move soldiers in and out;
+# - a rubber band selects soldiers only when it starts on grass: from
+#   (500,310) to (140,470) it selects the released bowmen (panel Strength
+#   67 %, two bowmen, Hold Position);
+# - the selection stays after the minimap click to the camp: the right
+#   click on the enemy Guard Tower at (380,160) sends them north, where
+#   they march and fight the Egyptian soldiers.
+# Two bowmen are not enough against the six defenders: the open step is
+# releasing the whole garrison of the towers so that the army is big enough.
 timeout 900s
 wait 2f
 wait 350ms
 # Load Game from the main menu, then the slot 1 of the saves.
 click 166 355
 wait 3s
-screenshot load-list
 click 400 124
-wait 25s
-screenshot reloaded
+wait 22s
 # The colony.
 move 119 93
 wait 200ms
 mouse_down 119 93
 wait 150ms
 mouse_up 119 93
-wait 6s
+wait 5s
 screenshot colony
-# The Guard Tower of the colony and its garrison.
+# The upper Guard Tower: Maximum Garrison, then Minimum Garrison.
 click 267 327
 wait 2s
-screenshot tower
-# The enemy camp.
+move 21 381
+wait 250ms
+mouse_down 21 381
+wait 300ms
+mouse_up 21 381
+wait 4s
+move 21 417
+wait 250ms
+mouse_down 21 417
+wait 300ms
+mouse_up 21 417
+wait 8s
+# The lower Guard Tower: the same.
+click 245 400
+wait 2s
+move 21 381
+wait 250ms
+mouse_down 21 381
+wait 300ms
+mouse_up 21 381
+wait 4s
+move 21 417
+wait 250ms
+mouse_down 21 417
+wait 300ms
+mouse_up 21 417
+wait 8s
+# Select the released bowmen from the grass.
+drag 500 310 140 470 left 8
+wait 1500ms
+screenshot selected
+# The enemy camp and the order of the attack on its Guard Tower.
 move 108 32
 wait 200ms
 mouse_down 108 32
 wait 150ms
 mouse_up 108 32
-wait 6s
+wait 2s
 screenshot north
-# The order of the attack on the enemy Guard Tower.
-click 390 150 right
-wait 30s
+click 380 160 right
+wait 4s
+click 380 160 right
+wait 4s
+click 380 160 right
+wait 8s
 screenshot attack1
-click 390 150 right
-wait 30s
+wait 12s
 screenshot attack2
-wait 60s
+click 380 160 right
+wait 15s
 screenshot attack3
+wait 25s
+screenshot attack4
+click 380 160 right
+wait 30s
+screenshot attack5
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 2s
+screenshot msg58
+move 149 462
+wait 200ms
+mouse_down 149 462
+wait 200ms
+mouse_up 149 462
+wait 2s
+screenshot msg59

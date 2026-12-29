@@ -3628,3 +3628,26 @@ that is not translated: the report of the last run says `not translated:
      RecompLauncher or an old version), and the RecompLauncher manifest
      sets `game_language_follows = false` for its game language choices
      and offers 16:9 in its display choices.
+134. The battle of the tutorial: which drag selects the soldiers and
+     how the order reaches the enemy Guard Tower.
+     The save at message 57 (tools/bench/battle-attack.txt, built from
+     the save of tools/bench/save-game.txt) loads on the enemy camp;
+     the minimap click at (119,93) moves the camera to the colony and
+     (108,32) back to the camp.
+     A rubber band only selects soldiers when it starts on grass: a
+     drag that starts on a building selects that building instead
+     (Weapon Smith at (145,240), Grain Mill at (310,200)). From grass
+     at (500,310) to (140,470) the released bowmen are selected (panel
+     Strength 67 %, two bowmen, Hold Position) and the selection stays
+     after the minimap click to the camp: the right click on the enemy
+     Guard Tower at (380,160) sends them north, where they march and
+     fight the Egyptian soldiers (run battle-attack6).
+     Two bowmen are not enough against the six defenders. The
+     Recruitment panel of the Settlers tab is empty after loading this
+     save (Population and Production fill in, Recruitment and
+     Occupations do not), while the same clicks in a fresh tutorial
+     run show the Soldiers and Recruitment rows and the army that the
+     barracks trains in 600 s. The tower panel counts (2, 3, 2) are
+     the soldiers of the selected Guard Tower; the Maximum and Minimum
+     Garrison buttons and the plus and minus buttons of the three
+     weapons are being measured to release the whole garrison.
