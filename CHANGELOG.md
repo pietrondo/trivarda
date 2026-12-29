@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.18, 29 December 2026
+
+- The manifest `.recomp.json` is 2846 bytes again, under the 8 KB limit of
+  recomp.board, and validates against the v1 schema (issue #2, fixed in
+  1965c18).
+- `docs/antivirus.md` records the VirusTotal verdicts of the 0.1.17
+  AppImage (sha256 73c87911f7c708e7da3b48e32bbd0af29e3e9738e7c7cd68156363214375a6c1):
+  Microsoft Defender Trojan:Script/Wacatac.C!ml and Acronis (Static ML),
+  with the digests of the 0.1.17 release.
+- `tools/bench/battle-attack.txt` now documents the battle save: the
+  rubber band selects released soldiers only from grass, the selection
+  persists across the minimap, and the right click on the enemy Guard
+  Tower sends them north to fight (roadmap 134).
+- `docs/roadmap.md` records the battle bench findings (134) and the
+  briefing and start of Beginner I (135).
+
+Open after this release: winning the tutorial battle at the enemy Guard
+Tower, the first objective of Beginner I, decoding the body of the GFX
+containers, and a native 16:9 layout. The visual check of 0.1.17 in the
+real window is still to do.
+
 ## 0.1.17, 29 December 2026
 
 - The wide screen of 16:9 no longer leaves a black band on the right.
