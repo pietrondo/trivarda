@@ -211,6 +211,67 @@ mod tests {
     }
 
     #[test]
+    fn a_click_outside_the_options_panel_closes_it() {
+        let ctx = egui::Context::default();
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        settings.ui_language = "en".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        launcher.game = Some(Game {
+            child: sleeping_child(),
+            texture: None,
+            size: (0, 0),
+            frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
+            menu_slot: None,
+            button_sent: None,
+            overlay: Vec::new(),
+            started: std::time::Instant::now(),
+            no_frame_warned: false,
+            applied_size: None,
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        launcher.game_options = true;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let panel = super::super::settings::options_panel_rect(screen);
+        let inside = egui::Event::PointerButton {
+            pos: panel.center(),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![inside],
+                ..Default::default()
+            },
+            |ctx| launcher.draw_game(ctx),
+        );
+        assert!(launcher.game_options, "a click inside the panel keeps it open");
+        let outside = egui::Event::PointerButton {
+            pos: egui::pos2(150.0, 85.0),
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                events: vec![outside],
+                ..Default::default()
+            },
+            |ctx| launcher.draw_game(ctx),
+        );
+        assert!(!launcher.game_options, "a click on Campaign closes the panel");
+        launcher.stop_game();
+    }
+
+    #[test]
     fn f11_toggles_the_game_fullscreen_state() {
         let ctx = egui::Context::default();
         let mut settings = config::Settings::default();

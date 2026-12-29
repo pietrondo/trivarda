@@ -32,7 +32,7 @@ assert "ids" not in game.get("check", {}), "This is a PC game: it has no console
 GAPS = {
     "Install the Rust toolchain",
     "English", "Italiano", "German", "French", "Italian", "Spanish", "Polish",
-    "640x480", "800x600", "1024x768",
+    "640x480", "800x600", "1024x768", "16:9",
 }
 
 

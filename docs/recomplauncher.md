@@ -59,6 +59,14 @@ launcher's own words wherever it has them.
 | The logs | `Open Full Log` | `What the launcher did lately, to paste for the developer when something goes wrong` |
 | The Rust toolchain | `Install the Rust toolchain` | the project's own words |
 
+The manifest writes the defaults of the launcher settings when the file
+is new (`ui_language`, `game_language`, `game_language_follows`,
+`game_resolution`, `screen_scale`, `screen_filter`, `bigger_pictures`).
+Its game language choices set `game_language_follows = false`, so the
+chosen game language is kept, and its display choices include `16:9`,
+which uses the widest mode of the game (1024x768) stretched to fill the
+screen.
+
 The words the launcher has no word for yet are asked for in
 [issue 1917](https://github.com/elripalda/RecompLauncher/issues/1917): the
 tick that installs the Rust toolchain and its note, and the names of the

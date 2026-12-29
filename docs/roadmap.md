@@ -119,8 +119,16 @@ the community and the other recomps do are in
 - [x] The game window in borderless fullscreen: Play enters fullscreen,
       the launcher scales the frame to fit while preserving the aspect
       ratio, F11 toggles fullscreen/windowed, and Stop, Back and Options
-      stay reachable. `screen_scale` defaults to `fit`; fullscreen always
-      uses fit.
+      stay reachable. `screen_scale` defaults to `stretch` (the picture
+      fills the screen without a black band); `original` and `fit`
+      preserve the aspect ratio.
+- [x] The 16:9 choice uses the widest mode of the game (1024x768) and
+      the launcher stretches the picture to fill the screen: no black
+      band on the right. A native 16:9 layout is still open
+      (bead pietr-3vub.25).
+- [x] The "Bigger pictures" option doubles the frame with an edge-aware
+      Scale2x / EPX upscale in the launcher (`crates/s3-launcher/src/upscale.rs`),
+      live, without touching the files of the copy.
 - [x] The fonts and text layout: Windows renders the game's requested
       GDI fonts (LOGFONT height, weight, italic, charset, face) through
       the host GDI, with matching metrics and extents; `DrawTextA` wraps,
@@ -3598,3 +3606,25 @@ that is not translated: the report of the last run says `not translated:
      Seen with the eye in the window of the launcher: with the launcher
      in Italian and "English" in the file of the settings, the menu of
      the game and the texts of the tutorial are in Italian.
+133. The bugs of the release 0.1.17: the black band, the options panel,
+     the upscaling and the language.
+     16:9: the runtime no longer gives the game a 1280x720 surface that
+     it filled only on the left (the black band on the right). The
+     16:9 choice selects the widest mode of the game (1024x768) and the
+     launcher stretches the picture to fill the screen
+     (`crates/s3-runtime/src/ddraw_surface.rs`). A native 16:9 layout
+     remains open in bead pietr-3vub.25.
+     Options panel: a click outside the panel, or Escape, closes it and
+     the click reaches the game, so Campaign opens without closing the
+     panel first (`crates/s3-launcher/src/gui/game/draw.rs`,
+     `crates/s3-launcher/src/gui/settings.rs`).
+     Upscaling: the old "Bigger pictures" experiment rewrote only one
+     of the 46 GFX sets, which did not change what the game draws. It was
+     replaced by a live edge-aware Scale2x / EPX upscale of the game
+     frame in the launcher (`crates/s3-launcher/src/upscale.rs`), so the
+     option visibly changes the picture at once.
+     Language: the launcher now respects an explicit game language even
+     when `game_language_follows` is still true (the file written by
+     RecompLauncher or an old version), and the RecompLauncher manifest
+     sets `game_language_follows = false` for its game language choices
+     and offers 16:9 in its display choices.

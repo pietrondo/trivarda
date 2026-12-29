@@ -11,6 +11,10 @@ description = "Finds the player's copy of The Settlers 3 and starts the recompil
 name = "s3-launcher"
 path = "src/main.rs"
 
+[build-dependencies]
+# The build script packs the sources the launcher carries.
+flate2 = "1.2.0"
+
 [dependencies]
 eframe = "0.31"
 flate2 = "1.2.0"

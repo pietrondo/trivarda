@@ -31,15 +31,6 @@ pub(super) fn create_surface(cpu: &mut Cpu) -> u32 {
     } else {
         asked_height
     };
-    // The wide screen takes the place of the widest mode of the game.
-    // Only the screen itself changes: the surfaces the game asks with a
-    // size of its own keep it, or the game writes in them with the
-    // geometry it knows.
-    let (width, height) = if asked_width == 0 {
-        wide_screen(width, height)
-    } else {
-        (width, height)
-    };
     let caps = cpu.mem.read_u32(desc + 104);
     // The caps of the primary surface say that it is the screen.
     let primary = caps & 0x200 != 0;
@@ -209,7 +200,7 @@ pub(super) fn set_display_mode(cpu: &mut Cpu) -> u32 {
             args[1], args[2], args[3]
         );
     }
-    let (width, height) = wide_screen(args[1], args[2]);
+    let (width, height) = (args[1], args[2]);
     cpu.ddraw.width = width;
     cpu.ddraw.height = height;
     cpu.ddraw.bpp = args[3];

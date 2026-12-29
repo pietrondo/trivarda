@@ -13,7 +13,6 @@ mod config;
 mod copy;
 mod game_menu;
 mod gamepad;
-mod gfx;
 mod gui;
 mod home;
 mod i18n;
@@ -21,6 +20,7 @@ mod installer;
 mod news;
 mod setup;
 mod toolchain;
+mod upscale;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -173,30 +173,6 @@ fn prepare_step(
         },
         None => None,
     };
-
-    // The pictures of the game: bigger, when the player asks for them.
-    // They are written in the data folder: the game reads them first.
-    if let Some(game) = &copy {
-        match gfx::apply(&game.root, data_dir, settings.bigger_pictures) {
-            Ok(report) => {
-                if report.pictures > 0 {
-                    println!(
-                        "{}",
-                        i18n::t(language, "pictures_bigger")
-                            .replace("{}", &report.pictures.to_string())
-                    );
-                }
-                if report.removed > 0 {
-                    println!(
-                        "{}",
-                        i18n::t(language, "pictures_removed")
-                            .replace("{}", &report.removed.to_string())
-                    );
-                }
-            }
-            Err(error) => eprintln!("{error}"),
-        }
-    }
 
     // The build of this copy is already there: nothing to do.
     if let Some(game) = &copy {

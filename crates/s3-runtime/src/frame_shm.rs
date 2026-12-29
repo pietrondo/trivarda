@@ -78,11 +78,14 @@ impl FrameShm {
             Some(value) if value > 0 && value <= MAX_PAYLOAD => value,
             _ => return false,
         };
-        let needed = match pitch.checked_mul(height as usize) {
-            Some(value) if pitch >= row_bytes && source.len() >= value => value,
-            _ => return false,
+        // The source must hold every row of the picture, with the pitch
+        // the caller gives it.
+        let Some(needed) = pitch.checked_mul(height as usize) else {
+            return false;
         };
-        let _ = needed;
+        if pitch < row_bytes || source.len() < needed {
+            return false;
+        }
 
         let odd = self.begin_write();
         // SAFETY: `self.base` is valid for `CAPACITY` bytes, `total <= MAX_PAYLOAD`,
@@ -218,6 +221,8 @@ impl FrameShm {
         self.seq_atomic().store(next, Ordering::Release);
     }
 
+    /// SAFETY: the offsets are inside the header of the mapping, which is
+    /// at least `HEADER_SIZE` bytes long.
     unsafe fn write_header(&mut self, width: u32, height: u32, mode: u32, byte_len: u32) {
         write_u32_volatile(self.base, OFF_WIDTH, width);
         write_u32_volatile(self.base, OFF_HEIGHT, height);
@@ -240,10 +245,16 @@ fn valid_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
+/// SAFETY: the offset is inside the header of the mapping, which is at
+/// least `HEADER_SIZE` bytes long and page aligned, so the word that is
+/// read is aligned.
 unsafe fn read_u32_volatile(base: *const u8, offset: usize) -> u32 {
     ptr::read_volatile(base.add(offset) as *const u32).to_le()
 }
 
+/// SAFETY: the offset is inside the header of the mapping, which is at
+/// least `HEADER_SIZE` bytes long and page aligned, so the word that is
+/// written is aligned.
 unsafe fn write_u32_volatile(base: *mut u8, offset: usize, value: u32) {
     ptr::write_volatile(base.add(offset) as *mut u32, value.to_le());
 }

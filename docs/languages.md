@@ -9,11 +9,13 @@ the game follows it unless the player gives the game another one.
 | Setting | Options | When it applies |
 | --- | --- | --- |
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
-| `game_language` | `en` (default), `de`, `fr`, `it`, `es`, `pl` | At the next launch; the menu, the briefings and the tutorial speak it |
-| `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768` | At the next launch; the mode of the screen of the game |
-| `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
+| `game_language` | `auto` (default), `English`, `German`, `French`, `Italian`, `Spanish`, `Polish` (or `en`, `de`, `fr`, `it`, `es`, `pl`) | At the next launch; the menu, the briefings and the tutorial speak it |
+| `game_language_follows` | `true` (default), `false` | When `true` the game follows the launcher language unless an explicit non-English game language is set |
+| `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768`, `16:9` | At the next launch; `16:9` uses the widest mode (1024x768) and the launcher stretches the picture to fill the screen |
+| `screen_scale` | `original`, `fit`, `stretch` (default `stretch`) | Live; `original` and `fit` preserve the aspect ratio, `stretch` fills the whole screen |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
-| `widescreen` | off (default), on | Live; the picture of the game fills the whole screen, stretched |
+| `bigger_pictures` | off (default), on | Live; doubles the picture with an edge-aware upscale (Scale2x / EPX) when the window is larger than the game picture |
+| `widescreen` | off (default), on | Live; forces the stretched fill of the picture |
 
 In the game view, **Play** opens the game in borderless fullscreen.
 **F11** toggles fullscreen and windowed mode. **Stop the game**, **Back to
@@ -22,7 +24,9 @@ in fullscreen; Options also opens from the toolbar of the window. The menu
 of the game has its own button of the options: the launcher finds the free
 place between the buttons of the column of the menu and draws there a
 button of the game, with the word of the language the game speaks. The
-click on it opens the panel and never reaches the game.
+click on it opens the panel and never reaches the game. A click outside
+the panel closes it and reaches the game, so clicking Campaign opens
+the campaign without closing the panel first.
 
 ## Text and fonts
 
@@ -59,7 +63,9 @@ of every language (the English one at `0x6a8`, the Italian one at `0x9d8`).
 
 The game follows the language of the launcher by default
 (`game_language_follows`); the options turn that flag off when the player
-gives the game a language of its own.
+gives the game a language of its own. An explicit game language written
+by another launcher (such as the RecompLauncher manifest) or by an old
+settings file is respected even when the flag is still on.
 
 The captions the runtime translates (the table in
 `crates/s3-runtime/src/font.rs`) stay as a fallback for a copy whose

@@ -42,8 +42,9 @@ const GAME_KEY: &str = "HKEY_LOCAL_MACHINE\\Software\\BlueByte\\Siedler3\\1.0";
 /// gives the mode of 800x600, two the mode of 1024x768 (the widest the
 /// game has, with its own pictures) and three the mode of 640x480.
 ///
-/// The mode of 16:9 is not one the game knows: the runtime gives the
-/// game its widest mode and puts a screen of 1280x720 in its place.
+/// The mode of 16:9 is not one the game knows: it takes the widest mode
+/// the game has (1024x768), and the launcher stretches the picture to
+/// fill the screen.
 pub fn resolution_setting() -> u32 {
     resolution_number(&std::env::var("TRIVARDA_GAME_RESOLUTION").unwrap_or_default())
 }
@@ -480,8 +481,7 @@ mod tests {
         assert_eq!(resolution_number("1024x768"), 2);
         assert_eq!(resolution_number(""), 0);
         // The mode of 16:9 is not one the game knows: it gets the widest
-        // mode it has and the runtime puts a screen of 1280x720 in its
-        // place.
+        // mode it has, and the launcher stretches the picture.
         assert_eq!(resolution_number("16:9"), 2);
         assert_eq!(resolution_number("1280x720"), 2);
         for (language, id) in [("en", 9u32), ("it", 16)] {

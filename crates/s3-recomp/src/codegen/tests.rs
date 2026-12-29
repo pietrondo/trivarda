@@ -318,3 +318,44 @@ fn emits_newly_supported_user_mode_instructions() {
     assert_eq!(emit(&mut emitter, "pushal", vec![]).len(), 9);
     assert_eq!(emit(&mut emitter, "popal", vec![]).len(), 8);
 }
+
+#[test]
+fn the_name_of_an_import_cannot_break_the_generated_code() {
+    // A name with a quote in it would end the string of the generated code,
+    // and a name with a newline in it would end the comment that names it:
+    // the code that is generated must stay the code it was.
+    let pe_with = |dll: &str, name: &str| Pe {
+        machine: 0x014c,
+        image_base: 0x0040_0000,
+        entry_rva: 0x1000,
+        size_of_image: 0x2000,
+        sections: Vec::new(),
+        imports: vec![crate::pe::Import {
+            dll: dll.to_string(),
+            name: name.to_string(),
+            iat_rva: 0x2000,
+        }],
+    };
+    let analysis = Analysis {
+        functions: Vec::new(),
+        unsupported: Vec::new(),
+        instructions: 0,
+    };
+    let guest_of = |pe: &Pe| {
+        let (parts, _) = generate(pe, &analysis);
+        parts
+            .iter()
+            .find(|part| part.name == "guest")
+            .expect("the guest part is missing")
+            .source
+            .clone()
+    };
+    let guest = guest_of(&pe_with("KERNEL32.dll\".fn main() { /*", "ExitProcess\"\n"));
+    assert!(
+        guest.contains(r#"call_import(cpu, "KERNEL32.dll\".fn main() { /*", "ExitProcess\"\n")"#),
+        "{guest}"
+    );
+    // The name must not put a line of its own into the program.
+    let clean = guest_of(&pe_with("KERNEL32.dll", "ExitProcess"));
+    assert_eq!(guest.lines().count(), clean.lines().count());
+}

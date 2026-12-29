@@ -285,7 +285,7 @@ impl<'a> Emitter<'a> {
                     // continues at on the stack, like the call it replaces.
                     lines.push(format!("cpu.push_u32(0x{next:08X});"));
                     lines.push(format!(
-                        "s3_runtime::win32::call_import(cpu, \"{dll}\", \"{name}\");"
+                        "s3_runtime::win32::call_import(cpu, {dll:?}, {name:?});"
                     ));
                     lines.push(REDIRECT.to_string());
                     // The runtime can stop the thread at the call and come
@@ -301,7 +301,7 @@ impl<'a> Emitter<'a> {
                     // the game comes back to is already on the stack,
                     // with the arguments of the call below it.
                     lines.push(format!(
-                        "let continuation = s3_runtime::win32::call_import(cpu, \"{dll}\", \"{name}\");"
+                        "let continuation = s3_runtime::win32::call_import(cpu, {dll:?}, {name:?});"
                     ));
                     lines.push(REDIRECT.to_string());
                     lines.push("return Flow::Return(continuation);".into());

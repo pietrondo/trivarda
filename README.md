@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.16](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.17](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -40,11 +40,10 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
    Windows are checked today, the launch of the installed game is not.
 4. Write a true 16:9 mode of the game, with its own layout and the bigger
    pictures derived from the copy of the player: the launcher has the 16:9
-   setting and the game runs in it without a crash, but the world of the game
-   is still laid out in 4:3, with the black bar on the side. The launcher
-   can also make the pictures of the copy twice as big (an experiment, off by
-   default): the game draws them at the size of its own tables, so the land
-   can look wrong.
+   setting and now uses the widest mode (1024x768) stretched to fill the
+   screen, so there is no black band, but the world of the game is still
+   laid out in 4:3. The launcher option "Bigger pictures" applies a live
+   edge-aware upscale to the enlarged frame.
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -61,37 +60,32 @@ work.
 
 The launcher says the same thing in the panel "What is new in this release".
 
-- The game speaks the language you chose: the menu, the briefings of the
-  missions and the texts of the tutorial are in Italian when you ask for
-  Italian. The game follows the language of the launcher, and the
-  options can give it another one.
-- The words of the menu do not stay on the screens that come after: the
-  menu is not painted over the world of the game any more, and the
-  words of the menu keep the place and the size of the game.
-- The button of the launcher goes away when the game leaves its menu:
-  it is not left in the middle of the panel of the world.
-- The launcher has a new option, the speed of the game: one time, two
-  times, up to five.
-- The wide screen of 16:9 runs without a crash: the screen is 1280x720. The
-  world of the game is still 4:3, with the black bar on the side.
-- The game comes out of the installer of GOG without installing anything:
-  the button "Install from installer" and the command `install`.
-- The markers of the building places are white, as in the original.
-- The option "Bigger pictures" makes the pictures of your copy twice as
-  big. The game draws them at the size of its own, so the land can look
-  wrong: it is off by default.
-- Still open: the battle at the enemy Guard Tower and the first objective
-  of the scenarios.
+- A click outside the options panel closes it and reaches the game:
+  clicking Campaign opens the campaign without closing the panel first.
+- The 16:9 choice no longer leaves a black band on the right: it uses
+  the widest mode of the game (1024x768) and the launcher stretches the
+  picture to fill the screen.
+- "Bigger pictures" is now a live edge-aware upscale (Scale2x / EPX) of
+  the enlarged picture: straight edges stay sharp and diagonals become
+  smooth, with no restart.
+- The game language you choose is respected even when another launcher
+  or an old settings file wrote it; the game still follows the launcher
+  language by default.
+- RecompLauncher manifest updated: 16:9 in Display, explicit game
+  language choices set `game_language_follows = false`, and the new
+  settings defaults are written.
+- Still open: the native 16:9 layout, the battle at the enemy Guard
+  Tower and the first objective of the scenarios.
 
 ## Status
 
-The current release is 0.1.16; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.17; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 25 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 290 tests: 50 of the launcher, 29 of the recompiler, 210
+workspace has 292 tests: 53 of the launcher, 29 of the recompiler, 209
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -163,10 +157,11 @@ server through `paplay` or `aplay`.
 
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
-(fullscreen or windowed), scaling (original or fit to the window),
-filter (sharp/smooth), the language of the game (English, German, French,
-Italian, Spanish, Polish) and the resolution of the game (640x480, 800x600,
-1024x768), a wide screen that fills the screen (stretched), live
+(fullscreen or windowed), scaling (original, fit or stretched fill),
+filter (sharp/smooth) and edge-aware upscaling ("Bigger pictures"), the
+language of the game (English, German, French, Italian, Spanish, Polish)
+and the resolution of the game (640x480, 800x600, 1024x768 and 16:9 as the
+widest mode stretched to fill the screen), live
 sound volume/mute (`RECOMP_AUDIO_VOLUME` +
 live `input.txt` updates), remappable key bindings (with a WASD camera
 preset), and optional zero-dependency Windows XInput gamepad support in

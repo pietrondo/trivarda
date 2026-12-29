@@ -131,7 +131,9 @@ impl FastHistory {
 
     #[cold]
     fn push_extra(&mut self, ip: u32, stack: u32) {
-        let buf = self.extra.as_mut().unwrap();
+        let Some(buf) = self.extra.as_mut() else {
+            return;
+        };
         let cap = buf.len();
         buf[self.next] = (ip, stack);
         self.next = (self.next + 1) & self.extra_mask;

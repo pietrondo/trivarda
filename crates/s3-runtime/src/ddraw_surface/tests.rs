@@ -125,22 +125,16 @@ use super::*;
     }
 
     #[test]
-    fn the_wide_screen_changes_the_screen_and_not_the_surfaces_of_the_game() {
-        // The game asks for a surface of its own to draw the world in and
-        // writes in it with the geometry it knows: the wide screen gives
-        // the game another size only for the screen itself. With the
-        // other surfaces the game went outside the memory.
+    fn the_sixteen_nine_choice_keeps_the_widest_mode_of_the_game() {
+        // The game has no 16:9 of its own: its surfaces stay 1024x768
+        // and the launcher stretches the picture to fill the screen, so
+        // there is no black bar of a wider surface.
         std::env::set_var("TRIVARDA_GAME_RESOLUTION", "16:9");
         let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
         cpu.ddraw.width = 1024;
         cpu.ddraw.height = 768;
         cpu.ddraw.bpp = 16;
-        // The screen: the game asks for it without a size.
-        assert_eq!(
-            surface_size_of(&mut cpu, 0x1, 0, 0, 0x200),
-            (1280, 720)
-        );
-        // The surface of the game: it asks for the size it knows.
+        assert_eq!(surface_size_of(&mut cpu, 0x1, 0, 0, 0x200), (1024, 768));
         assert_eq!(
             surface_size_of(&mut cpu, 0x1 | 0x2 | 0x4, 1024, 768, 0x40),
             (1024, 768)

@@ -6,24 +6,24 @@
 /// The notes of the release: the English words and the Italian ones.
 const NOTES: &[(&str, &str)] = &[
     (
-        "The wide screen of 16:9 runs without a crash: the screen is 1280x720. The world of the game is still 4:3, with the black bar on the side.",
-        "Lo schermo largo di 16:9 gira senza crash: lo schermo è 1280x720. Il mondo del gioco è ancora 4:3, con la barra nera a lato.",
+        "A click outside the panel of the options closes it and reaches the game: clicking Campaign opens the campaign without closing the panel first.",
+        "Un clic fuori dal pannello delle opzioni lo chiude e arriva al gioco: cliccando Campagna si apre la campagna senza dover chiudere prima il pannello.",
     ),
     (
-        "The game comes out of the installer of GOG without installing anything: the button \"Install from installer\" and the command \"install\".",
-        "Il gioco esce dall'installer di GOG senza installare nulla: il bottone \"Installa dall'installer\" e il comando \"install\".",
+        "The choice 16:9 uses the widest mode of the game (1024x768) and the launcher stretches the picture to fill the screen: no black bar on the right.",
+        "La scelta 16:9 usa la modalità più larga del gioco (1024x768) e il launcher stende il quadro per riempire lo schermo: niente banda nera a destra.",
     ),
     (
-        "The markers of the building places are white, as in the original.",
-        "I pallini dei posti di costruzione sono bianchi, come nell'originale.",
+        "The option \"Bigger pictures\" is now a live edge-aware upscaling of the enlarged picture: straight edges stay sharp and diagonals become smooth, with no restart.",
+        "L'opzione \"Immagini più grandi\" è ora un upscaling che segue i contorni del quadro ingrandito: i bordi restano nitidi e le diagonali morbide, senza riavviare.",
     ),
     (
-        "The option \"Bigger pictures\" makes the pictures of your copy twice as big. The game draws them at the size of its own, so the land can look wrong: it is off by default.",
-        "L'opzione \"Immagini più grandi\" raddoppia le immagini della tua copia. Il gioco le disegna alla sua misura, quindi il terreno può sembrare sbagliato: è spenta di default.",
+        "The language chosen for the game is respected even when another launcher or an old settings file wrote it.",
+        "La lingua scelta per il gioco viene rispettata anche quando l'ha scritta un altro launcher o un vecchio file di impostazioni.",
     ),
     (
-        "Still open: the texts of the game in the chosen language, the battle at the enemy Guard Tower and the first objective of the scenarios.",
-        "Ancora aperto: i testi del gioco nella lingua scelta, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
+        "Still open: the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
+        "Ancora aperto: il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
     ),
 ];
 

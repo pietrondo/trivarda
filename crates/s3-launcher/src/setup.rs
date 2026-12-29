@@ -10,75 +10,30 @@ use std::process::{Command, Stdio};
 use crate::copy::GameCopy;
 use s3_recomp::codegen::Part;
 
-/// The files of the runtime, the crate the translated game is built
-/// against: a change in them does not make the whole game be built
-/// again.
-const RUNTIME_FILES: &[(&str, &str)] = &[
-    ("lib.rs", include_str!("../../s3-runtime/src/lib.rs")),
-    ("audio_mixer.rs", include_str!("../../s3-runtime/src/audio_mixer.rs")),
-    ("audio_output.rs", include_str!("../../s3-runtime/src/audio_output.rs")),
-    ("audio.rs", include_str!("../../s3-runtime/src/audio.rs")),
-    ("bench_dots.rs", include_str!("../../s3-runtime/src/bench_dots.rs")),
-    ("bench_report.rs", include_str!("../../s3-runtime/src/bench_report.rs")),
-    ("bench_run.rs", include_str!("../../s3-runtime/src/bench_run.rs")),
-    ("bench_script.rs", include_str!("../../s3-runtime/src/bench_script.rs")),
-    ("bench.rs", include_str!("../../s3-runtime/src/bench.rs")),
-    ("cpu_alu.rs", include_str!("../../s3-runtime/src/cpu_alu.rs")),
-    ("cpu_flags.rs", include_str!("../../s3-runtime/src/cpu_flags.rs")),
-    ("cpu.rs", include_str!("../../s3-runtime/src/cpu.rs")),
-    ("ddraw_blit.rs", include_str!("../../s3-runtime/src/ddraw_blit.rs")),
-    ("ddraw_frame.rs", include_str!("../../s3-runtime/src/ddraw_frame.rs")),
-    ("ddraw_surface.rs", include_str!("../../s3-runtime/src/ddraw_surface.rs")),
-    ("ddraw_table.rs", include_str!("../../s3-runtime/src/ddraw_table.rs")),
-    ("ddraw_text.rs", include_str!("../../s3-runtime/src/ddraw_text.rs")),
-    ("ddraw_vtable.rs", include_str!("../../s3-runtime/src/ddraw_vtable.rs")),
-    ("ddraw_wide.rs", include_str!("../../s3-runtime/src/ddraw_wide.rs")),
-    ("ddraw_words.rs", include_str!("../../s3-runtime/src/ddraw_words.rs")),
-    ("ddraw.rs", include_str!("../../s3-runtime/src/ddraw.rs")),
-    ("dinput_data.rs", include_str!("../../s3-runtime/src/dinput_data.rs")),
-    ("dinput_device.rs", include_str!("../../s3-runtime/src/dinput_device.rs")),
-    ("dinput_table.rs", include_str!("../../s3-runtime/src/dinput_table.rs")),
-    ("dinput.rs", include_str!("../../s3-runtime/src/dinput.rs")),
-    ("dplay_table.rs", include_str!("../../s3-runtime/src/dplay_table.rs")),
-    ("dplay.rs", include_str!("../../s3-runtime/src/dplay.rs")),
-    ("dsound_buffer.rs", include_str!("../../s3-runtime/src/dsound_buffer.rs")),
-    ("dsound_play.rs", include_str!("../../s3-runtime/src/dsound_play.rs")),
-    ("dsound_table.rs", include_str!("../../s3-runtime/src/dsound_table.rs")),
-    ("dsound.rs", include_str!("../../s3-runtime/src/dsound.rs")),
-    ("font_bitmap.rs", include_str!("../../s3-runtime/src/font_bitmap.rs")),
-    ("font_gdi.rs", include_str!("../../s3-runtime/src/font_gdi.rs")),
-    ("font.rs", include_str!("../../s3-runtime/src/font.rs")),
-    ("fpu.rs", include_str!("../../s3-runtime/src/fpu.rs")),
-    ("frame_shm.rs", include_str!("../../s3-runtime/src/frame_shm.rs")),
-    ("gfx_text.rs", include_str!("../../s3-runtime/src/gfx_text.rs")),
-    ("history.rs", include_str!("../../s3-runtime/src/history.rs")),
-    ("memory.rs", include_str!("../../s3-runtime/src/memory.rs")),
-    ("music_worker.rs", include_str!("../../s3-runtime/src/music_worker.rs")),
-    ("music.rs", include_str!("../../s3-runtime/src/music.rs")),
-    ("registry.rs", include_str!("../../s3-runtime/src/registry.rs")),
-    ("seh.rs", include_str!("../../s3-runtime/src/seh.rs")),
-    ("symbols.rs", include_str!("../../s3-runtime/src/symbols.rs")),
-    ("threads_run.rs", include_str!("../../s3-runtime/src/threads_run.rs")),
-    ("threads.rs", include_str!("../../s3-runtime/src/threads.rs")),
-    ("timers.rs", include_str!("../../s3-runtime/src/timers.rs")),
-    ("win32_files.rs", include_str!("../../s3-runtime/src/win32_files.rs")),
-    ("win32_find.rs", include_str!("../../s3-runtime/src/win32_find.rs")),
-    ("win32_gdi32.rs", include_str!("../../s3-runtime/src/win32_gdi32.rs")),
-    ("win32_kernel.rs", include_str!("../../s3-runtime/src/win32_kernel.rs")),
-    ("win32_library.rs", include_str!("../../s3-runtime/src/win32_library.rs")),
-    ("win32_locale.rs", include_str!("../../s3-runtime/src/win32_locale.rs")),
-    ("win32_misc.rs", include_str!("../../s3-runtime/src/win32_misc.rs")),
-    ("win32_ole32.rs", include_str!("../../s3-runtime/src/win32_ole32.rs")),
-    ("win32_paths.rs", include_str!("../../s3-runtime/src/win32_paths.rs")),
-    ("win32_process.rs", include_str!("../../s3-runtime/src/win32_process.rs")),
-    ("win32_registry.rs", include_str!("../../s3-runtime/src/win32_registry.rs")),
-    ("win32_trace.rs", include_str!("../../s3-runtime/src/win32_trace.rs")),
-    ("win32_user32.rs", include_str!("../../s3-runtime/src/win32_user32.rs")),
-    ("win32_window.rs", include_str!("../../s3-runtime/src/win32_window.rs")),
-    ("win32.rs", include_str!("../../s3-runtime/src/win32.rs")),
-    ("window.rs", include_str!("../../s3-runtime/src/window.rs")),
-];
-const PE_SRC: &str = include_str!("../../s3-recomp/src/pe.rs");
+// The sources the launcher carries, packed by the build script: the
+// files of the runtime and the parser of the PE. Compressed, they take
+// a fifth of the space in the binary of the player.
+include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
+
+/// The sources of the runtime, as they are.
+fn runtime_sources() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    FILES.iter()
+        .map(|(name, start, len)| unpack(*name, &BLOB[*start..*start + *len]))
+        .collect()
+}
+
+/// The parser of the PE, as it is.
+fn pe_source() -> Result<Vec<u8>, String> {
+    unpack("pe.rs", &BLOB[PE.0..PE.0 + PE.1]).map(|(_, raw)| raw)
+}
+
+/// Unpacks one source of the blob.
+fn unpack(name: &'static str, packed: &[u8]) -> Result<(&'static str, Vec<u8>), String> {
+    let mut raw = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(packed), &mut raw)
+        .map_err(|error| format!("cannot unpack {name}: {error}"))?;
+    Ok((name, raw))
+}
 
 pub struct Outcome {
     pub functions: usize,
@@ -166,7 +121,7 @@ pub fn run(
         // cost the build more than the code itself.
         "#![allow(non_snake_case, unreachable_code, unused_parens, unused_variables, unused_mut)]\npub use s3_runtime::*;\npub mod pe;\npub mod guest;\n",
     )?;
-    write(&src.join("pe.rs"), PE_SRC)?;
+    write_bytes(&src.join("pe.rs"), &pe_source()?)?;
     // The blocks are written in many crates, so the compiler works on
     // all of them at the same time.
     for part in &translation.parts {
@@ -307,8 +262,8 @@ fn build_crate(build: &Path, cargo: &Path, progress: Progress) -> (bool, Option<
 fn write_runtime(build: &Path) -> Result<(), String> {
     let runtime = build.join("runtime");
     std::fs::create_dir_all(runtime.join("src")).map_err(|error| error.to_string())?;
-    for (name, text) in RUNTIME_FILES {
-        write(&runtime.join("src").join(name), text)?;
+    for (name, text) in runtime_sources()? {
+        write_bytes(&runtime.join("src").join(name), &text)?;
     }
     write(&runtime.join("Cargo.toml"), RUNTIME_CARGO_TOML)
 }
@@ -325,20 +280,28 @@ pub fn needs_build(data_dir: &Path, guest: &Path) -> bool {
 /// or the game keeps running the runtime of before.
 pub fn runtime_is_stale(data_dir: &Path) -> bool {
     let src = data_dir.join("build").join("runtime").join("src");
-    RUNTIME_FILES.iter().any(|(name, text)| {
-        std::fs::read(src.join(name))
-            .map(|current| current != text.as_bytes())
-            .unwrap_or(true)
-    })
+    runtime_sources()
+        .map(|files| {
+            files.iter().any(|(name, text)| {
+                std::fs::read(src.join(name))
+                    .map(|current| current != *text)
+                    .unwrap_or(true)
+            })
+        })
+        .unwrap_or(true)
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
+    write_bytes(path, text.as_bytes())
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
     // Keep Cargo's cached build units fresh when the generator emits
     // exactly the same bytes as on its previous run.
-    if std::fs::read(path).is_ok_and(|current| current == text.as_bytes()) {
+    if std::fs::read(path).is_ok_and(|current| current == bytes) {
         return Ok(());
     }
-    std::fs::write(path, text).map_err(|error| format!("cannot write {}: {error}", path.display()))
+    std::fs::write(path, bytes).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
 /// The manifest of the crate of the core, the one that runs the blocks.
@@ -518,7 +481,7 @@ mod tests {
 
         // A build without the runtime of the launcher is stale.
         assert!(runtime_is_stale(&data_dir));
-        for (name, text) in RUNTIME_FILES {
+        for (name, text) in runtime_sources().unwrap() {
             std::fs::write(src.join(name), text).unwrap();
         }
         assert!(!runtime_is_stale(&data_dir));
@@ -546,7 +509,7 @@ mod tests {
         // No guest: the build is needed.
         assert!(needs_build(&data_dir, &guest));
         std::fs::write(&guest, b"guest").unwrap();
-        for (name, text) in RUNTIME_FILES {
+        for (name, text) in runtime_sources().unwrap() {
             std::fs::write(src.join(name), text).unwrap();
         }
         assert!(!needs_build(&data_dir, &guest));
@@ -567,8 +530,8 @@ mod tests {
             .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
             .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
             .collect::<BTreeSet<_>>();
-        let embedded = RUNTIME_FILES.iter().map(|(name, _)| name.to_string()).collect::<BTreeSet<_>>();
+        let embedded = FILES.iter().map(|(name, _, _)| name.to_string()).collect::<BTreeSet<_>>();
         assert_eq!(files, embedded);
-        assert_eq!(embedded.len(), RUNTIME_FILES.len(), "duplicate embedded files");
+        assert_eq!(embedded.len(), FILES.len(), "duplicate embedded files");
     }
 }

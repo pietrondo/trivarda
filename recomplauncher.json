@@ -42,7 +42,11 @@
       "new": {
         "ui_language": "\"en\"",
         "game_language": "\"English\"",
-        "game_resolution": "\"auto\""
+        "game_language_follows": "true",
+        "game_resolution": "\"auto\"",
+        "screen_scale": "\"stretch\"",
+        "screen_filter": "\"sharp\"",
+        "bigger_pictures": "false"
       }
     }
   ],
@@ -62,12 +66,12 @@
       "label": "Game Settings",
       "help": "In the game",
       "choices": [
-        { "label": "English", "set": { "game_language": "\"English\"" } },
-        { "label": "German", "set": { "game_language": "\"German\"" } },
-        { "label": "French", "set": { "game_language": "\"French\"" } },
-        { "label": "Italian", "set": { "game_language": "\"Italian\"" } },
-        { "label": "Spanish", "set": { "game_language": "\"Spanish\"" } },
-        { "label": "Polish", "set": { "game_language": "\"Polish\"" } }
+        { "label": "English", "set": { "game_language": "\"English\"", "game_language_follows": "false" } },
+        { "label": "German", "set": { "game_language": "\"German\"", "game_language_follows": "false" } },
+        { "label": "French", "set": { "game_language": "\"French\"", "game_language_follows": "false" } },
+        { "label": "Italian", "set": { "game_language": "\"Italian\"", "game_language_follows": "false" } },
+        { "label": "Spanish", "set": { "game_language": "\"Spanish\"", "game_language_follows": "false" } },
+        { "label": "Polish", "set": { "game_language": "\"Polish\"", "game_language_follows": "false" } }
       ],
       "defaults": { "game_language": "\"English\"" }
     },
@@ -79,7 +83,8 @@
         { "label": "Automatic", "set": { "game_resolution": "\"auto\"" } },
         { "label": "640x480", "set": { "game_resolution": "\"640x480\"" } },
         { "label": "800x600", "set": { "game_resolution": "\"800x600\"" } },
-        { "label": "1024x768", "set": { "game_resolution": "\"1024x768\"" } }
+        { "label": "1024x768", "set": { "game_resolution": "\"1024x768\"" } },
+        { "label": "16:9", "set": { "game_resolution": "\"16:9\"" } }
       ],
       "defaults": { "game_resolution": "\"auto\"" }
     }

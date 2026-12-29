@@ -21,6 +21,16 @@ use crate::pe::Pe;
 
 use self::emitter::Emitter;
 
+/// The name of an import in a comment of the generated code.
+///
+/// A name with a newline in it would end the comment, and the rest of the
+/// name would become code of the program.
+fn comment_text(text: &str) -> String {
+    text.chars()
+        .map(|ch| if ch.is_control() { ' ' } else { ch })
+        .collect()
+}
+
 // The tables of the methods of DirectDraw: the game asks for them
 // at run time, and the translated program needs them to build the
 // tables of the objects.
@@ -299,15 +309,21 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);
     for (index, import) in pe.imports.iter().enumerate() {
-        let _ = writeln!(out, "/// The trampoline of {}!{}.", import.dll, import.name);
+        let _ = writeln!(
+            out,
+            "/// The trampoline of {}!{}.",
+            comment_text(&import.dll),
+            comment_text(&import.name)
+        );
         let _ = writeln!(
             out,
             "fn tramp_{index}(cpu: &mut Cpu) -> Flow {{"
         );
         let _ = writeln!(
             out,
-            "    Flow::Return(s3_runtime::win32::call_import(cpu, \"{}\", \"{}\"))",
-            import.dll, import.name
+            "    Flow::Return(s3_runtime::win32::call_import(cpu, {dll:?}, {name:?}))",
+            dll = import.dll,
+            name = import.name
         );
         let _ = writeln!(out, "}}");
         let _ = writeln!(out);
@@ -316,7 +332,7 @@ pub fn generate(pe: &Pe, analysis: &Analysis) -> (Vec<Part>, Report) {
     let _ = writeln!(out, "pub fn register_symbols() {{");
     let _ = writeln!(out, "    s3_runtime::set_guest_run(s3_core::run_from);");
     for (name, address) in &symbols {
-        let _ = writeln!(out, "    s3_runtime::register_symbol(\"{name}\", 0x{address:08X});");
+        let _ = writeln!(out, "    s3_runtime::register_symbol({name:?}, 0x{address:08X});");
     }
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);

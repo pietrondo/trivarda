@@ -58,12 +58,22 @@ fn rows_of(data: &[u8]) -> Option<usize> {
     if word(data, TABLE) as usize != TABLE + 4 * rows {
         return None;
     }
+    // The table must be there: the file is cut short otherwise.
+    if data.len() < TABLE + 4 * rows {
+        return None;
+    }
     Some(rows)
 }
 
 /// The word of the file at the given place.
+///
+/// A file of GFX that is cut short gives zero for the words that are
+/// missing: the game must not stop for a file that is not whole.
 fn word(data: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(data[at..at + 4].try_into().expect("four bytes"))
+    let Some(bytes) = data.get(at..at + 4) else {
+        return 0;
+    };
+    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }
 
 #[cfg(test)]
@@ -84,6 +94,19 @@ mod tests {
         let first = (TABLE + 4 * rows) as u32;
         data[TABLE..TABLE + 4].copy_from_slice(&first.to_le_bytes());
         data
+    }
+
+
+    #[test]
+    fn a_file_of_gfx_that_is_cut_short_does_not_stop_the_game() {
+        // The table of the texts says where they end, but the file can be
+        // shorter: the texts of the file are then the ones that are there.
+        let mut data = file_of(BLOCKS * 4);
+        data.truncate(TABLE + 8);
+        translate(&mut data, 2);
+        // The file is cut short: the texts of it are left as they are.
+        assert_eq!(word(&data, TABLE) as usize, TABLE + 4 * BLOCKS * 4);
+        assert_eq!(word(&data, TABLE + 4), 1001);
     }
 
     #[test]

@@ -196,14 +196,14 @@ impl Memory {
 
     pub fn read_u16(&self, addr: u32) -> u16 {
         let offset = self.check(addr, 2);
-        let bytes: [u8; 2] = self.data[offset..offset + 2].try_into().unwrap();
-        u16::from_le_bytes(bytes)
+        u16::from_le_bytes([self.data[offset], self.data[offset + 1]])
     }
 
     /// Reads eight bytes out of the guest memory.
     pub fn read_u64(&self, addr: u32) -> u64 {
         let offset = self.check(addr, 8);
-        let bytes: [u8; 8] = self.data[offset..offset + 8].try_into().unwrap();
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&self.data[offset..offset + 8]);
         u64::from_le_bytes(bytes)
     }
 
@@ -235,8 +235,12 @@ impl Memory {
 
     pub fn read_u32(&self, addr: u32) -> u32 {
         let offset = self.check(addr, 4);
-        let bytes: [u8; 4] = self.data[offset..offset + 4].try_into().unwrap();
-        u32::from_le_bytes(bytes)
+        u32::from_le_bytes([
+            self.data[offset],
+            self.data[offset + 1],
+            self.data[offset + 2],
+            self.data[offset + 3],
+        ])
     }
 
     pub fn write_u8(&mut self, addr: u32, value: u8) {

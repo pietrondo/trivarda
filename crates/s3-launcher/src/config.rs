@@ -42,7 +42,8 @@ pub struct Settings {
     pub audio_muted: bool,
     /// Whether optional XInput gamepad translation is enabled.
     pub gamepad_enabled: bool,
-    /// Whether the pictures of the game are made bigger.
+    /// Whether the enlarged picture of the game is upscaled with an
+    /// edge-aware filter in the window of the launcher.
     pub bigger_pictures: bool,
     /// Remapped host key name -> guest key name.
     pub controls: BTreeMap<String, String>,
@@ -71,11 +72,24 @@ impl Settings {
 
     /// The language the game speaks: the one of the launcher, unless the
     /// player chose another one for the game in the options.
+    ///
+    /// A language written by another launcher (or an old settings file)
+    /// is an explicit choice even when the follows flag is still on:
+    /// only "auto", empty and the English default let the game follow
+    /// the launcher.
     pub fn effective_game_language(&self) -> String {
-        if self.game_language_follows {
-            game_language_of(&self.ui_language)
+        let followed = game_language_of(&self.ui_language);
+        let explicit = self.game_language.trim();
+        let automatic = explicit.is_empty()
+            || explicit.eq_ignore_ascii_case("auto")
+            || explicit.eq_ignore_ascii_case("English")
+            || explicit.eq_ignore_ascii_case("en");
+        if self.game_language_follows && (followed != "English" || automatic) {
+            followed
+        } else if explicit.is_empty() || explicit.eq_ignore_ascii_case("auto") {
+            followed
         } else {
-            self.game_language.clone()
+            explicit.to_string()
         }
     }
 
@@ -327,6 +341,21 @@ mod tests {
         assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
         assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn an_explicit_game_language_is_kept_even_when_the_follows_flag_is_on() {
+        let mut settings = Settings::default();
+        settings.ui_language = "en".into();
+        settings.game_language = "Italian".into();
+        settings.game_language_follows = true;
+        assert_eq!(settings.effective_game_language(), "Italian");
+        settings.ui_language = "it".into();
+        settings.game_language = "auto".into();
+        assert_eq!(settings.effective_game_language(), "Italian");
+        settings.game_language = "English".into();
+        settings.game_language_follows = false;
+        assert_eq!(settings.effective_game_language(), "English");
     }
 
     #[test]

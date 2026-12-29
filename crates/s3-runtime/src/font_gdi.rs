@@ -67,6 +67,12 @@ struct TextMetricW {
     max_char_width: i32,
     weight: i32,
     overhang: i32,
+    // The strikethrough of the font: tmStrikeOut of Windows, which sits
+    // between tmOverhang and tmDigitizedAspectX. Without it every field
+    // after it would be read one word too early, and the call of Windows
+    // would write past the end of the struct.
+    #[allow(dead_code)]
+    strike_out: i32,
     digitized_aspect_x: i32,
     digitized_aspect_y: i32,
     first_char: u8,
@@ -134,11 +140,15 @@ impl Drop for State {
             canvas.release();
         }
         for font in self.fonts.values() {
+            // SAFETY: the handle comes from `CreateFontIndirectW` and is deleted
+            // here once, when the state that owns it goes away.
             unsafe {
                 DeleteObject(*font);
             }
         }
         if !self.dc.is_null() {
+            // SAFETY: the device context comes from `CreateCompatibleDC` and
+            // is deleted here once, when the state that owns it goes away.
             unsafe {
                 DeleteDC(self.dc);
             }
@@ -149,12 +159,16 @@ impl Drop for State {
 impl Canvas {
     fn release(&mut self) {
         if !self.dc.is_null() {
+            // SAFETY: the device context comes from `CreateCompatibleDC` and
+            // is deleted here once, when the canvas that owns it goes away.
             unsafe {
                 DeleteDC(self.dc);
             }
             self.dc = null_mut();
         }
         if !self.bitmap.is_null() {
+            // SAFETY: the bitmap comes from `CreateDIBSection` and is deleted
+            // here once, after the device context that holds it is gone.
             unsafe {
                 DeleteObject(self.bitmap);
             }
@@ -165,6 +179,8 @@ impl Canvas {
 
 impl State {
     fn new() -> Option<State> {
+        // SAFETY: a null parent gives a device context of the screen; the
+        // handle is checked right after and kept by the state that owns it.
         let dc = unsafe { CreateCompatibleDC(null_mut()) };
         if dc.is_null() {
             return None;
@@ -203,6 +219,8 @@ impl State {
             pitch_and_family: 0,
             face_name: face,
         };
+        // SAFETY: `logfont` is a `LogFontW` of the size Windows expects;
+        // the handle is checked right after and kept by the state that owns it.
         let handle = unsafe { CreateFontIndirectW(&logfont) };
         if handle.is_null() {
             return None;
@@ -213,6 +231,8 @@ impl State {
 
     fn select_font(&mut self, font: &Font) -> Option<*mut c_void> {
         let handle = self.font(font)?;
+        // SAFETY: the device context and the font handle are both alive and
+        // owned by this state; the font is only selected, never deleted here.
         unsafe {
             SelectObject(self.dc, handle);
         }
@@ -244,18 +264,25 @@ impl State {
                 colours: [0],
             };
             let mut bits: *mut c_void = null_mut();
+            // SAFETY: a null parent gives a device context of the screen; the
+            // handle is checked right after and kept by the canvas that owns it.
             let dc = unsafe { CreateCompatibleDC(null_mut()) };
             if dc.is_null() {
                 return false;
             }
+            // SAFETY: `info` is a `BitmapInfo` of the size Windows expects,
+            // `dc` is a live device context and `bits` is a place to put the
+            // pixels; both handles are checked right after.
             let bitmap =
                 unsafe { CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0) };
             if bitmap.is_null() || bits.is_null() {
+                // SAFETY: `dc` is a live device context that is dropped here.
                 unsafe {
                     DeleteDC(dc);
                 }
                 return false;
             }
+            // SAFETY: `dc` and `bitmap` are live handles of this canvas.
             unsafe {
                 SelectObject(dc, bitmap);
                 SetBkMode(dc, TRANSPARENT);
@@ -301,7 +328,12 @@ pub(crate) fn metrics(font: &Font) -> Option<Metrics> {
             return Some(*metrics);
         }
         state.select_font(font)?;
+        // SAFETY: `TextMetricW` is a plain block of bytes that Windows
+        // fills; zeroing it gives a well formed value for the fields that
+        // the call below leaves untouched.
         let mut text_metrics: TextMetricW = unsafe { std::mem::zeroed() };
+        // SAFETY: the device context is alive and the metrics are a
+        // `TextMetricW` of the size Windows expects.
         if unsafe { GetTextMetricsW(state.dc, &mut text_metrics) } == 0 {
             return None;
         }
@@ -329,6 +361,8 @@ pub(crate) fn extent(text: &str, font: &Font) -> Option<(u32, u32)> {
         state.select_font(font)?;
         let utf16 = wide(text);
         let mut size = Size { cx: 0, cy: 0 };
+        // SAFETY: the device context is alive, the text is a slice of the
+        // UTF-16 of the word and `size` is a `Size` of two words.
         let ok = unsafe {
             GetTextExtentPoint32W(state.dc, utf16.as_ptr(), utf16.len() as i32, &mut size)
         };
@@ -345,8 +379,13 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
     }
     with_state(|state| {
         let font_metrics = {
+            // SAFETY: `TextMetricW` is a plain block of bytes that Windows
+            // fills; zeroing it gives a well formed value for the fields that
+            // the call below leaves untouched.
             let mut text_metrics: TextMetricW = unsafe { std::mem::zeroed() };
             state.select_font(font)?;
+            // SAFETY: the device context is alive and the metrics are a
+            // `TextMetricW` of the size Windows expects.
             if unsafe { GetTextMetricsW(state.dc, &mut text_metrics) } == 0 {
                 return None;
             }
@@ -355,6 +394,8 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
         let utf16 = wide(text);
         let mut size = Size { cx: 0, cy: 0 };
         state.select_font(font)?;
+        // SAFETY: the device context is alive, the text is a slice of the
+        // UTF-16 of the word and `size` is a `Size` of two words.
         if unsafe {
             GetTextExtentPoint32W(state.dc, utf16.as_ptr(), utf16.len() as i32, &mut size)
         } == 0
@@ -370,6 +411,8 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
         }
         let handle = state.font(font)?;
         let canvas = state.canvas.as_ref()?;
+        // SAFETY: the canvas holds a live device context and the font
+        // handle comes from the state that owns it.
         unsafe {
             SelectObject(canvas.dc, handle);
             SetBkMode(canvas.dc, TRANSPARENT);
@@ -378,10 +421,15 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
         let stride = canvas.width * 4;
         for row in 0..canvas_height {
             let start = row * stride;
+            // SAFETY: the canvas is at least `canvas_height` rows of
+            // `canvas.width` pixels of four bytes, so the row that is
+            // cleared lies inside the pixels of the bitmap.
             unsafe {
                 std::ptr::write_bytes(canvas.bits.add(start), 0, canvas_width * 4);
             }
         }
+        // SAFETY: the canvas holds a live device context and the text is a
+        // slice of the UTF-16 of the word.
         let drawn = unsafe {
             TextOutW(
                 canvas.dc,
@@ -399,6 +447,9 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
             let source = row * stride;
             for col in 0..canvas_width {
                 let at = source + col * 4;
+                // SAFETY: the pixel lies inside the row of the canvas: the
+                // rows are of `canvas.width` pixels of four bytes and the
+                // canvas is at least `canvas_width` pixels wide.
                 let pixel = unsafe {
                     [
                         *canvas.bits.add(at),
@@ -416,4 +467,18 @@ pub(crate) fn render_line(text: &str, font: &Font) -> Option<GlyphMask> {
             alpha,
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The structs handed to Windows must have the size Windows expects:
+    /// a field in the wrong place writes past the end of the struct.
+    #[test]
+    fn the_windows_structs_have_the_size_of_windows() {
+        assert_eq!(std::mem::size_of::<TextMetricW>(), 60);
+        assert_eq!(std::mem::size_of::<LogFontW>(), 92);
+        assert_eq!(std::mem::size_of::<BitmapInfo>(), 44);
+    }
 }

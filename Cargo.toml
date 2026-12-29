@@ -3,15 +3,28 @@ resolver = "2"
 members = ["crates/s3-runtime", "crates/s3-recomp", "crates/s3-launcher"]
 
 [workspace.package]
-version = "0.1.16"
+version = "0.1.17"
 edition = "2021"
 license = "GPL-2.0-or-later"
 rust-version = "1.93"
 repository = "https://github.com/pietrondo/trivarda"
 
 [profile.release]
-opt-level = 2
-# The launcher is shipped to the players: the symbols are of no use to
-# them and make the binary twice as big. A smaller, plain binary is also
-# what an antivirus expects to see (docs/antivirus.md).
+# The launcher is shipped to the players: it wants to be small. The
+# symbols are of no use to them and make the binary twice as big. A
+# smaller, plain binary is also what an antivirus expects to see
+# (docs/antivirus.md).
+opt-level = "z"
 strip = "symbols"
+# A panic in the launcher ends the program in any case: without the
+# tables of the unwinding the binary is 1.2 MB smaller.
+panic = "abort"
+
+# The runtime runs the game and the recompiler translates it on the
+# machine of the player: both would lose time at "z", so they keep the
+# level they have. The launcher and its libraries are built for size.
+[profile.release.package.s3-runtime]
+opt-level = 2
+
+[profile.release.package.s3-recomp]
+opt-level = 2

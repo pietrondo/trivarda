@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.17, 29 December 2026
+
+- The wide screen of 16:9 no longer leaves a black band on the right.
+  The runtime stopped replacing the surface of the screen with a
+  1280x720 surface that the game filled only on the left: the 16:9
+  choice now asks for the widest mode of the game (1024x768) and the
+  launcher stretches the picture to fill the screen
+  (crates/s3-runtime/src/ddraw_surface.rs). The native 16:9 layout with
+  its own pictures is still open (pietr-3vub.25).
+- The panel of the options closes when the player clicks outside it (or
+  presses Escape), and that click reaches the game: clicking Campaign
+  opens the campaign without closing the panel first
+  (crates/s3-launcher/src/gui/game/draw.rs).
+- "Bigger pictures" now works: the old experiment rewrote only one of
+  the 46 GFX containers and did not change the picture on the screen. It
+  is replaced by a live edge-aware upscale (Scale2x / EPX) of the game
+  frame in the launcher: straight edges stay sharp and diagonals become
+  smooth, and the change applies at once
+  (crates/s3-launcher/src/upscale.rs).
+- The game language chosen for the game is respected even when
+  `game_language_follows` is still true in settings written by another
+  launcher or an older version; the launcher language row keeps the
+  game language in step (crates/s3-launcher/src/config.rs).
+- The RecompLauncher manifest offers 16:9 in its display choices, sets
+  `game_language_follows = false` for the game language choices, and
+  writes the defaults of the display and language settings
+  (recomplauncher.json).
+- Documentation updated: README, docs/graphics.md, docs/languages.md,
+  docs/recomplauncher.md and docs/roadmap.md.
+
 ## 0.1.16, 29 December 2026
 
 - The words of the game take the place the game gave them. The guest

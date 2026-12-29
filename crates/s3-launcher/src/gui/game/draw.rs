@@ -24,6 +24,29 @@ impl Launcher {
         let mut stop = false;
         let mut back = false;
         let mut options = false;
+        // A click outside the panel closes it and goes to the game: the
+        // player who clicks "Campaign" does not have to close it first.
+        if self.game_options {
+            let panel = super::super::settings::options_panel_rect(ctx.screen_rect());
+            let outside = ctx.input(|input| {
+                let escape = input.key_pressed(egui::Key::Escape);
+                let press = input.events.iter().any(|event| {
+                    matches!(
+                        event,
+                        egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed: true,
+                            ..
+                        } if !panel.contains(*pos)
+                    )
+                });
+                escape || press
+            });
+            if outside {
+                self.game_options = false;
+            }
+        }
         let mut blocked = self.game_options;
 
         // When the game stops, the launcher comes back.
@@ -44,7 +67,9 @@ impl Launcher {
         }
 
         // The picture of the screen of the game, when it is new.
-        let filter = if self.settings.screen_filter == "smooth" {
+        let filter = if self.settings.screen_filter == "smooth"
+            || self.settings.bigger_pictures
+        {
             egui::TextureOptions::LINEAR
         } else {
             egui::TextureOptions::NEAREST
@@ -85,14 +110,19 @@ impl Launcher {
                 .filter(|(_, used)| *used == size)
                 .map(|(slot, _)| slot);
             let slot = game_menu::free_slot(&image, previous);
+            let upload = if self.settings.bigger_pictures {
+                crate::upscale::edge_upscale(&image)
+            } else {
+                image
+            };
             let folder = self.data_dir.clone();
             if let Some(game) = self.game.as_mut() {
                 game.overlay = crate::gui::frame::read_overlay(&folder);
                 game.menu_slot = slot.map(|slot| (slot, size));
                 if let Some(texture) = &mut game.texture {
-                    texture.set(image, filter);
+                    texture.set(upload, filter);
                 } else {
-                    game.texture = Some(ctx.load_texture("frame", image, filter));
+                    game.texture = Some(ctx.load_texture("frame", upload, filter));
                 }
                 game.size = size;
                 // The game can change the mode while it runs (the F1 key):

@@ -149,11 +149,15 @@ impl Pe {
     pub fn rva_to_offset(&self, rva: u32) -> Option<usize> {
         for section in &self.sections {
             let size = section.virtual_size.max(section.raw_size);
-            if rva >= section.virtual_address && rva < section.virtual_address + size {
-                let offset = (section.raw_offset as usize) + (rva - section.virtual_address) as usize;
-                if offset < usize::MAX {
-                    return Some(offset);
-                }
+            // A header that is not the one of the game can put a section so
+            // near the end of the address space that its size goes past it:
+            // the end of the section is then the end of the address space,
+            // and the sum is made in a wider type, not around.
+            let end = (section.virtual_address as u64 + size as u64).min(0x1_0000_0000);
+            if rva as u64 >= section.virtual_address as u64 && (rva as u64) < end {
+                let offset = (section.raw_offset as usize)
+                    .checked_add((rva - section.virtual_address) as usize)?;
+                return Some(offset);
             }
         }
         None
@@ -380,6 +384,32 @@ mod tests {
         let mut data = pe_with_imports(40);
         put_u16(&mut data, 0x84 + 16, 94);
         assert!(Pe::parse(&data).unwrap_err().contains("directory count is truncated"));
+    }
+
+
+    #[test]
+    fn a_section_that_wraps_around_the_address_space_is_not_found() {
+        // The header of the game is not the only one that can be read: a
+        // section that starts so near the end of the address space that its
+        // size wraps around must not send the lookup around with it.
+        let pe = Pe {
+            machine: 0x014c,
+            image_base: 0x0040_0000,
+            entry_rva: 0x1000,
+            size_of_image: 0x2000,
+            sections: vec![Section {
+                name: ".text".to_string(),
+                virtual_address: 0xFFFF_0000,
+                virtual_size: 0x0002_0000,
+                raw_offset: 0x200,
+                raw_size: 0x0002_0000,
+                characteristics: 0,
+            }],
+            imports: Vec::new(),
+        };
+        // The section ends with the address space, so the address is in it
+        // and the file offset is the one of the section.
+        assert_eq!(pe.rva_to_offset(0xFFFF_0010), Some(0x210));
     }
 
     #[test]

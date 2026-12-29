@@ -1,6 +1,18 @@
 use super::*;
 use super::keys::{BINDABLE_TARGETS, key_name};
 
+/// The panel of the options, in the middle of the screen.
+///
+/// The panel leaves room for the buttons of the launcher, that sit in
+/// the corner on the right. It is tall enough to show the sections of
+/// the options: the words of the game are long, and the section of the
+/// sound has to be there without scrolling.
+pub(super) fn options_panel_rect(screen: egui::Rect) -> egui::Rect {
+    let width = 430.0f32.min(screen.width() - 24.0).max(240.0);
+    let height = (screen.height() - 112.0).min(760.0).max(240.0);
+    egui::Rect::from_center_size(screen.center(), egui::vec2(width, height))
+}
+
 /// The languages of the game: the name the runtime knows and the key of
 /// the word for the player.
 const GAME_LANGUAGES: [(&str, &str); 7] = [
@@ -50,7 +62,7 @@ impl Launcher {
         ui.horizontal_wrapped(|ui| {
             for (value, text) in [("en", "English"), ("it", "Italiano")] {
                 if Self::choice(ui, text, self.language == value) {
-                    self.language = value.to_string();
+                    self.set_language(value);
                     changed = true;
                 }
             }
@@ -136,22 +148,6 @@ impl Launcher {
             .changed()
         {
             changed = true;
-            // The pictures of the game are made bigger on the machine of
-            // the player: the game reads them from the data folder.
-            let bigger = self.settings.bigger_pictures;
-            let folder = self.folder.clone();
-            let data_dir = self.data_dir.clone();
-            match crate::gfx::apply(std::path::Path::new(&folder), &data_dir, bigger) {
-                Ok(report) => {
-                    if report.pictures > 0 {
-                        self.log(tr("pictures_bigger").replace("{}", &report.pictures.to_string()));
-                    }
-                    if report.removed > 0 {
-                        self.log(tr("pictures_removed").replace("{}", &report.removed.to_string()));
-                    }
-                }
-                Err(error) => self.log(error),
-            }
         }
         ui.small(tr("bigger_pictures_note"));
         ui.small(tr("game_language_note"));
@@ -252,14 +248,9 @@ impl Launcher {
     /// player loses the lines at the top and at the bottom.
     pub(super) fn draw_options(&mut self, ctx: &egui::Context) {
         let screen = ctx.screen_rect();
-        let width = 430.0f32.min(screen.width() - 24.0).max(240.0);
-        // The panel leaves room for the buttons of the launcher, that sit
-        // in the corner on the right.
-        // The panel is tall enough to show the sections of the options:
-        // the words of the game are long, and the section of the sound
-        // has to be there without scrolling.
-        let height = (screen.height() - 112.0).min(760.0).max(240.0);
-        let panel = egui::Rect::from_center_size(screen.center(), egui::vec2(width, height));
+        let panel = options_panel_rect(screen);
+        let width = panel.width();
+        let height = panel.height();
         let painter = ctx.layer_painter(egui::LayerId::new(
             egui::Order::Middle,
             egui::Id::new("trivarda-options-frame"),

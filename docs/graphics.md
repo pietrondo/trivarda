@@ -82,7 +82,12 @@ defaults to `fit`; `original` still limits a window to 1:1 without scaling
 up, while fullscreen always fits. The frame is filtered sharp by default or
 smooth when chosen in Options. The option "Fill the whole screen" scales
 the picture to the whole area, stretched, so a 4:3 game fills a 16:9
-monitor. The wide world of the game, with its own pictures, is still
+monitor. The option "Bigger pictures" doubles the picture with an
+edge-aware filter (Scale2x / EPX) before the last GPU scaling: straight
+edges stay sharp and diagonals become smooth, and the change applies at
+once. A click outside the options panel closes it and reaches the game,
+so a click on Campaign opens the campaign without closing the panel
+first. The wide world of the game, with its own pictures, is still
 work to do.
 
 ### DirectDraw GPU surface evaluation
@@ -169,16 +174,14 @@ F1 or the item of the menu). The game is translated to Rust, so the
 branch is ours to write in the translated code: that is where the wide
 world has to be written.
 
-The runtime can already give the game the screen of 16:9: the setting
-of the launcher asks the game for its widest mode (1024x768) and the
-runtime puts a screen of 1280x720 in its place. Only the screen changes:
-the surfaces the game asks with a size of its own keep it, because the
-game writes the world in them with the geometry of 4:3 and went outside
-the memory when the runtime changed them (the guest stopped at the
-address 0xA4AAA52A). With the fix the game runs: a bench of the tutorial
-at 16:9 completes 1882 frames and the picture is 1280x720, with the world
-of 4:3 on the left and the black bar on the right, waiting for the
-fourth branch of the table of the layout.
+The runtime tried to give the game the screen of 16:9: the setting of
+the launcher asked the game for its widest mode (1024x768) and the
+runtime put a screen of 1280x720 in its place. The game kept drawing its
+4:3 layout on the left of that surface, with a black bar on the right:
+the attempt was removed in 0.1.17. The choice 16:9 now asks the game for
+its widest mode (1024x768) and the launcher stretches the picture to fill
+the screen, so no black band appears until the fourth branch of the
+table of the layout is written.
 
 ### The resolution the player chooses
 
@@ -192,7 +195,13 @@ of the copy, on the same machine:
 
 The 1024x768 mode draws the world with the bigger pictures of the copy:
 the sprites and the tiles are the ones of the double size and they are
-sharp. The menu of the game stays at 800x600 in every mode.
+sharp. The menu of the game stays at 800x600 in every mode. The launcher
+also offers "Bigger pictures": when the window is larger than the game
+picture it doubles the frame with the Scale2x / EPX edge-aware filter
+(crates/s3-launcher/src/upscale.rs), so straight edges stay sharp and
+diagonals are smooth without changing the files of the copy. The old
+experiment that rewrote only one of the GFX containers was removed
+because it did not change the picture on the screen.
 
 ### The build of the game
 
