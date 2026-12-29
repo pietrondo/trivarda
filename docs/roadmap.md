@@ -3651,3 +3651,16 @@ that is not translated: the report of the last run says `not translated:
      the soldiers of the selected Guard Tower; the Maximum and Minimum
      Garrison buttons and the plus and minus buttons of the three
      weapons are being measured to release the whole garrison.
+
+135. Beginner I, the first scenario: the briefing and the start of
+     the map on 0.1.17.
+     tools/bench/scenario-play.txt opens the single player list, picks
+     Beginner I, confirms the setup, reads the briefing and enters the
+     map. The briefing says "Spread out and then completely destroy the
+     Roman colony in the north of the island" and "Take your time at the
+     beginning and build up your settlement thoroughly". The player is
+     Egyptian (red tunics), the headquarters and a soldier can be
+     selected (Strength 50 %) and the soldier walks on the right click
+     (run scenario-play18). The first objective is not completed yet:
+     the state of the mission is not in the map text and has to be read
+     from the game (bead pietr-3vub.4.1).
