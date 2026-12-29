@@ -3678,3 +3678,16 @@ that is not translated: the report of the last run says `not translated:
      The guest built from that empty folder then runs: the bench `boot`
      with the data folder `data-clean018` completes (3 frames, 1.05 s,
      800x600 surface) and writes `target/bench/out/clean018-boot`.
+
+137. The bench is faster: the load of the save takes 4.5 seconds, not 22.
+     Measured on 29 December 2026: the process starts in a fraction of a
+     second, the main menu needs 500 ms after the first two frames, the
+     Load Game list 1.2 s after the click, and the world of the save is
+     there 4.5 s after the click on the slot (the intro picture shows at
+     2 s and the world at 4 s). Every bench script that loads a save used
+     to wait 2 s + 350 ms + 3 s + 22 s; the fast preamble is 2 frames,
+     500 ms, click Load Game, 1200 ms, click the slot, 4500 ms, and a
+     whole load-and-look run takes about 8 s instead of 27 s.
+     The fresh save of the battle with the trained army is kept in
+     {data}/army57/slot 1.sav: loading it shows the Recruitment panel
+     filled (the old clean-014 save showed it empty).

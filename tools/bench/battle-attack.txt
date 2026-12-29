@@ -1,115 +1,83 @@
 # Load the game saved at the battle of the tutorial and try the orders of
 # the attack on the enemy Guard Tower.
 #
-# The run that saves the game at the battle is tools/bench/tutorial-sem1.txt:
-# it ends with the Save/Quit panel and the slot 1. This script loads that
-# slot and repeats the orders of the attack, so the orders can be tried in
-# minutes instead of the hour and a half of the whole tutorial.
+# Fast timing (measured 29 December 2026): the process starts in less than a
+# second, the main menu needs 500 ms after the first two frames, the Load
+# Game list 1.2 s after the click, and the save loads in 4.5 s (the old 22 s
+# wait only slowed every run down). A whole run that loads the save and
+# takes a few screenshots takes about 8 s of wall clock instead of 27 s.
 #
-# The save is in {data}/saves/slot 1.sav of the data folder of the bench.
+# The fresh save with the trained army of the tutorial is the slot 1 made by
+# tools/bench/tutorial-sem1.txt at the screenshot armybefore (run
+# tutorial-win of 29 December 2026, about 1 h 35 min). A copy is kept in
+# {data}/army57/slot 1.sav. The old clean-014 save has an empty Recruitment
+# panel after the load; the fresh save shows it filled.
 # What the save holds:
-# - the camera is on the enemy camp, north of the map, and the Guard Tower
-#   of the enemy is drawn from (345,112) to (420,225);
+# - the camera is on the colony near the Guard Tower at the top of the map;
 # - the click on the minimap at (119,93) puts the camera on the colony, the
-#   click at (108,32) puts it back on the camp;
-# - the colony has two Guard Towers at (267,327) and (245,400), selected
-#   by a click; the panel counts 2, 3, 2 are the soldiers of the tower and
-#   Maximum Garrison (21,381) / Minimum Garrison (21,417) plus the plus and
-#   minus buttons of the three weapons move soldiers in and out;
-# - a rubber band selects soldiers only when it starts on grass: from
-#   (500,310) to (140,470) it selects the released bowmen (panel Strength
-#   67 %, two bowmen, Hold Position);
-# - the selection stays after the minimap click to the camp: the right
-#   click on the enemy Guard Tower at (380,160) sends them north, where
-#   they march and fight the Egyptian soldiers.
-# Two bowmen are not enough against the six defenders: the open step is
-# releasing the whole garrison of the towers so that the army is big enough.
-timeout 900s
+#   click at (108,32) on the enemy camp (the Guard Tower at (345,112) to
+#   (420,225));
+# - the colony has two Guard Towers at (267,327) and (245,400); the panel
+#   counts 2, 3, 2 are the soldiers; the castle arrows are hit on the small
+#   arrow inside the icon: (16,388) Maximum Garrison, (16,424) Minimum
+#   Garrison, the plus and minus of the weapons at x 45, 75, 105 and
+#   y 378, 412; repeated clicks on the same coordinate are ignored, move the
+#   mouse a little between clicks;
+# - a rubber band selects released units only when it starts on grass: in
+#   the view of the minimap click (119,93), from (600,300) to (130,450) it
+#   selects the free soldiers (panel Strength 67 %); the selection stays
+#   after the minimap click to the camp and the right click on the enemy
+#   Guard Tower at (380,160) sends them north to fight.
+# Open: the army. The Recruitment panel works on the fresh save (Soldiers,
+# Offensive 67 %, rows set to 30 with Automatic, 150 s at speed 5 in run
+# battle-win) but the soldiers do not appear around the tower in that view;
+# the red figures around the tower are settlers and do not take a click.
+timeout 300s
 wait 2f
-wait 350ms
-# Load Game from the main menu, then the slot 1 of the saves.
+wait 500ms
 click 166 355
-wait 3s
+wait 1200ms
 click 400 124
-wait 22s
+wait 4500ms
 # The colony.
 move 119 93
 wait 200ms
 mouse_down 119 93
 wait 150ms
 mouse_up 119 93
-wait 5s
+wait 1200ms
 screenshot colony
-# The upper Guard Tower: Maximum Garrison, then Minimum Garrison.
-click 267 327
-wait 2s
-move 21 381
-wait 250ms
-mouse_down 21 381
+# Open the Settlers tab and the Recruitment panel.
+click 119 169
+wait 400ms
+click 82 198
+wait 400ms
+screenshot recruitment
+# Set the recruits with the arrows and switch Automatic.
+click 55 347
 wait 300ms
-mouse_up 21 381
-wait 4s
-move 21 417
-wait 250ms
-mouse_down 21 417
+click 55 347
 wait 300ms
-mouse_up 21 417
-wait 8s
-# The lower Guard Tower: the same.
-click 245 400
-wait 2s
-move 21 381
-wait 250ms
-mouse_down 21 381
+click 55 347
 wait 300ms
-mouse_up 21 381
-wait 4s
-move 21 417
-wait 250ms
-mouse_down 21 417
+click 60 371
 wait 300ms
-mouse_up 21 417
-wait 8s
-# Select the released bowmen from the grass.
-drag 500 310 140 470 left 8
-wait 1500ms
-screenshot selected
-# The enemy camp and the order of the attack on its Guard Tower.
-move 108 32
-wait 200ms
-mouse_down 108 32
-wait 150ms
-mouse_up 108 32
-wait 2s
-screenshot north
-click 380 160 right
-wait 4s
-click 380 160 right
-wait 4s
-click 380 160 right
-wait 8s
-screenshot attack1
-wait 12s
-screenshot attack2
-click 380 160 right
-wait 15s
-screenshot attack3
-wait 25s
-screenshot attack4
-click 380 160 right
-wait 30s
-screenshot attack5
-move 149 462
-wait 200ms
-mouse_down 149 462
-wait 200ms
-mouse_up 149 462
-wait 2s
-screenshot msg58
-move 149 462
-wait 200ms
-mouse_down 149 462
-wait 200ms
-mouse_up 149 462
-wait 2s
-screenshot msg59
+click 60 371
+wait 300ms
+click 60 371
+wait 300ms
+click 60 395
+wait 300ms
+click 60 395
+wait 300ms
+click 60 395
+wait 300ms
+click 75 416
+wait 500ms
+screenshot recruited
+# Back to the map and let the barracks work (speed 5: 150 s is 750 s of game).
+click 26 163
+wait 400ms
+wait 150s
+screenshot army
+quit
