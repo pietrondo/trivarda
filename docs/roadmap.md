@@ -3664,3 +3664,17 @@ that is not translated: the report of the last run says `not translated:
      (run scenario-play18). The first objective is not completed yet:
      the state of the mission is not in the map text and has to be read
      from the game (bead pietr-3vub.4.1).
+
+136. A clean setup and a launch of the translated game on Windows with the
+     launcher of 0.1.18.
+     From an empty data folder (`target/bench/data-clean018`, no build and
+     no settings) `s3-launcher.exe detect` reads the copy of the player
+     (S3.EXE sha256 00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b,
+     English) and `s3-launcher.exe prepare` translates the game, writes the
+     sixteen parts and builds the guest: the whole prepare took 4m43s
+     (283.5 s) with the tutorial bench running at the same time (the
+     build alone is 4m13s here; the clean measurement of 28 December was
+     1m04s on an idle machine, roadmap 121).
+     The guest built from that empty folder then runs: the bench `boot`
+     with the data folder `data-clean018` completes (3 frames, 1.05 s,
+     800x600 surface) and writes `target/bench/out/clean018-boot`.
