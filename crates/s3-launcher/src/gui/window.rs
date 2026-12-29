@@ -67,15 +67,13 @@ impl Launcher {
                                     .selectable_label(!self.language.starts_with("it"), "English")
                                     .clicked()
                                 {
-                                    self.language = "en".to_string();
-                                    self.save();
+                                    self.set_language("en");
                                 }
                                 if ui
                                     .selectable_label(self.language.starts_with("it"), "Italiano")
                                     .clicked()
                                 {
-                                    self.language = "it".to_string();
-                                    self.save();
+                                    self.set_language("it");
                                 }
                             });
                     });

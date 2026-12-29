@@ -61,6 +61,9 @@ impl Launcher {
                 let text = tr(key);
                 if Self::choice(ui, text, self.settings.game_language == name) {
                     self.settings.game_language = name.to_string();
+                    // "auto" is the language of the launcher: the game
+                    // follows it until the player chooses another one.
+                    self.settings.game_language_follows = name == "auto";
                     changed = true;
                 }
             }

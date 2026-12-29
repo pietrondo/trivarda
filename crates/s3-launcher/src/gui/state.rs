@@ -62,6 +62,26 @@ impl Launcher {
     pub(super) fn log_file(&self) -> PathBuf {
         self.data_dir.join("logs").join("trivarda.log")
     }
+    /// The language of the launcher is also the language of the game.
+    ///
+    /// The player chooses the language of the game in the options; when
+    /// it follows the language of the launcher, it follows it there too.
+    pub(super) fn set_language(&mut self, language: &str) {
+        self.language = language.to_string();
+        if self.settings.game_language_follows {
+            self.settings.game_language = config::game_language_of(language);
+        }
+        self.save();
+    }
+    /// The language the game speaks: the one of the launcher, unless the
+    /// player chose another one for the game in the options.
+    pub(super) fn game_language(&self) -> String {
+        if self.settings.game_language_follows {
+            config::game_language_of(&self.language)
+        } else {
+            self.settings.game_language.clone()
+        }
+    }
     /// Keeps the settings on the disk.
     pub(super) fn save(&mut self) {
         self.settings.ui_language = self.language.clone();
@@ -264,7 +284,7 @@ impl Launcher {
             .arg(&game.exe)
             .current_dir(&game.root)
             .env("RECOMP_DATA_DIR", &self.data_dir)
-            .env("TRIVARDA_GAME_LANGUAGE", &self.settings.game_language)
+            .env("TRIVARDA_GAME_LANGUAGE", self.game_language())
             .env("TRIVARDA_GAME_RESOLUTION", &self.settings.game_resolution)
             .env("TRIVARDA_GAME_SPEED", self.settings.game_speed.to_string())
             .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
@@ -354,9 +374,28 @@ impl Launcher {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_language_of_the_launcher_is_the_language_of_the_game() {
+        // The player chooses the language of the launcher and expects the
+        // game to speak it too.
+        let mut settings = config::Settings::default();
+        settings.ui_language = "en".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        launcher.language = "en".into();
+        launcher.set_language("it");
+        assert_eq!(launcher.language, "it");
+        assert_eq!(launcher.game_language(), "Italian");
+        // A language the player chose for the game in the options is kept.
+        launcher.settings.game_language = "German".into();
+        launcher.settings.game_language_follows = false;
+        launcher.set_language("en");
+        assert_eq!(launcher.game_language(), "German");
+    }
 
     #[test]
     fn setup_bar_updates_phase_without_a_percentage_and_stops_on_error() {

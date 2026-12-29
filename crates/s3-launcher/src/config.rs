@@ -3,11 +3,23 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// The name the game knows the language of the launcher by.
+pub fn game_language_of(language: &str) -> String {
+    if language.starts_with("it") {
+        "Italian".to_string()
+    } else {
+        "English".to_string()
+    }
+}
+
 pub struct Settings {
     /// The language of the launcher's own words: "en" or "it".
     pub ui_language: String,
     /// The language the game runs in: "auto" or a language name.
     pub game_language: String,
+    /// True when the game speaks the language of the launcher: the
+    /// player chooses another one for the game in the options.
+    pub game_language_follows: bool,
     /// The mode of the screen the game starts with: "auto",
     /// "640x480", "800x600" or "1024x768".
     pub game_resolution: String,
@@ -40,7 +52,8 @@ impl Settings {
     pub fn default() -> Settings {
         Settings {
             ui_language: "en".to_string(),
-            game_language: "en".to_string(),
+            game_language: "auto".to_string(),
+            game_language_follows: true,
             game_resolution: "auto".to_string(),
             game_speed: 1,
             game_folder: String::new(),
@@ -53,6 +66,16 @@ impl Settings {
             gamepad_enabled: false,
             bigger_pictures: false,
             controls: BTreeMap::new(),
+        }
+    }
+
+    /// The language the game speaks: the one of the launcher, unless the
+    /// player chose another one for the game in the options.
+    pub fn effective_game_language(&self) -> String {
+        if self.game_language_follows {
+            game_language_of(&self.ui_language)
+        } else {
+            self.game_language.clone()
         }
     }
 
@@ -83,6 +106,9 @@ impl Settings {
                 if let Some(value) = doc.get(key).and_then(toml_edit::Item::as_str) {
                     *target = value.to_owned();
                 }
+            }
+            if let Some(follows) = doc.get("game_language_follows").and_then(toml_edit::Item::as_bool) {
+                settings.game_language_follows = follows;
             }
             if let Some(speed) = doc.get("game_speed").and_then(toml_edit::Item::as_integer) {
                 settings.game_speed = speed.clamp(1, 5) as u8;
@@ -124,6 +150,7 @@ impl Settings {
             match key.trim() {
                 "ui_language" => settings.ui_language = value.to_string(),
                 "game_language" => settings.game_language = value.to_string(),
+                "game_language_follows" => settings.game_language_follows = value == "true",
                 "game_resolution" => settings.game_resolution = value.to_string(),
                 "game_speed" => {
                     if let Ok(v) = value.parse::<i64>() {
@@ -170,9 +197,10 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
+            self.game_language_follows,
             toml_string(&self.game_resolution),
             self.game_speed.clamp(1, 5),
             toml_string(&self.game_folder),
@@ -255,6 +283,7 @@ mod tests {
         let settings = Settings {
             ui_language: "it".to_string(),
             game_language: "German".to_string(),
+            game_language_follows: false,
             game_resolution: "1024x768".to_string(),
             game_speed: 3,
             game_folder: "C:\\Games\\Settlers 3".to_string(),
@@ -279,6 +308,11 @@ mod tests {
         let read = Settings::load(&path);
         assert_eq!(read.ui_language, "it");
         assert_eq!(read.game_language, "German");
+        assert!(!read.game_language_follows);
+        // Without the flag, the game follows the language of the launcher.
+        let plain = Settings::default();
+        assert!(plain.game_language_follows);
+        assert_eq!(plain.effective_game_language(), "English");
         assert_eq!(read.game_resolution, "1024x768");
         assert_eq!(read.game_speed, 3);
         assert_eq!(read.screen_mode, "windowed");

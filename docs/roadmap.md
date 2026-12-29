@@ -3571,3 +3571,30 @@ that is not translated: the report of the last run says `not translated:
      place of the game (crates/s3-launcher/src/game_menu.rs). The words
      of an old run have no width: they keep the size of the font of the
      game.
+131. The button of the launcher goes away with the menu of the game,
+     on the release 0.1.16.
+     The guest draws the button of the launcher in the picture of the
+     screen, in the place the launcher found in the menu of the game:
+     the button stayed on the world of the tutorial, in the middle of
+     the panel on the left.
+     The launcher now says to the guest that the button is gone (an
+     empty place) as soon as the game is not in its menu any more
+     (crates/s3-launcher/src/gui/game/draw.rs), and the guest draws
+     nothing for an empty place
+     (crates/s3-runtime/src/ddraw.rs).
+     Seen with the eye in the window of the launcher: the world of the
+     tutorial has no button of the launcher in it.
+132. The game speaks the language of the launcher, on the release
+     0.1.16.
+     The player chose the language of the launcher and the game was
+     still in English: the language of the game was a setting of its
+     own, and the file of the player had "English" in it.
+     The game now follows the language of the launcher: the settings
+     have a new flag, "game_language_follows", and the choices of the
+     options turn it off when the player gives the game a language of
+     its own (crates/s3-launcher/src/config.rs).
+     The file of an old run has no flag: the game follows the language
+     of the launcher from the first start.
+     Seen with the eye in the window of the launcher: with the launcher
+     in Italian and "English" in the file of the settings, the menu of
+     the game and the texts of the tutorial are in Italian.

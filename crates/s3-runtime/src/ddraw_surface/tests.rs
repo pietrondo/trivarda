@@ -1,6 +1,30 @@
 use super::*;
 
     #[test]
+    fn a_button_with_an_empty_place_is_not_drawn() {
+        // The launcher says that the button is gone with an empty place:
+        // the guest draws nothing, or the button stays on the screen of
+        // the game.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 200;
+        cpu.ddraw.height = 100;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, primary).unwrap();
+        cpu.ddraw.launcher_button = Some(LauncherButton {
+            rect: [0, 0, 0, 0],
+            hovered: false,
+            text: "Opzioni".to_string(),
+        });
+        draw_launcher_button(&mut cpu);
+        let at = |cpu: &Cpu, x: u32, y: u32| {
+            cpu.mem
+                .read_u16(surface.address + y * surface.pitch + x * 2)
+        };
+        assert_eq!(at(&cpu, 0, 0), 0, "the screen of the game is untouched");
+        assert!(cpu.ddraw.screen_words().is_empty());
+    }
+
+    #[test]
     fn the_change_of_the_mode_leaves_the_stack_of_the_game_where_it_was() {
         // The game pushes six words before the call to SetDisplayMode (the
         // width 800, the height 600, the depth of the pixels 16 and three

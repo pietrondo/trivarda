@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.16, 29 December 2026
 
 - The words of the game take the place the game gave them. The guest
   draws its words with the font of 1998, a raster of the system; the
@@ -9,6 +9,16 @@
   face of today. The guest writes the width of every word with it
   (crates/s3-runtime/src/ddraw_text.rs) and the launcher gives the word
   the size that keeps its place (crates/s3-launcher/src/game_menu.rs).
+- The button of the launcher goes away when the game leaves its menu.
+  The guest draws that button in the picture of the screen, in the place
+  the launcher found in the menu: the button stayed on the world of the
+  tutorial, in the middle of the panel. The launcher says to the guest
+  that the button is gone as soon as the game is not in its menu.
+- The game speaks the language of the launcher. The player chose the
+  language of the launcher and the game was still in English, because
+  the language of the game was a setting of its own. The game follows
+  the language of the launcher now, and the player can still give the
+  game another language in the options.
 
 ## 0.1.15, 28 December 2026
 

@@ -304,6 +304,19 @@ impl Launcher {
                         blocked = true;
                     }
                     controls.push(button);
+                } else {
+                    // The game is not in its menu: the button of the
+                    // launcher goes away with it, or it stays on the
+                    // screen of the game.
+                    let line = "b 0 0 0 0 0";
+                    if self.game.as_ref().and_then(|game| game.button_sent.as_deref())
+                        != Some(line)
+                    {
+                        self.write_input(&format!("{line}\n"));
+                        if let Some(game) = self.game.as_mut() {
+                            game.button_sent = Some(line.to_string());
+                        }
+                    }
                 }
                 painted = true;
             });

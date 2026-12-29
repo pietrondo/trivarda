@@ -382,7 +382,7 @@ fn start(
         .arg(&game.exe)
         .current_dir(&game.root)
         .env("RECOMP_DATA_DIR", data_dir)
-        .env("TRIVARDA_GAME_LANGUAGE", &settings.game_language)
+        .env("TRIVARDA_GAME_LANGUAGE", settings.effective_game_language())
         .env("TRIVARDA_GAME_RESOLUTION", &settings.game_resolution)
         .env("TRIVARDA_GAME_SPEED", &settings.game_speed.to_string())
         .env("RECOMP_AUDIO_VOLUME", settings.effective_audio_volume().to_string())
