@@ -10,12 +10,23 @@ High-level open work. The detailed log of changes and measurements is in
       message 57, the instructions of the battle, and the game saves the
       state of the battle in the slot 1 of the saves: the orders of the
       attack are tried in minutes with `tools/bench/battle-attack.txt`.
-      What is missing is the selection of the soldiers of the colony: the
-      rubber band of the bench opens the panel of a building when it
-      starts on one (roadmap 122).
+      The rubber band selects released soldiers only from grass, the
+      selection persists across the minimap and the right click on the
+      enemy Guard Tower sends them north to fight (roadmap 134,
+      battle-attack6). What is missing is the army: two bowmen are not
+      enough against the six defenders. The Recruitment panel (Settlers
+      tab) is empty after loading the save, while the same clicks in a
+      fresh tutorial run show the Soldiers and Recruitment rows and train
+      the army in 600 s; the Guard Tower panel buttons (Maximum and
+      Minimum Garrison, plus and minus of the three weapons) have to
+      release the whole garrison. The plus bowman button was seen moving
+      a soldier (bow count 3 -> 1 in battle-exp48).
 - [ ] Complete a first objective of the Beginner I scenario and verify
-      saving and reloading a game. The scenario loads and the games save
-      and reload in `{data}/saves`; what is missing is one objective
+      saving and reloading a game. The scenario loads, the briefing says
+      to destroy the Roman colony in the north of the island and a soldier
+      can be selected and moved (roadmap 135, run scenario-play18); the
+      games save and reload in `{data}/saves`. What is missing is the
+      state code of the mission (not in the map text) and one objective
       played to the end (beads `pietr-3vub.4` and `pietr-3vub.4.1`).
 - [ ] Validate a clean setup and a launch on Windows: the setup from an
       empty folder and the portable zip of the release are checked, the
@@ -33,9 +44,10 @@ of the list is the one being worked on now.
 - [ ] **The game of the player**: the campaigns of The Settlers III and
       of Quest of the Amazons from the beginning to the end, the map
       editor, the gamepad and the remappable controls, the monitor modes
-      and the widescreen. The 16:9 runs in the launcher: the screen is
-      1280x720 and the world is still 4:3, waiting for the fourth branch
-      of the table of the layout (bead `pietr-3vub.36`).
+      and the widescreen. The 16:9 choice asks the game for its widest
+      mode (1024x768) and the launcher stretches the picture: the world
+      is still 4:3, waiting for a native 16:9 layout and the graphics to
+      draw it (beads `pietr-3vub.25`, `pietr-3vub.36`).
 - [ ] **The sound**: the music of the CD is in the runtime and the
       effects go through DirectSound, but the game has not been heard
       playing the tracks of the copy of the player yet (bead
