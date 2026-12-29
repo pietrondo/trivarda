@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 Candidate function starts, 160,763 Discovered basic blocks, 0 Untranslated entries](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.16](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -88,7 +88,7 @@ The launcher says the same thing in the panel "What is new in this release".
 The current release is 0.1.16; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
-11220937 instructions, in the build measured on 23 December 2026. The
+11220937 instructions, in the build measured on 25 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
 workspace has 290 tests: 50 of the launcher, 29 of the recompiler, 210
@@ -261,15 +261,17 @@ Do not publish local paths, private logs, or files from the original game.
 
 - The launcher's own words are in English and Italian. Choose the language
   in the settings, or with `s3-launcher detect <folder> it`.
-- The game speaks the languages of your copy. GOG sells the English, the
-  German and the Polish texts of *The Settlers 3 - Ultimate Collection*, so
-  the game runs in the language your copy was installed with. The launcher
-  reads that from the copy and writes it in its settings.
-- The menu of the game speaks the language you choose in the settings
-  (`game_language`: English, German, French, Italian, Spanish or Polish). The texts of the tutorial and of
-  the missions stay in the language of the copy: they live in
-  `GFX/Siedler3_07.dat`, which keeps every language, but the game still
-  takes the English block. `docs/languages.md` says the scope.
+- GOG sells the English, the German and the Polish texts of *The Settlers 3 -
+  Ultimate Collection*, and the launcher reads the language of your copy to
+  write it in its settings.
+- The game speaks the language you choose in the settings
+  (`game_language`: English, German, French, Italian, Spanish or Polish):
+  the menu, the briefings of the missions and the texts of the tutorial.
+  The texts of every language live in the same file of the pictures of the
+  copy, so the language of the game is a choice and not a property of the
+  copy. The game follows the language of the launcher
+  (`game_language_follows`); the options can give the game another one.
+  `docs/languages.md` says the scope.
 
 ## Quick start
 

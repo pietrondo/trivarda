@@ -3,12 +3,13 @@
 Open **Settings** in the launcher or **Options** at the top right of the
 game screen. The panel intercepts its own inputs and has a separate Audio
 section; audio playback is not implemented yet. Preferences are
-saved in the local `settings.toml`. The two language choices are independent.
+saved in the local `settings.toml`. The launcher has a language of its own and
+the game follows it unless the player gives the game another one.
 
 | Setting | Options | When it applies |
 | --- | --- | --- |
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
-| `game_language` | `en` (default), `de`, `fr`, `it`, `es`, `pl` | At the next launch; the menu of the game speaks it |
+| `game_language` | `en` (default), `de`, `fr`, `it`, `es`, `pl` | At the next launch; the menu, the briefings and the tutorial speak it |
 | `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768` | At the next launch; the mode of the screen of the game |
 | `screen_scale` | `original`, `fit` (default `fit`) | Live; both preserve the aspect ratio, and fullscreen always uses `fit` |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
@@ -48,15 +49,17 @@ Spanish, twelve is French, sixteen is Italian and thirty-one is Polish.
 The setting takes the name of the language (`English`, `German`, `French`,
 `Italian`, `Spanish`, `Polish`) or its two letters.
 
-What the setting changes today is the **menu**: with Italian the game
-answers in Italian, with the captions the runtime draws, and the same
-holds for the other five languages. The texts of
-the tutorial and of the missions stay in the language of the copy: the
-game takes the English block of `Siedler3_07.dat` and the runtime does
-not pick the Italian block yet. The file has the table of the offsets
-of every language (the English one at `0x6a8`, the Italian one at
-`0x9d8`); what is missing is the rule the game uses to choose between
-them.
+What the setting changes today is the **menu**, the **briefings of the
+missions** and the **texts of the tutorial**: with Italian the game answers
+in Italian, and the same holds for the other five languages. The runtime
+points the rows of every block to the texts of the language the player
+chose (`crates/s3-runtime/src/gfx_text.rs`), so the game takes the block of
+that language and not the English one. The file has the table of the offsets
+of every language (the English one at `0x6a8`, the Italian one at `0x9d8`).
+
+The game follows the language of the launcher by default
+(`game_language_follows`); the options turn that flag off when the player
+gives the game a language of its own.
 
 The captions the runtime translates (the table in
 `crates/s3-runtime/src/font.rs`) stay as a fallback for a copy whose
