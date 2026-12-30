@@ -3787,4 +3787,7 @@ that is not translated: the report of the last run says `not translated:
      only with the copy of the button hidden: without it the place of
      the button would move at every frame.
      The two tests of the runtime that watch the pixels and the word of
-     the button fail without the fix.
+     the button fail without the fix. The bench shows the picture that the
+     launcher sees: the place of the button carries the beige of the menu
+     of the game and the word of the button is not in the words of the
+     launcher any more (the run button-paint of 30 December 2026).
