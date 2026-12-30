@@ -1,0 +1,77 @@
+# The army of the colony: a band over the whole view, at every tile of the
+# colony. The panel of the selection says how many soldiers the band took.
+#
+# The band of the tutorial (160,200) to (630,478) works in the view of the
+# towers: it starts on the grass and takes the soldiers of the view.
+#
+# A minimap click (mx,my) puts the camera on the tile with
+# 2X-Y = 4*mx-284 and Y = 1.75*my+6.75 (roadmap): (119,93) is the tile
+# (181,170) with the two towers, (133,93) the tile (209,170) to the east,
+# (105,93) the tile (153,170) to the west, (91,93) the tile (125,170) to
+# the far west, (119,110) the tile (196,199) near the headquarters,
+# (105,110) the tile (168,199) to the south west, (133,110) the tile
+# (224,199) to the south east and (119,75) the tile (165,138) to the north.
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The east.
+move 133 93
+wait 300ms
+mouse_down 133 93
+wait 250ms
+mouse_up 133 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot a-east
+# The far west.
+move 91 93
+wait 300ms
+mouse_down 91 93
+wait 250ms
+mouse_up 91 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot a-west
+# The north.
+move 119 75
+wait 300ms
+mouse_down 119 75
+wait 250ms
+mouse_up 119 75
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot a-north
+# The south west.
+move 105 110
+wait 300ms
+mouse_down 105 110
+wait 250ms
+mouse_up 105 110
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot a-southwest
+# The south east.
+move 133 110
+wait 300ms
+mouse_down 133 110
+wait 250ms
+mouse_up 133 110
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot a-southeast
+quit

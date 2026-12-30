@@ -30,6 +30,14 @@ High-level open work. The detailed log of changes and measurements is in
       the battle (the three helmets) over the screen: it swallows every
       click, so the script of the attack clicks the arrow of the tutorial
       at (149,462) before the click on the minimap (roadmap 139).
+      The whole army is selected with four bands and the shift (the band
+      of the game drops the soldiers of the other views, the shift keeps
+      them): 4 Swordsmen, 3 Bowmen and 2 Spearmen, and the selection
+      survives the minimap. Nine soldiers are not enough: they die on the
+      way to the camp (the panel says 9, then 5, then nothing) and the
+      Guard Tower of the enemy is still standing. The garrison of the
+      towers of the colony has to join the army with the button "Minimum
+      Garrison" of the panel of the tower (roadmap 141).
 - [ ] Complete a first objective of the Beginner I scenario and verify
       saving and reloading a game. The scenario loads, the briefing says
       to destroy the Roman colony in the north of the island and a soldier

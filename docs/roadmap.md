@@ -3791,3 +3791,35 @@ that is not translated: the report of the last run says `not translated:
      launcher sees: the place of the button carries the beige of the menu
      of the game and the word of the button is not in the words of the
      launcher any more (the run button-paint of 30 December 2026).
+
+141. The whole army of the colony is selected with four bands and the
+     shift, and it dies on the way to the camp.
+     The band of the game takes the soldiers of the view and drops the
+     ones of the other views: the shift with the band keeps them. The army
+     of the colony is nine soldiers, the free soldiers of the settlement:
+     4 Swordsmen, 3 Bowmen and 2 Spearmen, the same count as the panel of
+     a Guard Tower.
+     The views (the band of the tutorial, 160,200 to 630,478):
+     - the towers of the colony (the minimap 119,93): 2 Swordsmen and 1
+       Spearman;
+     - the headquarters (115,109): two Swordsmen and the two Bowmen;
+     - the east (125,101): nothing new;
+     - the west (105,93): the last Bowman.
+     The selection of the nine survives the click on the minimap that
+     takes the camera to the camp (roadmap 134).
+     The order of the attack (the right click on the sprite of the tower
+     at 380,160 and on its base at 380,225) is accepted and the soldiers
+     walk north, revealing the ground: but they die on the way. The
+     panel of the selection says 9 soldiers after the order, 5 after the
+     first minute and nothing after the second: the three Swordsmen and
+     the Spearman that walk faster meet the camp alone and die, and the
+     rest follow them one by one. The Guard Tower of the enemy is still
+     standing at the end and the messages 58 and 59 do not come.
+     So the army of nine is not enough: the garrison of the towers of the
+     colony has to join it. The button "Minimum Garrison" of the panel of
+     a tower sends the garrison of the tower out (the count of the
+     free Bowmen goes from 1 to 3, roadmap 138) and the soldiers of the
+     old save of the tutorial were nineteen (roadmap: the panel of the
+     population says 8, 3, 2, 0 and 5, 1, 0, 0). The next step is to
+     empty every tower of the colony with the button, then to select the
+     whole army and to march.

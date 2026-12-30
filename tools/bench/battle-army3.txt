@@ -1,0 +1,42 @@
+# The army of the colony, in the east of the colony.
+#
+# The group of figures that stands on the grass in the east of the colony
+# (the tile (209,170)) was never covered by a band: the bands of the
+# earlier runs stopped at the y 310 and the group stands at the y 205..295.
+#
+# The minimap click at (133,93) puts the camera on the tile (209,170)
+# (roadmap: 2X-Y = 4*mx-284 and Y = 1.75*my+6.75). The picture of the
+# chapter of the battle swallows the first clicks: the arrow of the
+# tutorial that goes on is at the (149,462).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The picture of the chapter of the battle.
+click 149 462
+wait 2000ms
+# The east of the colony.
+move 133 93
+wait 400ms
+mouse_down 133 93
+wait 300ms
+mouse_up 133 93
+wait 1500ms
+screenshot e0
+# The band over the group: it starts on the grass at the right of it.
+drag 380 200 200 320 left 8
+wait 1200ms
+screenshot e1
+# The band of the tutorial, over the whole view.
+drag 160 200 630 478 left 8
+wait 1200ms
+screenshot e2
+# The band from the other side of the group.
+drag 210 180 330 320 left 8
+wait 1200ms
+screenshot e3
+quit

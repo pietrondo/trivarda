@@ -1,0 +1,68 @@
+# The whole army of the colony: the band of the game takes the soldiers of
+# the view and drops the ones of the other views. The shift with the band
+# may keep them: the army of the colony is nine soldiers (4 Swordsmen, 3
+# Bowmen and 2 Spearmen) and the views overlap.
+#
+# The views: the towers of the colony (the minimap 119,93) take 2 Swordsmen
+# and 1 Spearman, the headquarters (115,109) take 2 Swordsmen, 2 Bowmen and
+# 1 Spearman, the east (125,101) take 2 Swordsmen, 1 Bowman and 1 Spearman.
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The towers of the colony.
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w1
+# The headquarters, with the shift held: the band may keep the old ones.
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 1200ms
+key_down SHIFT
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w2
+key_up SHIFT
+# The east, with the shift held.
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 1200ms
+key_down SHIFT
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w3
+key_up SHIFT
+# The west, with the shift held.
+move 105 93
+wait 300ms
+mouse_down 105 93
+wait 250ms
+mouse_up 105 93
+wait 1200ms
+key_down SHIFT
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w4
+key_up SHIFT
+quit

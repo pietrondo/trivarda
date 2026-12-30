@@ -1,0 +1,120 @@
+# The battle of the tutorial: the whole army of the colony is selected and
+# it marches on the enemy Guard Tower.
+#
+# The band of the game takes the soldiers of the view and drops the ones of
+# the other views; the shift with the band keeps them (roadmap 141). The
+# army of the colony is nine soldiers: 4 Swordsmen, 3 Bowmen and 2
+# Spearmen, the free soldiers of the settlement.
+#
+# The views: the towers of the colony (the minimap 119,93) take 2 Swordsmen
+# and 1 Spearman, the headquarters (115,109) take two more Swordsmen and
+# the two Bowmen, the east (125,101) nothing new, the west (105,93) the
+# last Bowman.
+#
+# The attack: the right click on the sprite of the enemy Guard Tower at
+# (380,160) and on the base of the tile at (380,225) (bead pietr-3vub.3.1).
+# The ground north of the colony is unexplored: the order is accepted all
+# the same and the soldiers walk north, revealing the ground.
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 900s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The towers of the colony.
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot v1
+# The headquarters.
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 1200ms
+key_down SHIFT
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot v2
+# The east.
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot v3
+# The west: the last Bowman.
+move 105 93
+wait 300ms
+mouse_down 105 93
+wait 250ms
+mouse_up 105 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot v4
+key_up SHIFT
+# The camp of the enemy: the selection of the game stays.
+move 108 32
+wait 300ms
+mouse_down 108 32
+wait 250ms
+mouse_up 108 32
+wait 1500ms
+screenshot v5
+# The order of the attack, on the sprite of the tower and on its base.
+click 380 160 right
+wait 30s
+screenshot v6
+wait 45s
+click 380 225 right
+wait 30s
+screenshot v7
+wait 45s
+click 380 160 right
+wait 30s
+screenshot v8
+wait 45s
+click 380 160 right
+wait 30s
+screenshot v9
+wait 45s
+click 380 160 right
+wait 30s
+screenshot v10
+wait 120s
+screenshot v11
+wait 120s
+screenshot v12
+# The messages 58 and 59.
+move 149 462
+wait 300ms
+mouse_down 149 462
+wait 250ms
+mouse_up 149 462
+wait 3s
+screenshot v13
+move 149 462
+wait 300ms
+mouse_down 149 462
+wait 250ms
+mouse_up 149 462
+wait 3s
+screenshot v14
+quit

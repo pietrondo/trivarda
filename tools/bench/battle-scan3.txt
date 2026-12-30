@@ -1,0 +1,92 @@
+# The army of the colony: a band over the whole view, at eight more tiles
+# of the colony. The panel of the selection says how many soldiers the band
+# took.
+#
+# A minimap click (mx,my) puts the camera on the tile with
+# 2X-Y = 4*mx-284 and Y = 1.75*my+6.75 (roadmap).
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+move 125 93
+wait 300ms
+mouse_down 125 93
+wait 250ms
+mouse_up 125 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-193
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-200
+move 115 85
+wait 300ms
+mouse_down 115 85
+wait 250ms
+mouse_up 115 85
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-166
+move 105 101
+wait 300ms
+mouse_down 105 101
+wait 250ms
+mouse_up 105 101
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-160
+move 95 85
+wait 300ms
+mouse_down 95 85
+wait 250ms
+mouse_up 95 85
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-126
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-187
+move 125 109
+wait 300ms
+mouse_down 125 109
+wait 250ms
+mouse_up 125 109
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-207
+move 105 85
+wait 300ms
+mouse_down 105 85
+wait 250ms
+mouse_up 105 85
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot b-146
+quit
