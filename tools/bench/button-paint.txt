@@ -1,0 +1,23 @@
+# The button of the launcher on the picture of the game: the guest draws it
+# and puts it away when the launcher says that it is gone.
+#
+# The launcher writes the place of the button in the file of the input of
+# the guest ({data}/input.txt), with the line
+#   b <left> <top> <right> <bottom> <hovered> <word>
+# and the line "b 0 0 0 0 0" says that the button is gone: the guest puts
+# the pixels of the game back and writes the picture again.
+#
+# Run it and write the two lines while the bench runs:
+#   Add-Content <data>\input.txt "b 80 372 252 400 0 Opzioni"
+#   Add-Content <data>\input.txt "b 0 0 0 0 0"
+timeout 90s
+wait 2f
+wait 5s
+screenshot p0
+wait 10s
+screenshot p1
+wait 10s
+screenshot p2
+wait 10s
+screenshot p3
+quit

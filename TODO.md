@@ -26,7 +26,10 @@ High-level open work. The detailed log of changes and measurements is in
       army of the colony is nine soldiers and the rubber band selects only
       three of them in the view of the colony (2 Swordsmen and 1
       Spearman): the other six are outside the view and are what is still
-      missing.
+      missing. The load of the save can show the picture of the chapter of
+      the battle (the three helmets) over the screen: it swallows every
+      click, so the script of the attack clicks the arrow of the tutorial
+      at (149,462) before the click on the minimap (roadmap 139).
 - [ ] Complete a first objective of the Beginner I scenario and verify
       saving and reloading a game. The scenario loads, the briefing says
       to destroy the Roman colony in the north of the island and a soldier

@@ -28,24 +28,31 @@
 #   selects the free soldiers (panel Strength 67 %); the selection stays
 #   after the minimap click to the camp and the right click on the enemy
 #   Guard Tower at (380,160) sends them north to fight.
-# Open: the army. The Recruitment panel works on the fresh save (Soldiers,
-# Offensive 67 %, rows set to 30 with Automatic, 150 s at speed 5 in run
-# battle-win) but the soldiers do not appear around the tower in that view;
-# the red figures around the tower are settlers and do not take a click.
+# Open: the army. The Recruitment panel of the fresh save is in Manual mode
+# with 15 Bowmen and 15 Spearmen ordered and none of them in training
+# (roadmap 139); the soldiers of the colony are nine (4 Swordsmen, 3
+# Bowmen and 2 Spearmen) and the rubber band finds only three of them in
+# the view of the colony.
 timeout 300s
 wait 2f
 wait 500ms
 click 166 355
 wait 1200ms
 click 400 124
-wait 4500ms
+wait 6000ms
+# The picture of the chapter of the battle (the three helmets) can cover the
+# screen when the save loads: it swallows every click, and the click on the
+# minimap that follows leaves the camera at the camp. The arrow of the
+# tutorial that goes on is at the (149,462).
+click 149 462
+wait 2000ms
 # The colony.
 move 119 93
-wait 200ms
+wait 400ms
 mouse_down 119 93
-wait 150ms
+wait 300ms
 mouse_up 119 93
-wait 1200ms
+wait 1500ms
 screenshot colony
 # Open the Settlers tab and the Recruitment panel.
 click 119 169

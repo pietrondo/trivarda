@@ -1,0 +1,36 @@
+# The barracks of the colony, through the panel of the buildings.
+#
+# The load of the save can show the picture of the chapter of the battle (the
+# three helmets): the click that dismisses it does not reach the game, and
+# that is why the click on the minimap fails in one run of four.
+#
+# The tab of the buildings is at (26,163) and the panel of the buildings
+# lists the buildings of the settlement with their icons and their numbers.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 6000ms
+# The picture of the chapter of the battle, if it is there.
+click 320 240
+wait 1500ms
+screenshot b0
+# The tab of the buildings.
+move 26 163
+wait 400ms
+mouse_down 26 163
+wait 250ms
+mouse_up 26 163
+wait 1500ms
+screenshot b1
+# The colony.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+screenshot b2
+quit

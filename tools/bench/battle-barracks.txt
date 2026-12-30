@@ -1,0 +1,40 @@
+# The barracks of the colony: the tab of the buildings shows what every
+# building of the settlement does.
+#
+# The tab of the buildings is at (26,163) and the tab of the settlers at
+# (105,169) (roadmap: the tutorial clicks them with mouse_down and
+# mouse_up). The camera goes to the colony with the minimap click at
+# (119,93).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the buildings.
+move 26 163
+wait 400ms
+mouse_down 26 163
+wait 250ms
+mouse_up 26 163
+wait 1500ms
+screenshot b0
+# The colony.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+screenshot b1
+# The tab of the buildings again, with the camera on the colony.
+move 26 163
+wait 400ms
+mouse_down 26 163
+wait 250ms
+mouse_up 26 163
+wait 1500ms
+screenshot b2
+quit

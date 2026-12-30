@@ -76,6 +76,10 @@ pub struct Ddraw {
     pub fonts: BTreeMap<u32, crate::font::Font>,
     /// The button of the launcher, drawn by the guest with the font of the game.
     pub launcher_button: Option<LauncherButton>,
+    /// The pixels of the picture under the button of the launcher: the
+    /// guest puts them back when the picture is written, so that the
+    /// picture of the game stays as the game drew it.
+    pub(crate) launcher_pixels: Option<LauncherPixels>,
     /// The place the guest locked to write in it: the address of the
     /// surface, the left, the top, the right and the bottom of the place.
     /// The words that were on those pixels are gone when the guest lets
@@ -86,18 +90,6 @@ pub struct Ddraw {
     pub(crate) memory_dcs: BTreeMap<u32, MemoryDc>,
     next_memory_dc: u32,
     next_font: u32,
-}
-
-/// The button of the launcher, that the guest draws with the font of
-/// the game: the launcher only says where it is and what it says.
-#[derive(Clone, Debug)]
-pub struct LauncherButton {
-    /// The rectangle of the button, in the pixels of the game.
-    pub rect: [i32; 4],
-    /// True when the pointer is on the button.
-    pub hovered: bool,
-    /// The word on the button.
-    pub text: String,
 }
 
 /// The monochrome text mask the game later composites itself.
@@ -166,6 +158,7 @@ impl Ddraw {
             bk_colour: 0,
             fonts: BTreeMap::new(),
             launcher_button: None,
+            launcher_pixels: None,
             locked: None,
             dibs: BTreeMap::new(),
             memory_dcs: BTreeMap::new(),
@@ -358,120 +351,10 @@ pub(crate) fn query_interface(cpu: &mut Cpu) -> u32 {
 }
 
 
-/// The colours of the buttons of the menu of the game.
-const BUTTON_FILL: (u8, u8, u8) = (144, 128, 56);
-const BUTTON_DARK: (u8, u8, u8) = (88, 72, 8);
-const BUTTON_LIGHT: (u8, u8, u8) = (192, 180, 144);
-const BUTTON_TEXT: (u8, u8, u8) = (0, 8, 56);
-
-/// The colour of a pixel, in the format of the surface.
-fn pixel_value(bpp: u32, (red, green, blue): (u8, u8, u8)) -> u32 {
-    if bpp == 16 {
-        let red = (red as u32 * 31 + 127) / 255;
-        let green = (green as u32 * 63 + 127) / 255;
-        let blue = (blue as u32 * 31 + 127) / 255;
-        (red << 11) | (green << 5) | blue
-    } else {
-        ((red as u32) << 16) | ((green as u32) << 8) | blue as u32
-    }
-}
-
-/// Fills a rectangle of a surface with a colour.
-fn fill_rect(
-    cpu: &mut Cpu,
-    surface: &Surface,
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-    colour: (u8, u8, u8),
-) {
-    let bytes = surface.bpp / 8;
-    if bytes == 0 || right <= left || bottom <= top {
-        return;
-    }
-    let left = left.max(0) as u32;
-    let top = top.max(0) as u32;
-    let right = (right.max(0) as u32).min(surface.width);
-    let bottom = (bottom.max(0) as u32).min(surface.height);
-    if right <= left || bottom <= top {
-        return;
-    }
-    let value = pixel_value(surface.bpp, colour);
-    for row in top..bottom {
-        let address = surface.address + row * surface.pitch + left * bytes;
-        for column in 0..(right - left) {
-            match bytes {
-                2 => cpu.mem.write_u16(address + column * 2, value as u16),
-                _ => cpu.mem.write_u32(address + column * 4, value),
-            }
-        }
-    }
-}
-
-/// Draws the button of the launcher on the picture of the game.
-///
-/// The guest draws it, so the word of the button wears the same font and
-/// the same colours as the words of the menu of the game.
-pub(crate) fn draw_launcher_button(cpu: &mut Cpu) {
-    let Some(button) = cpu.ddraw.launcher_button.clone() else {
-        return;
-    };
-    let Some(surface) = cpu.ddraw.primary().cloned() else {
-        return;
-    };
-    if surface.bpp / 8 == 0 {
-        return;
-    }
-    let [left, top, right, bottom] = button.rect;
-    if right <= left || bottom <= top {
-        return;
-    }
-    // The frame of the buttons of the game: the dark line on the top,
-    // on the bottom, on the left and on the right, the light line
-    // inside and on the bottom. The rectangle of the button is the one
-    // of a button of the game: the launcher measures it on the picture.
-    let fill = if button.hovered {
-        BUTTON_LIGHT
-    } else {
-        BUTTON_FILL
-    };
-    fill_rect(cpu, &surface, left, top, right, bottom, fill);
-    fill_rect(cpu, &surface, left, top, right, top + 1, BUTTON_DARK);
-    fill_rect(cpu, &surface, left + 1, top + 1, right, top + 2, BUTTON_LIGHT);
-    fill_rect(cpu, &surface, left, top, left + 1, bottom, BUTTON_DARK);
-    fill_rect(cpu, &surface, left + 1, top + 1, left + 2, bottom - 1, BUTTON_LIGHT);
-    fill_rect(cpu, &surface, right - 2, top + 2, right - 1, bottom - 2, BUTTON_DARK);
-    fill_rect(cpu, &surface, right - 1, top + 1, right, bottom - 1, BUTTON_LIGHT);
-    fill_rect(cpu, &surface, left + 1, bottom - 2, right - 1, bottom - 1, BUTTON_DARK);
-    fill_rect(cpu, &surface, left + 1, bottom - 1, right - 1, bottom, BUTTON_LIGHT);
-    // The word of the button, in the middle, with the font of the game.
-    let font = cpu.ddraw.font_of(cpu.ddraw.text_font);
-    let Some(mask) = crate::font::render_line(&button.text, &font) else {
-        return;
-    };
-    let x = left + (right - left - mask.width as i32) / 2 + mask.offset_x;
-    let y = top + (bottom - top - mask.height as i32) / 2;
-    let (red, green, blue) = BUTTON_TEXT;
-    let colour = (blue as u32) << 16 | (green as u32) << 8 | red as u32;
-    if cpu.ddraw.overlay_on {
-        // The launcher paints the word of the button at the size of the
-        // window: there the font is sharp too.
-        cpu.ddraw.push_word(surface.address, OverlayText {
-            x,
-            y,
-            height: font.height,
-            width: mask.width,
-            colour,
-            text: button.text.clone(),
-        });
-        return;
-    }
-    paint_mask_surface(cpu, &surface, &mask, x, y, colour, None);
-}
-
 #[path = "ddraw_blit.rs"]
 mod ddraw_blit;
+#[path = "ddraw_button.rs"]
+mod ddraw_button;
 #[path = "ddraw_frame.rs"]
 mod ddraw_frame;
 #[path = "ddraw_surface.rs"]
@@ -484,6 +367,11 @@ mod ddraw_vtable;
 mod ddraw_words;
 
 use self::ddraw_blit::*;
+pub(crate) use self::ddraw_button::{
+    draw_launcher_button, erase_word, publish_button, restore_pixels,
+};
+use self::ddraw_button::LauncherPixels;
+pub use self::ddraw_button::LauncherButton;
 use self::ddraw_frame::*;
 use self::ddraw_surface::*;
 use self::ddraw_text::*;
@@ -519,6 +407,9 @@ pub(super) fn create_surface_of(cpu: &mut Cpu, caps: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::ddraw_button::{
+        fill_rect, pixel_value, BUTTON_DARK, BUTTON_FILL, BUTTON_LIGHT,
+    };
 
     /// The address of the callback the test gives to DirectDraw.
     const CALLBACK: u32 = 0x0050_3000;
@@ -625,6 +516,60 @@ mod tests {
         assert_eq!(words.len(), 1);
         assert_eq!(words[0].text, "Opzioni");
         assert!(overlay_text(&cpu).contains("Opzioni"));
+        let _ = primary;
+    }
+
+    #[test]
+    fn the_picture_of_the_game_keeps_its_own_pixels_under_the_button() {
+        // The guest draws the button of the launcher on the picture of the
+        // game and puts the pixels of the game back when the picture is
+        // written: or the button stays on a screen that is not the menu.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 200;
+        cpu.ddraw.height = 100;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        let surface = surface_of(&cpu, primary).unwrap();
+        let at = |cpu: &Cpu, x: u32, y: u32| {
+            cpu.mem
+                .read_u16(surface.address + y * surface.pitch + x * 2)
+        };
+        // The game fills the screen with its own colour.
+        fill_rect(&mut cpu, &surface, 0, 0, 200, 100, (10, 20, 30));
+        let own = at(&cpu, 20, 20);
+        cpu.ddraw.launcher_button = Some(LauncherButton {
+            rect: [10, 10, 90, 40],
+            hovered: false,
+            text: "Opzioni".to_string(),
+        });
+        draw_launcher_button(&mut cpu);
+        assert_ne!(at(&cpu, 20, 20), own, "the button is not on the picture");
+        // The picture is written: the pixels of the game go back.
+        restore_pixels(&mut cpu);
+        assert_eq!(at(&cpu, 20, 20), own, "the picture of the game changed");
+        // And the picture that is written again has the button on it, and
+        // the game finds its own pixels again.
+        dump_picture(&mut cpu);
+        assert_eq!(at(&cpu, 20, 20), own, "the picture of the game changed");
+    }
+
+    #[test]
+    fn the_word_of_the_button_goes_away_with_the_button() {
+        // The word of the button is not a word of the game: when the button
+        // goes away, its word goes away with it.
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.ddraw.width = 200;
+        cpu.ddraw.height = 100;
+        let primary = create_surface_of(&mut cpu, 0x200);
+        cpu.ddraw.overlay_on = true;
+        crate::window::set_launcher_button(&mut cpu, [10, 10, 90, 40], false, "Opzioni".to_string());
+        assert_eq!(cpu.ddraw.screen_words().len(), 1);
+        // The launcher says that the button is gone: the game is not in its
+        // menu any more.
+        crate::window::set_launcher_button(&mut cpu, [0, 0, 0, 0], false, String::new());
+        assert!(
+            cpu.ddraw.screen_words().is_empty(),
+            "the word of the button stayed on the screen"
+        );
         let _ = primary;
     }
 

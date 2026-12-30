@@ -1,0 +1,35 @@
+# The barracks of the colony: what the building says when it is selected.
+#
+# The camera goes to the colony with the minimap click at (119,93). There
+# are two yellow tents in the view of the colony: the big one at the bottom
+# right (450,390) and the one at the top right (560,185).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 6000ms
+# The picture of the chapter of the battle: the arrow of the tutorial that
+# goes on is at the (149,462), the click that dismisses the picture does
+# not reach the game.
+click 149 462
+wait 2000ms
+screenshot t0
+# The colony.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+screenshot t0b
+# The big tent at the bottom right.
+click 450 390
+wait 1200ms
+screenshot t1
+# The tent at the top right.
+click 560 185
+wait 1200ms
+screenshot t2
+quit

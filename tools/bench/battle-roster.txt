@@ -1,0 +1,34 @@
+# The roster of the military of the colony and the panel of the recruitment,
+# in the save of the battle.
+#
+# The tab of the settlers is at (105,169) and the button of the recruitment
+# is the third one of the panel below it, at (82,198) (roadmap 3370). The
+# panel of the recruitment has a row for the Swordsmen, the Bowmen and the
+# Spearmen, with the arrow that raises the number of the recruits at the
+# x 58..63 and the y 344..351, 368..375 and 392..399, and the little man
+# with the number of the soldiers available at the x 20..27.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+screenshot p0
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+screenshot p1
+quit

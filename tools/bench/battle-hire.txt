@@ -1,0 +1,68 @@
+# The recruits of the colony: the button "Recruit Bowmen" of the panel of the
+# recruitment hires one soldier of that type.
+#
+# The row of the Swordsmen is at the y 348, the row of the Bowmen at the
+# y 371 and the row of the Spearmen at the y 394. The button that hires one
+# soldier is the arrow at the x 57 ("Recruit Bowmen"), the number of the
+# soldiers of the barracks is at the x 30 and the order at the x 83. The
+# word of the mode is at the x 53..103 and the y 412..422.
+#
+# The camera goes to the colony at the end and the panel of a Guard Tower
+# shows the soldiers that the settlement has free.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+screenshot r0
+# The button that hires one Bowman.
+click 57 371
+wait 1500ms
+screenshot r1
+click 57 371
+wait 1500ms
+screenshot r2
+# The button that hires one Spearman.
+click 57 394
+wait 1500ms
+screenshot r3
+# The soldiers walk out of the barracks.
+wait 20s
+screenshot r4
+# The colony and the panel of a Guard Tower: the soldiers that the
+# settlement has free.
+move 26 163
+wait 400ms
+mouse_down 26 163
+wait 250ms
+mouse_up 26 163
+wait 1000ms
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+click 267 327
+wait 900ms
+screenshot r5
+wait 30s
+screenshot r6
+quit

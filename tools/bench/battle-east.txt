@@ -1,0 +1,37 @@
+# The group of figures in the east of the colony: are they the army?
+#
+# The minimap click (133,93) puts the camera on the tile (209,170) (the
+# formula of roadmap: 2X-Y = 4*mx-284 and Y = 1.75*my+6.75). The group
+# stands on the grass at the screen (225..280, 205..295), the tent is at the
+# top left of the view.
+#
+# The rubber band takes only the military (roadmap 2721: the panel of the
+# selection shows the roster of the military), so a band over the group
+# that fills the panel says that the group is the army.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The east of the colony.
+move 133 93
+wait 400ms
+mouse_down 133 93
+wait 300ms
+mouse_up 133 93
+wait 1500ms
+screenshot e0
+# The band over the group of figures.
+drag 310 185 222 300 left 8
+wait 1200ms
+screenshot e1
+# A shift click on one figure of the group.
+key_down SHIFT
+click 258 232
+wait 600ms
+key_up SHIFT
+screenshot e2
+quit

@@ -1,0 +1,40 @@
+# The section of the soldiers of the panel of the recruitment: the icons of
+# the Swordsman (17,290), the Bowman (52,290) and the Spearman (87,290) are
+# buttons of the panel.
+#
+# The load of the save can show the picture of the chapter of the battle: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 6000ms
+click 149 462
+wait 2000ms
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+screenshot q0
+move 52 290
+wait 800ms
+screenshot q1
+# The button that hires a Bowman, if the icon is one.
+click 52 290
+wait 1500ms
+screenshot q2
+wait 5s
+screenshot q3
+quit

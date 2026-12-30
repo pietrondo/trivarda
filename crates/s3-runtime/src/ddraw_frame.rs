@@ -354,10 +354,14 @@ pub(crate) fn dump_picture(cpu: &mut Cpu) {
             cpu.ddraw.last_dump = Some(Instant::now());
             crate::bench::keep_picture(cpu);
         }
+        restore_pixels(cpu);
         return;
     }
     cpu.ddraw.last_dump = Some(Instant::now());
     write_picture(cpu);
+    // The button of the launcher is not part of the picture of the game:
+    // the game finds its own pixels again.
+    restore_pixels(cpu);
 }
 
 /// Writes the picture of the screen, if the last one is old enough.
@@ -380,7 +384,7 @@ pub(crate) fn dump_picture_if_due(cpu: &mut Cpu) {
 ///
 /// The file is written again only when the words change: the launcher
 /// reads it with the picture.
-fn write_overlay(cpu: &mut Cpu) {
+pub(super) fn write_overlay(cpu: &mut Cpu) {
     if !cpu.ddraw.overlay_on {
         return;
     }
@@ -605,3 +609,5 @@ mod tests {
 
 
 }
+
+

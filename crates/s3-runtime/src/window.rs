@@ -444,6 +444,30 @@ fn input_path() -> Option<PathBuf> {
     crate::data_dir().map(|folder| folder.join("input.txt"))
 }
 
+/// Tells the guest where the button of the launcher is.
+///
+/// The launcher says where the button is and what it says: the guest draws
+/// it with the colours and the font of the game. When the button goes away
+/// (the game is not in its menu any more) its word goes away with it and
+/// the picture of the game is written again, or the launcher keeps showing
+/// the button on a screen that is not the menu.
+pub(crate) fn set_launcher_button(cpu: &mut Cpu, rect: [i32; 4], hovered: bool, text: String) {
+    let previous = cpu.ddraw.launcher_button.as_ref().map(|button| button.rect);
+    if previous != Some(rect) {
+        if let Some(old) = previous {
+            crate::ddraw::erase_word(cpu, old);
+        }
+    }
+    cpu.ddraw.launcher_button = Some(crate::ddraw::LauncherButton {
+        rect,
+        hovered,
+        text,
+    });
+    if previous != Some(rect) {
+        crate::ddraw::publish_button(cpu);
+    }
+}
+
 /// Reads what the launcher wrote and turns it into messages.
 ///
 /// The file is read from the end of the last time: the launcher writes
@@ -503,14 +527,15 @@ pub fn pump(cpu: &mut Cpu) {
             // The button of the launcher, in the pixels of the game: the
             // guest draws it with the font of the game.
             "b" => {
-                cpu.ddraw.launcher_button = Some(crate::ddraw::LauncherButton {
-                    rect: [number(0), number(1), number(2), number(3)],
-                    hovered: number(4) != 0,
-                    text: words
+                set_launcher_button(
+                    &mut *cpu,
+                    [number(0), number(1), number(2), number(3)],
+                    number(4) != 0,
+                    words
                         .get(6..)
                         .map(|rest| rest.join(" "))
                         .unwrap_or_default(),
-                });
+                );
             }
             // The launcher paints the words of the game.
             "o" => {
@@ -601,3 +626,5 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+

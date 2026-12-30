@@ -1,0 +1,48 @@
+# The recruiting of the colony in Automatic: the barracks of the colony
+# trains the soldiers of the order (15 Bowmen and 15 Spearmen) and they come
+# out.
+#
+# The panel of the recruitment is at the left of the screen: the row of the
+# Swordsmen is at the y 348, the row of the Bowmen at the y 371 and the row
+# of the Spearmen at the y 394. The number of the soldiers that the barracks
+# is training is at the x 30 and the order at the x 83. The word of the mode
+# (Manual or Automatic) is at the x 53..103 and the y 412..422: the click
+# there turns the automatic recruiting on and off.
+#
+# The bench runs with game_speed = 5 in the settings of the data folder, so
+# 120 s of the wall clock are 600 s of the game.
+timeout 400s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+screenshot r0
+# The mode: Manual to Automatic.
+click 75 416
+wait 2s
+screenshot r1
+# The barracks works: 120 s of the wall clock at the speed 5.
+wait 60s
+screenshot r2
+wait 60s
+screenshot r3
+wait 60s
+screenshot r4
+quit

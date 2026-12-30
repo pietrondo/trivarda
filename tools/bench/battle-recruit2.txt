@@ -1,0 +1,48 @@
+# The names of the buttons of the panel of the recruitment: the tooltip of
+# the game is the oracle.
+#
+# The row of the Bowmen is at the y 371. The buttons of the row are: the
+# number of the soldiers that the barracks is training at the x 30, the
+# arrow that raises the order at the x 57, the arrow that lowers it at the
+# x 72, the order at the x 83, the button at the x 100 and the button at the
+# x 115 ("Fewer Bows", it lowers the order by five). The man with the
+# number of the settlers is at the x 13..27 and the y 405..425, the word of
+# the mode at the x 53..103 and the y 412..422.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+move 57 371
+wait 800ms
+screenshot t1
+move 72 371
+wait 800ms
+screenshot t2
+move 100 371
+wait 800ms
+screenshot t3
+move 22 412
+wait 800ms
+screenshot t4
+move 30 371
+wait 800ms
+screenshot t5
+quit

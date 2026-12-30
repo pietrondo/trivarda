@@ -1,0 +1,46 @@
+# The recruits of the colony: the panel of the recruitment is in Manual mode
+# with 15 Bowmen and 15 Spearmen ordered and none trained.
+#
+# The panel is at the left of the screen: the row of the Swordsmen is at the
+# y 348, the row of the Bowmen at the y 371 and the row of the Spearmen at
+# the y 394. Each row has the type at the x 17, the number of the soldiers
+# that the barracks is training at the x 30, the arrow that raises the
+# order at the x 57, the arrow that lowers it at the x 72, the order at the
+# x 83, the button that hires one soldier at the x 100 and the button that
+# hires the whole order at the x 115. The word of the mode (Manual or
+# Automatic) is at the x 53..103 and the y 412..422.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The tab of the settlers.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+# The panel of the recruitment.
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+screenshot r0
+# The button that hires the whole order of the Bowmen.
+click 115 371
+wait 1500ms
+screenshot r1
+# The button that hires the whole order of the Spearmen.
+click 115 394
+wait 1500ms
+screenshot r2
+# The soldiers walk out of the barracks.
+wait 30s
+screenshot r3
+quit

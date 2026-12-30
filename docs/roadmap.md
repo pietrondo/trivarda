@@ -3730,3 +3730,61 @@ that is not translated: the report of the last run says `not translated:
      four (the camera stays at the camp), and the trace of the system
      (RECOMP_BENCH_TRACE) does not fit the bench: with it the game
      presents three frames in 900 s and the script never leaves the menu.
+
+139. The picture of the chapter of the battle swallows the click of the
+     minimap, and the recruiting of the colony is in Manual mode with
+     nobody in training.
+     The load of the save can show the picture of the chapter of the
+     battle (the three helmets of the Egyptian and of the Imperial army)
+     over the whole screen. The picture takes every click and does not
+     answer the arrow of the tutorial: the click on the minimap that
+     follows leaves the camera at the camp and every script that loads
+     the save has to click the arrow of the tutorial at (149,462) before
+     the click on the minimap. With that click the camera comes to the
+     colony in every run (the run battle-tent) and the script of the
+     attack, tools/bench/battle-attack.txt, has it now.
+     The panel of the recruitment of the save (the tab of the settlers is
+     at (105,169) and the button of the recruitment at (82,198)) is in
+     Manual mode: the word of the mode is at the x 53..103 and the y
+     412..422 and the man with the number of the settlers (84) at the
+     x 13..27. The order is 0 Swordsmen, 15 Bowmen and 15 Spearmen (the
+     x 83 of the rows at the y 348, 371 and 394) and the number of the
+     soldiers in training (the x 30) is 0 for every type.
+     The buttons of the game name themselves: the arrow at the x 57 of a
+     row is "Recruit Bowmen" and raises the order by five (15 to 20 to
+     25), the buttons at the x 100 and x 115 are "Fewer Bowmen" and
+     lower it, and the icons of the section of the soldiers at the y 290
+     are "Promote Swordsman", "Promote Bowman" and "Promote Spearman".
+     The mode in Automatic does not hire anybody: with the word of the
+     mode changed and 180 s of the wall clock at the speed 5 (900 s of
+     the game) the number of the soldiers in training stays 0 and the
+     order does not move (the run battle-auto). The barracks of the
+     colony produces nobody in this save, and the panel of the barracks
+     in the world is what says why (bead pietr-3vub.2).
+     What else is in the view of the colony: the big yellow tent at the
+     (450,390) is a Grain Farm with eight workers and not the barracks,
+     and the group of figures in the east of the colony (the tile
+     (209,170)) are settlers: the band over them takes nothing.
+     The army of the colony is nine soldiers and only four of them are
+     found so far: 2 Swordsmen and 1 Spearman in the view of the towers
+     and a Bowman in the west (the tile (153,170)).
+
+140. The button of the launcher goes away with the menu of the game.
+     The guest draws the button of the launcher on the picture of the
+     game, so that the word of the button wears the font of the game,
+     and the pixels of the game stayed under it: on a screen that the
+     game draws only once the button stayed on the screen, with the word
+     of the launcher on it. The choice of the race (the picture of the
+     three helmets) is such a screen: the picture comes to the launcher
+     with the shared memory and the game does not draw it again, so the
+     button stayed in the middle of the picture.
+     The guest now keeps a copy of the pixels under the button
+     (crates/s3-runtime/src/ddraw_button.rs), puts them back when the
+     picture is written, and writes the picture again when the launcher
+     says that the button is gone: the word of the button goes away with
+     it (crates/s3-runtime/src/window.rs). The launcher finds the button
+     of the menu of the game on the picture of the choice of the race
+     only with the copy of the button hidden: without it the place of
+     the button would move at every frame.
+     The two tests of the runtime that watch the pixels and the word of
+     the button fail without the fix.

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.19, 30 December 2026
+
+- The button of the launcher goes away with the menu of the game. The
+  guest draws the button on the picture of the game, and the pixels of
+  the game stayed under it: on a screen that the game draws only once
+  (the choice of the race, for example) the button stayed on the screen
+  with the word of the launcher on it. The guest now keeps a copy of the
+  pixels under the button and puts them back when the picture is
+  written, and the word of the button goes away with the button
+  (crates/s3-runtime/src/ddraw_button.rs).
+- The bench of the battle of the tutorial: the picture of the chapter of
+  the battle (the three helmets) covers the screen when the save loads
+  and swallows every click, so the script of the attack clicks the arrow
+  of the tutorial at (149,462) before the click on the minimap
+  (tools/bench/battle-attack.txt). The panel of the recruitment of the
+  save is in Manual mode, with 15 Bowmen and 15 Spearmen ordered and none
+  of them in training: the "Recruit" arrow raises the order and the
+  "Fewer" buttons lower it (docs/roadmap.md).
+
+Open after this release: winning the tutorial battle at the enemy Guard
+Tower, the first objective of Beginner I, decoding the body of the GFX
+containers, and a native 16:9 layout.
+
 ## 0.1.18, 29 December 2026
 
 - The manifest `.recomp.json` is 2846 bytes again, under the 8 KB limit of
