@@ -1,0 +1,40 @@
+# The click of the button "Add Swordsman" of the panel of a Guard Tower,
+# alone, watched for 30 s.
+#
+# The panel of the tower is at the left of the screen: the row of the counts
+# (4, 3 and 2) is at y 398 and the columns of the three weapons are at x 52
+# (sword), 82 (bow) and 112 (spear). The row of the plus is at y 380 and the
+# row of the minus at y 416. The button of the person at x 20 is the Maximum
+# Garrison (y 380) and the Minimum Garrison (y 416).
+#
+# The tooltip of the game says "Add Swordsman" at (51,380) and "Remove
+# Swordsman" at (51,416). The click of the "Remove Swordsman" of the run
+# battle-panel2 (29 December 2026) changed nothing in 30 s.
+timeout 240s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The colony: the click on the minimap is held a little longer.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+# The Guard Tower of the colony: the panel of the tower opens.
+click 267 327
+wait 900ms
+screenshot a0
+# The plus of the sword.
+click 51 380
+wait 2s
+screenshot a1
+wait 8s
+screenshot a2
+wait 20s
+screenshot a3
+quit

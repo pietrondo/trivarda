@@ -1,0 +1,51 @@
+# The garrison of the Guard Towers of the colony, released with the button
+# "Minimum Garrison" (20,416), and the army that comes out.
+#
+# The panel of the tower is at the left of the screen: the row of the counts
+# is at y 398 and the columns of the three weapons are at x 52 (sword), 82
+# (bow) and 112 (spear). The button of the person at x 20 is the Maximum
+# Garrison (y 380) and the Minimum Garrison (y 416).
+#
+# The counts of the panel are the soldiers that the settlement has free: the
+# run battle-maxmin (29 December 2026) shows the count of the bowmen going
+# from 3 to 1 with the Maximum Garrison and back to 3 with the Minimum
+# Garrison, but only 5 s to 30 s after the click. Every run that looked at
+# the panel sooner than that saw nothing happen.
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The colony.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+# The first Guard Tower.
+click 267 327
+wait 900ms
+screenshot r0
+# The Minimum Garrison: the soldiers of the tower walk out.
+click 20 416
+wait 35s
+screenshot r1
+# The second Guard Tower.
+click 245 400
+wait 900ms
+screenshot r2
+click 20 416
+wait 35s
+screenshot r3
+# The army around the towers.
+drag 500 310 140 470 left 8
+wait 1200ms
+screenshot r4
+drag 160 200 630 478 left 8
+wait 1200ms
+screenshot r5
+quit

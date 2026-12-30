@@ -1,0 +1,56 @@
+# Which button of the panel of a Guard Tower really takes a soldier out of
+# the tower.
+#
+# The panel of the tower is at the left of the screen. The row of the counts
+# (4, 3 and 2) is at y 398 and the columns of the three weapons are at x 52
+# (sword), 82 (bow) and 112 (spear). The row of the plus is at y 380 and the
+# row of the minus at y 416. The button of the person at x 20 is the Maximum
+# Garrison (y 380) and the Minimum Garrison (y 416).
+#
+# The click of the Minimum Garrison of the run battle-army (29 December 2026)
+# only showed the tooltip: the counts stayed 4, 3 and 2 for 30 s. Here every
+# button of the panel is tried alone and the counts are captured after each.
+# The wait after every click is too short: the panel of the game answers 5 s
+# to 30 s after the click (roadmap 138), so this run sees nothing. The run
+# battle-maxmin waits 30 s and sees the effect.
+timeout 240s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+# The colony.
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1200ms
+# The Guard Tower of the colony: the panel of the tower opens.
+click 267 327
+wait 900ms
+screenshot g0
+# The minus of the sword: the count of the panel must go from 4 to 3.
+click 51 416
+wait 700ms
+screenshot g1
+# The minus of the sword again: from 3 to 2.
+click 51 416
+wait 700ms
+screenshot g2
+# The plus of the sword: from 2 back to 3.
+click 51 380
+wait 700ms
+screenshot g3
+# The Minimum Garrison: every weapon goes to its minimum.
+click 20 416
+wait 700ms
+screenshot g4
+# The Maximum Garrison: every weapon goes to its maximum.
+click 20 380
+wait 700ms
+screenshot g5
+wait 5s
+screenshot g6
+quit

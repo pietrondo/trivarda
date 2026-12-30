@@ -1,0 +1,60 @@
+# The name of every button of the panel of a Guard Tower, read from the
+# tooltip of the game, and the effect of one click watched for 30 s.
+#
+# The panel of the tower is at the left of the screen: the row of the counts
+# (4, 3 and 2) is at y 398 and the columns of the three weapons are at x 52
+# (sword), 82 (bow) and 112 (spear). The row of the plus is at y 380 and the
+# row of the minus at y 416. The button of the person at x 20 is the Maximum
+# Garrison (y 380) and the Minimum Garrison (y 416).
+#
+# The tooltip of the game is the oracle: the mouse only has to hover over
+# the button, and the name of the button is drawn next to the cursor. The
+# minus of the sword says "Remove Swordsman".
+#
+# The click of the minus of the sword of the run battle-garrison (29 December
+# 2026) changed nothing in 16 s. Here the click is alone and the counts are
+# watched for 30 s.
+timeout 240s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The colony: the click on the minimap at (119,93) is held a little longer,
+# the camera of the save is not always on the colony.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+# The Guard Tower of the colony: the panel of the tower opens.
+click 267 327
+wait 900ms
+screenshot p0
+move 20 380
+wait 700ms
+screenshot p1
+move 51 380
+wait 700ms
+screenshot p2
+move 112 380
+wait 700ms
+screenshot p3
+move 20 416
+wait 700ms
+screenshot p4
+move 82 416
+wait 700ms
+screenshot p5
+# The click of the minus of the sword, alone, watched for 30 s.
+click 51 416
+wait 1s
+screenshot p6
+wait 9s
+screenshot p7
+wait 20s
+screenshot p8
+quit

@@ -1,0 +1,34 @@
+# The army of the colony: how many soldiers the rubber band selects.
+#
+# The tutorial at message 57 says: "Make sure your entire army has arrived
+# (archers move slower) and all soldiers are selected. Click the RMB on the
+# enemy guard tower and enjoy the battle."
+#
+# The rubber band only selects soldiers when it starts on grass: a drag that
+# starts on a building selects that building instead. Two bands are tried:
+# from (500,310) to (140,470) and from (160,200) to (630,478).
+timeout 300s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+# The colony: the click on the minimap is held a little longer.
+move 119 93
+wait 400ms
+mouse_down 119 93
+wait 300ms
+mouse_up 119 93
+wait 1500ms
+screenshot c0
+# The first band.
+drag 500 310 140 470 left 8
+wait 1200ms
+screenshot c1
+# The second band.
+drag 160 200 630 478 left 8
+wait 1200ms
+screenshot c2
+quit

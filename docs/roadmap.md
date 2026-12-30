@@ -3691,3 +3691,42 @@ that is not translated: the report of the last run says `not translated:
      The fresh save of the battle with the trained army is kept in
      {data}/army57/slot 1.sav: loading it shows the Recruitment panel
      filled (the old clean-014 save showed it empty).
+
+138. The buttons of the panel of a Guard Tower are not dead: the panel of
+     the tower answers 5 s to 30 s after the click.
+     The run battle-army of 29 December 2026 clicked the button "Minimum
+     Garrison" of the Guard Tower of the colony and the counts of the panel
+     stayed 4, 3 and 2 for 30 s: the button looked dead, and every run
+     that followed (battle-garrison, battle-garrison2, battle-panel2)
+     said the same. The run battle-maxmin of 30 December 2026, with the
+     same click and a wait of 30 s, shows the count of the bowmen going
+     from 3 to 1 with the button "Maximum Garrison" and back to 3 with
+     the button "Minimum Garrison": the count is the same 1 s after the
+     click and the new one 30 s after it. The panel of the game answers
+     late, and every measurement that looked at it sooner saw nothing.
+     What the counts are: the soldiers that the settlement has free. The
+     two towers of the colony show the same 4 Swordsmen, 3 Bowmen and 2
+     Spearmen, the buttons "Add Swordsman" and "Remove Swordsman" do
+     nothing here (the tower wants no swordsman and holds none) and the
+     "Maximum Garrison" took two free bowmen into the tower.
+     The tooltips of the game name the buttons: "Maximum Garrison"
+     (20,380), "Minimum Garrison" (20,416), "Add Swordsman" (51,380),
+     "Add Bowman" (82,380), "Add Spearman" (112,380), "Remove Swordsman"
+     (51,416), "Remove Bowman" (82,416), "Remove Spearman" (112,416).
+     What is missing: the army of the colony is nine soldiers and the
+     rubber band of the bench selects three of them in the view of the
+     colony (2 Swordsmen and 1 Spearman, Strength 67 %): the other six
+     are outside the view. The battle of the tutorial needs six soldiers
+     against the six defenders of the camp (bead pietr-3vub.3.1).
+     The run battle-scan of 30 December 2026 looks for the rest of the
+     army in four tiles of the colony: the towers (181,170) hold 2
+     Swordsmen and 1 Spearman, the west (153,170) holds a Bowman, the
+     east (209,170) and the headquarters (196,199) hold the rest of the
+     army in small groups. The rubber band replaces the selection (a band
+     that finds nothing empties it), so the whole army needs a shift
+     click on every soldier, as the script of the tutorial does.
+     Two things of the bench that cost time: the click on the minimap at
+     (119,93) that moves the camera to the colony fails in one run of
+     four (the camera stays at the camp), and the trace of the system
+     (RECOMP_BENCH_TRACE) does not fit the bench: with it the game
+     presents three frames in 900 s and the script never leaves the menu.

@@ -1,0 +1,33 @@
+# Release the garrison of the Guard Tower of the colony (army57 save) with
+# the Minimum Garrison button and look at the ground around the tower 15
+# seconds later: the counts of the panel only change when a man has walked
+# out, so the capture after the click does not show the change yet.
+#
+# The counts of the panel are the soldiers that the settlement has free and
+# the panel of the game answers 5 s to 30 s after the click (roadmap 138):
+# this run looked at it too soon and the button looked dead. The run
+# battle-maxmin shows the effect.
+timeout 240s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1200ms
+click 267 327
+wait 900ms
+screenshot t0
+click 22 418
+wait 400ms
+screenshot t1
+wait 15s
+screenshot t2
+wait 15s
+screenshot t3
+quit

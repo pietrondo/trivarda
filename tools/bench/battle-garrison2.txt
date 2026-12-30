@@ -1,0 +1,39 @@
+# One button of the panel of a Guard Tower, watched for 16 s: the minus of
+# the bow at (82, 416). The run battle-garrison (29 December 2026) clicked
+# every button of the panel and only the count of the bow moved (3 -> 1),
+# five seconds after the last click. Here the button is alone and the
+# counts are captured every two seconds. The "Remove Bowman" does nothing:
+# the tower holds no bowman (roadmap 138).
+timeout 240s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+# The colony.
+move 119 93
+wait 200ms
+mouse_down 119 93
+wait 150ms
+mouse_up 119 93
+wait 1200ms
+# The Guard Tower of the colony: the panel of the tower opens.
+click 267 327
+wait 900ms
+screenshot a0
+# The minus of the bow.
+click 82 416
+wait 500ms
+screenshot a1
+wait 2s
+screenshot a2
+wait 2s
+screenshot a3
+wait 2s
+screenshot a4
+wait 2s
+screenshot a5
+wait 4s
+screenshot a6
+quit

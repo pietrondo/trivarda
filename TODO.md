@@ -17,10 +17,16 @@ High-level open work. The detailed log of changes and measurements is in
       enough against the six defenders. The Recruitment panel (Settlers
       tab) is empty after loading the save, while the same clicks in a
       fresh tutorial run show the Soldiers and Recruitment rows and train
-      the army in 600 s; the Guard Tower panel buttons (Maximum and
-      Minimum Garrison, plus and minus of the three weapons) have to
-      release the whole garrison. The plus bowman button was seen moving
-      a soldier (bow count 3 -> 1 in battle-exp48).
+      the army in 600 s. The Guard Tower panel buttons (Maximum and
+      Minimum Garrison, plus and minus of the three weapons) work, but
+      the panel of the game answers 5 s to 30 s after the click, so every
+      run that looked at it sooner saw nothing (roadmap 138). The counts
+      of the panel are the soldiers that the settlement has free: 4
+      Swordsmen, 3 Bowmen and 2 Spearmen, the same for every tower. The
+      army of the colony is nine soldiers and the rubber band selects only
+      three of them in the view of the colony (2 Swordsmen and 1
+      Spearman): the other six are outside the view and are what is still
+      missing.
 - [ ] Complete a first objective of the Beginner I scenario and verify
       saving and reloading a game. The scenario loads, the briefing says
       to destroy the Roman colony in the north of the island and a soldier
