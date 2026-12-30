@@ -1,0 +1,42 @@
+# The garrison of the west tower of the colony comes out.
+#
+# The band of the tutorial (160,200) to (630,478) in the west view selects
+# the tower of the west (the panel of the run battle-release3 shows it with
+# the garrison 3, 3 and 1): the click on the tower itself is not needed.
+#
+# Both the buttons of the panel are tried: the click of the "Maximum
+# Garrison" of the tower of the colony took the count of the Bowmen from 3
+# to 1 (roadmap 138) and the "Minimum Garrison" brought it back to 3.
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 600s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The west of the colony.
+move 91 93
+wait 300ms
+mouse_down 91 93
+wait 250ms
+mouse_up 91 93
+wait 3s
+# The band takes the tower.
+drag 160 200 630 478 left 8
+wait 1200ms
+screenshot z0
+# The Maximum Garrison.
+click 20 380
+wait 35s
+screenshot z1
+# The Minimum Garrison.
+click 20 416
+wait 35s
+screenshot z2
+quit

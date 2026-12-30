@@ -3848,3 +3848,38 @@ that is not translated: the report of the last run says `not translated:
      other, and the tower moves with it. The next step is to take the
      picture of the west view with the tower selected and to click the
      place of the tower in it.
+
+143. The buttons of the panel of a tower: "Maximum Garrison" sends the
+     surplus of the garrison out, and the battle is lost with the army of
+     the colony.
+     The counters of the panel are the garrison of the tower that is
+     selected: the tower of the west has 3 Swordsmen, 3 Bowmen and 1
+     Spearman (the swordsmen of the message 55) and the tower of the
+     colony has 4, 3 and 2. The button of the person at the (20,380),
+     whose tooltip says "Maximum Garrison", takes the Bowmen of the tower
+     from 3 to 1 and the two released soldiers walk out of it (the run
+     battle-release6 shows them at the top of the panel); the button at the
+     (20,416), "Minimum Garrison", calls them back in.
+     The band of the tutorial in the west view takes the tower of the west
+     and needs no click on the tower: the four places of the run
+     battle-release4 did not find it, because the camera of the minimap
+     click scrolls and does not arrive at once (the wait of 1.5 s is too
+     short, 3 s works).
+     The battle is still lost: the army of the colony is eight soldiers
+     (4 Swordsmen, 2 Bowmen and 2 Spearmen, with the shift of the run
+     battle-win5) and it dies at the camp (the panel says 8 after the
+     order, 1 after the fourth minute and 1 at the end). The three
+     Swordsmen and the Spearman that walk faster meet the camp alone and
+     die, and the rest follow them one by one: the Guard Tower of the
+     enemy is still standing and the messages 58 and 59 do not come.
+     So the colony has not the army that the battle needs: the blocker is
+     the recruiting, that produces nobody (bead pietr-3vub.2), and not the
+     selection, that now takes the whole army.
+     The clean setup and the launch on Windows, with the released
+     package of 0.1.19: the zip unpacked in an empty folder, the setup
+     from an empty data folder translates the game and builds it in
+     102.6 s (the build alone 1 m 32 s, on a machine that was busy with
+     the bench of the battle) and the game of the player starts from the
+     packaged launcher (3 frames, 1.05 s, the menu at 0x004631C9). The
+     first build was 1 m 04 s on an idle machine (roadmap 121): the
+     profile is the same and the difference is not measured.

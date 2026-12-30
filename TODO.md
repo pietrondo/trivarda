@@ -21,23 +21,15 @@ High-level open work. The detailed log of changes and measurements is in
       Minimum Garrison, plus and minus of the three weapons) work, but
       the panel of the game answers 5 s to 30 s after the click, so every
       run that looked at it sooner saw nothing (roadmap 138). The counts
-      of the panel are the soldiers that the settlement has free: 4
-      Swordsmen, 3 Bowmen and 2 Spearmen, the same for every tower. The
-      army of the colony is nine soldiers and the rubber band selects only
-      three of them in the view of the colony (2 Swordsmen and 1
-      Spearman): the other six are outside the view and are what is still
-      missing. The load of the save can show the picture of the chapter of
-      the battle (the three helmets) over the screen: it swallows every
-      click, so the script of the attack clicks the arrow of the tutorial
-      at (149,462) before the click on the minimap (roadmap 139).
-      The whole army is selected with four bands and the shift (the band
-      of the game drops the soldiers of the other views, the shift keeps
-      them): 4 Swordsmen, 3 Bowmen and 2 Spearmen, and the selection
-      survives the minimap. Nine soldiers are not enough: they die on the
-      way to the camp (the panel says 9, then 5, then nothing) and the
-      Guard Tower of the enemy is still standing. The garrison of the
-      towers of the colony has to join the army with the button "Minimum
-      Garrison" of the panel of the tower (roadmap 141).
+      of the panel are the garrison of the tower that is selected, and
+      the button "Maximum Garrison" sends the surplus of the garrison out
+      (roadmap 143). The whole army of the colony is selected with four
+      bands and the shift (roadmap 141): 4 Swordsmen, 3 Bowmen and 2
+      Spearmen. It is not enough: the army dies at the camp, one by one
+      as it arrives, and the Guard Tower of the enemy is still standing.
+      The blocker is the recruiting, that produces nobody: the panel is in
+      Manual mode with 15 Bowmen and 15 Spearmen ordered and none of them
+      in training, in Automatic too (roadmap 139, bead pietr-3vub.2).
 - [ ] Complete a first objective of the Beginner I scenario and verify
       saving and reloading a game. The scenario loads, the briefing says
       to destroy the Roman colony in the north of the island and a soldier
@@ -48,10 +40,19 @@ High-level open work. The detailed log of changes and measurements is in
 - [ ] Validate a clean setup and a launch on Windows: the setup from an
       empty folder and the portable zip of the release are checked, the
       launch of the installed game is not (roadmap 121).
+      Checked with the released package of 0.1.19: the zip unpacked in
+      an empty folder, the setup from an empty data folder translates and
+      builds the game in 102.6 s and the game of the player starts from
+      the packaged launcher (3 frames, 1.05 s, the menu at 0x004631C9).
+      The launch of the game in the window of the player is still to see
+      with the eyes (roadmap 143).
 - [ ] Keep the first build of the translated game as fast as possible;
       the launcher tells the player that compiling can take several
       minutes. The build of the translated game takes 1m04s from an empty
       folder: it is the profile that is left to keep fast (roadmap 121).
+      The build of the 0.1.19 took 1m32s on a machine that was busy with
+      the bench of the battle: the profile is the same and the difference
+      is not measured (roadmap 143).
 
 ## After 0.1.1, by parts
 
