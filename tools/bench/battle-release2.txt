@@ -1,0 +1,75 @@
+# The garrison of the towers of the colony comes out: the button "Minimum
+# Garrison" (20,416) of the panel of a Guard Tower.
+#
+# The panel of the game answers 5 s to 30 s after the click (roadmap 138),
+# so every click waits 35 s before the next one.
+#
+# The towers of the colony are at (267,327) and (245,400) in the view of the
+# minimap (119,93). The far west tower is in the view of the minimap (91,93).
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 600s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The towers of the colony.
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 1500ms
+screenshot g0
+# The first tower: the garrison comes out.
+click 267 327
+wait 1500ms
+click 20 416
+wait 35s
+screenshot g1
+# The second tower.
+click 245 400
+wait 1500ms
+click 20 416
+wait 35s
+screenshot g2
+# The whole army of the colony, with the shift.
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot g3
+key_down SHIFT
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot g4
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot g5
+move 105 93
+wait 300ms
+mouse_down 105 93
+wait 250ms
+mouse_up 105 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot g6
+key_up SHIFT
+quit

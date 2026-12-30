@@ -1,0 +1,56 @@
+# The garrison of the west tower of the colony comes out.
+#
+# The counters of the panel of a tower are the garrison of that tower: the
+# west tower has 3 Swordsmen, 3 Bowmen and 1 Spearman (the swordsmen of the
+# tutorial of message 55), the tower of the colony has 4, 3 and 2.
+#
+# The click of the "Maximum Garrison" of the tower of the colony took the
+# count of the Bowmen from 3 to 1 and the "Minimum Garrison" brought it
+# back to 3 (roadmap 138): the buttons are tried on the west tower, four
+# places around it, with both of them.
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 600s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The west of the colony.
+move 91 93
+wait 300ms
+mouse_down 91 93
+wait 250ms
+mouse_up 91 93
+wait 1500ms
+screenshot y0
+# The first place, with the Maximum Garrison.
+click 150 355
+wait 1500ms
+click 20 380
+wait 35s
+screenshot y1
+# The second place, with the Minimum Garrison.
+click 160 365
+wait 1500ms
+click 20 416
+wait 35s
+screenshot y2
+# The third place, with the Maximum Garrison.
+click 145 345
+wait 1500ms
+click 20 380
+wait 35s
+screenshot y3
+# The fourth place, with the Minimum Garrison.
+click 155 375
+wait 1500ms
+click 20 416
+wait 35s
+screenshot y4
+quit

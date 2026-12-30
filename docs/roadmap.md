@@ -3823,3 +3823,28 @@ that is not translated: the report of the last run says `not translated:
      population says 8, 3, 2, 0 and 5, 1, 0, 0). The next step is to
      empty every tower of the colony with the button, then to select the
      whole army and to march.
+
+142. The counters of the panel of a tower are the garrison of that tower,
+     and nine soldiers are not enough for the camp.
+     The tower of the west of the colony has 3 Swordsmen, 3 Bowmen and 1
+     Spearman (the swordsmen that the tutorial puts in it at message 55)
+     and the tower of the colony has 4, 3 and 2: the counters are the
+     garrison of the tower that is selected, not the free soldiers of the
+     settlement. The nine soldiers that the bands of the run battle-win3
+     take are the free ones.
+     The nine die at the camp: the panel of the selection says 9 after the
+     order, 5 after the first minute, 2 after the fourth and 1 after the
+     sixth; the three Swordsmen and the Spearman that walk faster meet the
+     camp alone and die, and the rest follow them one by one. The Guard
+     Tower of the enemy is still standing at the end and the messages 58
+     and 59 do not come.
+     So the garrison of the towers has to join the army: the button of the
+     panel that empties a tower (roadmap 138) on the tower of the west
+     gives seven soldiers more. The click on the tower is the part that is
+     still missing: the band of the west view takes the tower (the panel of
+     the run battle-release3 shows it) but the four places of the run
+     battle-release4, around the (150,360) of that view, did not find it:
+     the camera of the minimap click is not the same from a run to the
+     other, and the tower moves with it. The next step is to take the
+     picture of the west view with the tower selected and to click the
+     place of the tower in it.

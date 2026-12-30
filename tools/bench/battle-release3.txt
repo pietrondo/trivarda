@@ -1,0 +1,81 @@
+# The garrison of the west tower of the colony comes out.
+#
+# The tutorial puts the swordsmen of message 55 in the tower of the west
+# (roadmap: "the Guard Tower on the west ghost", the garrison arrives
+# between 180 s and 240 s after the order). In the view of the minimap
+# (91,93) the band of the tutorial starts on that tower.
+#
+# The panel of the game answers 5 s to 30 s after the click (roadmap 138).
+#
+# The picture of the chapter of the battle swallows the first clicks: the
+# arrow of the tutorial that goes on is at the (149,462).
+timeout 600s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# The west of the colony.
+move 91 93
+wait 300ms
+mouse_down 91 93
+wait 250ms
+mouse_up 91 93
+wait 1500ms
+screenshot w0
+# The tower of the west.
+click 160 200
+wait 1500ms
+screenshot w1
+# The Minimum Garrison: the garrison comes out.
+click 20 416
+wait 35s
+screenshot w2
+# The army of the west.
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w3
+# The whole army of the colony, with the shift.
+key_down SHIFT
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w4
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w5
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w6
+move 105 93
+wait 300ms
+mouse_down 105 93
+wait 250ms
+mouse_up 105 93
+wait 1200ms
+drag 160 200 630 478 left 8
+wait 800ms
+screenshot w7
+key_up SHIFT
+quit
