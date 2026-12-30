@@ -3883,3 +3883,25 @@ that is not translated: the report of the last run says `not translated:
      packaged launcher (3 frames, 1.05 s, the menu at 0x004631C9). The
      first build was 1 m 04 s on an idle machine (roadmap 121): the
      profile is the same and the difference is not measured.
+
+144. The picture of the game keeps its shape on a wide screen, and the
+     speed of the game answers at once.
+     The launcher stretched the picture of the game to fill the window and
+     the frame of the game of 1998 and its interface were bent by it (the
+     picture of the owner of 30 December 2026). The picture keeps the
+     shape of the game now and the sides of the window take the colour of
+     the frame of the game, taken from the edge of the picture: no black
+     band and nothing bent
+     (crates/s3-launcher/src/gui/frame.rs).
+     The panel of the options changed only the window or the fullscreen:
+     the wide screen switch of the older versions was in the file of the
+     settings and it took the choice of the player away (the choice of
+     the size of the picture did nothing). The switch does not count any
+     more (crates/s3-launcher/src/gui/game/mod.rs).
+     The speed of the game was the other choice that did nothing: the
+     guest read it when it started. The launcher writes the speed in the
+     file of the input now and the time of the game follows at once (the
+     line "s" of the input, crates/s3-runtime/src/window.rs).
+     The two tests of the fix: the speed of the game answers the launcher
+     while it runs, and the choice of the player counts and not the wide
+     screen of the old settings.

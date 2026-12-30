@@ -100,6 +100,9 @@ impl Launcher {
                 if Self::choice(ui, &text, self.settings.game_speed == speed) {
                     self.settings.game_speed = speed;
                     changed = true;
+                    // The time of the game answers at once: the guest
+                    // reads the speed while it runs.
+                    self.write_input(&format!("s {speed}\n"));
                 }
             }
         });

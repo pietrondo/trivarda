@@ -120,17 +120,35 @@ pub fn game_language() -> &'static str {
 
 /// How fast the time of the game goes, as the launcher asked for it.
 ///
+/// Zero means that the launcher has not asked yet: the time goes as it
+/// goes in the game of 1999, once.
+static GAME_SPEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// How fast the time of the game goes, as the launcher asked for it.
+///
 /// The launcher gives it with TRIVARDA_GAME_SPEED; without it the time
-/// goes as it goes in the game of 1999: once.
+/// goes as it goes in the game of 1999: once. The launcher can change it
+/// while the game runs, with the line "s" of the input file.
 pub fn game_speed() -> u32 {
-    static SPEED: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *SPEED.get_or_init(|| {
-        std::env::var("TRIVARDA_GAME_SPEED")
-            .ok()
-            .and_then(|asked| asked.trim().parse::<u32>().ok())
-            .map(|speed| speed.clamp(1, 5))
-            .unwrap_or(1)
-    })
+    let asked = GAME_SPEED.load(std::sync::atomic::Ordering::Relaxed);
+    if asked != 0 {
+        return asked;
+    }
+    let speed = std::env::var("TRIVARDA_GAME_SPEED")
+        .ok()
+        .and_then(|asked| asked.trim().parse::<u32>().ok())
+        .map(|speed| speed.clamp(1, 5))
+        .unwrap_or(1);
+    GAME_SPEED.store(speed, std::sync::atomic::Ordering::Relaxed);
+    speed
+}
+
+/// Sets how fast the time of the game goes.
+///
+/// The player changes the speed while the game runs: the time of the game
+/// answers at once.
+pub fn set_game_speed(speed: u32) {
+    GAME_SPEED.store(speed.clamp(1, 5), std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The folder where the launcher keeps the data of the game.
@@ -188,6 +206,18 @@ mod tests {
 
     fn cpu() -> Cpu {
         Cpu::new(0x0040_0000, 0x0100_0000)
+    }
+
+    #[test]
+    fn the_speed_of_the_game_answers_the_launcher_while_it_runs() {
+        // The player changes the speed in the panel of the options: the
+        // time of the game answers at once.
+        set_game_speed(3);
+        assert_eq!(game_speed(), 3);
+        set_game_speed(5);
+        assert_eq!(game_speed(), 5);
+        set_game_speed(1);
+        assert_eq!(game_speed(), 1);
     }
 
     #[test]

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.20, 30 December 2026
+
+- The picture of the game keeps its shape on a wide screen. The launcher
+  stretched it to fill the window, and the frame of the game of 1998 and
+  its interface were bent by it. The picture keeps the shape of the game
+  now, and the sides of the window take the colour of the frame of the
+  game: no black band and nothing bent
+  (crates/s3-launcher/src/gui/frame.rs).
+- The speed of the game answers at once: the player changes it in the
+  panel of the options and the time of the game follows, with no restart
+  (the line "s" of the input of the guest,
+  crates/s3-runtime/src/window.rs).
+- The choice of the player on the size of the picture counts again: the
+  wide screen switch of the older versions was in the file of the
+  settings and it took the choice away (crates/s3-launcher/src/gui/game/mod.rs).
+
 ## 0.1.19, 30 December 2026
 
 - The button of the launcher goes away with the menu of the game. The

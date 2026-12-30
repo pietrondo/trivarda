@@ -22,15 +22,32 @@ fn corner_tab(screen: egui::Rect) -> egui::Rect {
 }
 
 impl Launcher {
-    /// The scaling of the picture of the game: with the wide screen
-    /// on, the picture fills the whole area; the other choices are the
-    /// ones of the player.
+    /// The scaling of the picture of the game: the choice of the player.
+    ///
+    /// The older versions had a wide screen switch that filled the screen
+    /// with a stretched picture: it is in the file of the settings of
+    /// those, and it does not count any more, or the choice of the player
+    /// would have no effect.
     fn picture_scale(&self) -> &str {
-        if self.settings.widescreen {
-            "stretch"
-        } else {
-            self.settings.screen_scale.as_str()
-        }
+        self.settings.screen_scale.as_str()
+    }
+}
+
+#[cfg(test)]
+mod scale_tests {
+    use super::*;
+    use crate::config::Settings;
+
+    #[test]
+    fn the_choice_of_the_player_counts_and_not_the_wide_screen_of_the_old_settings() {
+        // The file of the settings of the older versions has the wide
+        // screen switch: it does not count any more, or the choice of the
+        // player would have no effect.
+        let mut settings = Settings::default();
+        settings.widescreen = true;
+        settings.screen_scale = "fit".to_string();
+        let launcher = Launcher::new(settings, std::path::PathBuf::new());
+        assert_eq!(launcher.picture_scale(), "fit");
     }
 }
 
@@ -80,6 +97,7 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -156,6 +174,7 @@ mod tests {
             )),
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -228,6 +247,7 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -296,6 +316,7 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -363,6 +384,7 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,

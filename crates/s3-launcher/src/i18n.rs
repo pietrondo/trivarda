@@ -122,9 +122,8 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("lang_italian", "Italian", "Italiano"),
     ("lang_spanish", "Spanish", "Spagnolo"),
     ("lang_polish", "Polish", "Polacco"),
-    ("widescreen", "Wide screen", "Schermo largo"),
     ("widescreen_check", "Fill the whole screen", "Riempie tutto lo schermo"),
-    ("widescreen_note", "The picture of the game fills the screen, stretched: the game of 1998 has no 16:9 of its own.", "Il quadro del gioco riempie lo schermo, steso: il gioco del 1998 non ha un 16:9 suo."),
+    ("widescreen_note", "The picture of the game keeps its shape: the game of 1998 has no 16:9 of its own, and the sides of the window take the colour of its frame.", "Il quadro del gioco mantiene la sua forma: il gioco del 1998 non ha un 16:9 suo, e i lati della finestra prendono il colore della sua cornice."),
     ("bigger_pictures", "Bigger pictures (upscaling)", "Immagini più grandi (upscaling)"),
     (
         "bigger_pictures_note",

@@ -110,6 +110,9 @@ impl Launcher {
                 .filter(|(_, used)| *used == size)
                 .map(|(slot, _)| slot);
             let slot = game_menu::free_slot(&image, previous);
+            // The colour of the frame of the game, from the edge of the
+            // picture: the sides of a wide screen take it.
+            let edge = crate::gui::frame::edge_colour(&image);
             let upload = if self.settings.bigger_pictures {
                 crate::upscale::edge_upscale(&image)
             } else {
@@ -118,6 +121,7 @@ impl Launcher {
             let folder = self.data_dir.clone();
             if let Some(game) = self.game.as_mut() {
                 game.overlay = crate::gui::frame::read_overlay(&folder);
+                game.edge = edge;
                 game.menu_slot = slot.map(|slot| (slot, size));
                 if let Some(texture) = &mut game.texture {
                     texture.set(upload, filter);
@@ -264,6 +268,32 @@ impl Launcher {
                 scale = _game_scale;
                 dimensions = (width, height);
                 if let Some(game) = self.game.as_ref() {
+                    // The wide screen: the picture keeps the shape of the
+                    // game and the sides of the window take the colour of
+                    // the frame of the game, so that nothing is bent and
+                    // no black band shows.
+                    if self.picture_scale() == "stretch"
+                        && (rect.width() < available.width() - 0.5
+                            || rect.height() < available.height() - 0.5)
+                    {
+                        let edge = game.edge;
+                        ui.painter().rect_filled(
+                            egui::Rect::from_min_max(
+                                available.min,
+                                egui::pos2(rect.min.x, available.max.y),
+                            ),
+                            egui::CornerRadius::ZERO,
+                            edge,
+                        );
+                        ui.painter().rect_filled(
+                            egui::Rect::from_min_max(
+                                egui::pos2(rect.max.x, available.min.y),
+                                available.max,
+                            ),
+                            egui::CornerRadius::ZERO,
+                            edge,
+                        );
+                    }
                     if let Some(texture) = &game.texture {
                         ui.painter().image(
                             texture.id(),

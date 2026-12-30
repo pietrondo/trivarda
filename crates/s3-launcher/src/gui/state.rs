@@ -332,6 +332,7 @@ impl Launcher {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
+            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,

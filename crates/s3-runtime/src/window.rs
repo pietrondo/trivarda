@@ -524,6 +524,10 @@ pub fn pump(cpu: &mut Cpu) {
                 cpu.dsound
                     .set_master_volume(number(0).clamp(0, 100) as u8);
             }
+            // How fast the time of the game goes (1..=5).
+            "s" => {
+                crate::set_game_speed(number(0).max(1) as u32);
+            }
             // The button of the launcher, in the pixels of the game: the
             // guest draws it with the font of the game.
             "b" => {

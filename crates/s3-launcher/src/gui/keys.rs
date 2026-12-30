@@ -154,9 +154,17 @@ mod tests {
     #[test]
     fn stretch_fills_widescreen_and_remap_key_applies_custom_bindings() {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1080.0));
-        let (stretched, _) = game_rect(screen, (640, 480), "stretch", true);
-        assert!((stretched.width() - 1920.0).abs() < 0.01);
+        // The picture of the game of 1999 has no 16:9 of its own: the
+        // stretched picture bends its frame, so it keeps its shape and the
+        // sides of the window take the colour of the frame of the game.
+        let (stretched, scale) = game_rect(screen, (640, 480), "stretch", true);
+        assert!((stretched.width() - 1440.0).abs() < 0.01);
         assert!((stretched.height() - 1080.0).abs() < 0.01);
+        assert!((scale - 2.25).abs() < 0.01);
+        // The picture keeps its shape: the aspect ratio of the game.
+        assert!(
+            ((stretched.width() / stretched.height()) - (640.0 / 480.0)).abs() < 0.001
+        );
 
         let mut controls = std::collections::BTreeMap::new();
         assert_eq!(remap_key(egui::Key::W, &controls), Some(0x57));

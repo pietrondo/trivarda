@@ -146,8 +146,10 @@ pub(super) fn mouse_command(pressed: bool, number: usize, pos: egui::Pos2, rect:
 }
 
 /// The rectangle of the game picture inside an area.
-/// `stretch` fills the entire area for widescreen monitors; `fit` and
-/// `original` preserve the aspect ratio (fullscreen upgrades `original`).
+/// `stretch` fills the area as far as the shape of the picture allows and
+/// the sides of the area take the colour of the frame of the game; `fit`
+/// and `original` preserve the aspect ratio (fullscreen upgrades
+/// `original`).
 pub(super) fn game_rect(
     area: egui::Rect,
     size: (usize, usize),
@@ -157,17 +159,38 @@ pub(super) fn game_rect(
     if size.0 == 0 || size.1 == 0 || area.width() <= 0.0 || area.height() <= 0.0 {
         return (area, 1.0);
     }
-    if mode == "stretch" {
-        let scale = (area.width() / size.0 as f32).max(0.0001);
-        return (area, scale);
-    }
     let fit = (area.width() / size.0 as f32).min(area.height() / size.1 as f32);
+    if mode == "stretch" {
+        // The picture of the game of 1999 has no 16:9 of its own: a
+        // stretched picture bends its frame and its interface. The picture
+        // keeps its shape here and the sides of the window take the colour
+        // of the frame of the game.
+        let scale = fit.max(0.0001);
+        let rect = egui::Rect::from_center_size(
+            area.center(),
+            egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
+        );
+        return (rect, scale);
+    }
     let scale = if fullscreen || mode == "fit" { fit } else { fit.min(1.0) };
     let rect = egui::Rect::from_center_size(
         area.center(),
         egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
     );
     (rect, scale.max(0.0001))
+}
+
+/// The colour of the frame of the game, taken from the edge of the picture.
+///
+/// The sides of a wide screen take it, so that the window has no black
+/// band and no bent picture.
+pub(super) fn edge_colour(image: &egui::ColorImage) -> egui::Color32 {
+    if image.pixels.is_empty() || image.size[0] == 0 || image.size[1] == 0 {
+        return egui::Color32::BLACK;
+    }
+    let row = image.size[1] / 2;
+    let index = (row * image.size[0]).min(image.pixels.len() - 1);
+    image.pixels[index]
 }
 
 #[cfg(test)]

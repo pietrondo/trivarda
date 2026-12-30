@@ -85,7 +85,7 @@ The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 25 December 2026. The
 numbers change with every change of the translator; the report of the
 last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 294 tests: 53 of the launcher, 29 of the recompiler, 211
+workspace has 296 tests: 54 of the launcher, 29 of the recompiler, 212
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -398,3 +398,4 @@ The code of this project is new. See [CREDITS.md](CREDITS.md).
 This project is not affiliated with or endorsed by Ubisoft, Blue Byte or
 GOG. The game and its contents belong to their owners. See
 [LEGAL.md](LEGAL.md) for what this project ships and what it does not.
+

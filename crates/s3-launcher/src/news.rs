@@ -6,20 +6,20 @@
 /// The notes of the release: the English words and the Italian ones.
 const NOTES: &[(&str, &str)] = &[
     (
-        "A click outside the panel of the options closes it and reaches the game: clicking Campaign opens the campaign without closing the panel first.",
-        "Un clic fuori dal pannello delle opzioni lo chiude e arriva al gioco: cliccando Campagna si apre la campagna senza dover chiudere prima il pannello.",
+        "The picture of the game keeps its shape on a wide screen: it is not stretched any more, so the frame of the game and its interface are not bent, and the sides of the window take the colour of the frame of the game.",
+        "Il quadro del gioco mantiene la sua forma su uno schermo largo: non è più steso, così la cornice del gioco e la sua interfaccia non si deformano, e i lati della finestra prendono il colore della cornice del gioco.",
     ),
     (
-        "The choice 16:9 uses the widest mode of the game (1024x768) and the launcher stretches the picture to fill the screen: no black bar on the right.",
-        "La scelta 16:9 usa la modalità più larga del gioco (1024x768) e il launcher stende il quadro per riempire lo schermo: niente banda nera a destra.",
+        "The speed of the game answers at once: the player changes it in the panel of the options and the time of the game follows, with no restart.",
+        "La velocità del gioco risponde subito: il giocatore la cambia nel pannello delle opzioni e il tempo del gioco segue, senza riavviare.",
+    ),
+    (
+        "The button of the launcher goes away with the menu of the game: it stays no more on the screens that the game draws only once.",
+        "Il pulsante del launcher va via con il menu del gioco: non resta più sulle schermate che il gioco disegna una volta sola.",
     ),
     (
         "The option \"Bigger pictures\" is now a live edge-aware upscaling of the enlarged picture: straight edges stay sharp and diagonals become smooth, with no restart.",
         "L'opzione \"Immagini più grandi\" è ora un upscaling che segue i contorni del quadro ingrandito: i bordi restano nitidi e le diagonali morbide, senza riavviare.",
-    ),
-    (
-        "The language chosen for the game is respected even when another launcher or an old settings file wrote it.",
-        "La lingua scelta per il gioco viene rispettata anche quando l'ha scritta un altro launcher o un vecchio file di impostazioni.",
     ),
     (
         "Still open: the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
