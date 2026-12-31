@@ -70,8 +70,10 @@ fn main() {
     }
     let settings_path = data_dir.join("settings.toml");
     let mut settings = config::Settings::load(&settings_path);
+    let mut settings_dirty = false;
     if let Some(language) = language {
         settings.ui_language = language;
+        settings_dirty = true;
     }
     // The game may come from an installer: it is laid out first, and the
     // folder of the game is then the folder it was laid out in.
@@ -100,9 +102,12 @@ fn main() {
     };
     if let Some(path) = &folder {
         settings.game_folder = path.display().to_string();
+        settings_dirty = true;
     }
-    if let Err(error) = settings.save(&settings_path) {
-        eprintln!("{error}");
+    if settings_dirty {
+        if let Err(error) = settings.save(&settings_path) {
+            eprintln!("{error}");
+        }
     }
 
     let result = match command {

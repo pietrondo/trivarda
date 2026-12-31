@@ -87,12 +87,20 @@ impl MixerState {
 
     /// Adds the samples of a track, ready to be played.
     pub fn add_pcm(&mut self, samples: Vec<u8>, format: WaveFormat) -> usize {
-        let voice_id = self.add_buffer(samples.len(), format, false);
-        if let Some(sample_id) = self.voices.get(voice_id).map(|voice| voice.sample_id) {
-            if let Some(store) = self.samples.get_mut(sample_id) {
-                *store = samples;
-            }
-        }
+        let sample_id = self.samples.len();
+        self.samples.push(samples);
+        let voice_id = self.voices.len();
+        self.voices.push(Voice {
+            sample_id,
+            primary: false,
+            format,
+            frequency: format.sample_rate,
+            volume_mb: 0,
+            pan_mb: 0,
+            playing: false,
+            looping: false,
+            position_fp: 0,
+        });
         voice_id
     }
 

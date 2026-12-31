@@ -3905,3 +3905,19 @@ that is not translated: the report of the last run says `not translated:
      The two tests of the fix: the speed of the game answers the launcher
      while it runs, and the choice of the player counts and not the wide
      screen of the old settings.
+
+145. Clean setup and first-frame launch verified on Linux (WSL Ubuntu
+     x86-64, kernel 6.6.87.2-microsoft-standard-WSL2, ext4 data directory,
+     `CARGO_BUILD_JOBS=2`), matching the Windows check in entry 143
+     (closes bead `pietr-3vub.18`).
+     `cargo build --release --locked -p s3-launcher` succeeded in 2m 48s.
+     `s3-launcher detect` recognized the GOG copy
+     (`00a925cfdcfc3349b5d0f3b8a4c312f01b813e363b4464f6f3d6de17804d950b`).
+     `s3-launcher prepare` from an empty data directory translated 29,838
+     functions, 160,763 blocks and 11,220,937 instructions (0 not
+     translated), compiled the 56 MB `s3-guest` ELF binary in 2m 45s
+     (2m 58s total including decoding all 13 music tracks), and printed
+     `progress 1 The translated game is ready`. A second `prepare` printed
+     `progress 1 Already built`. `s3-launcher bench boot.txt` completed in
+     1.13 s (21,321 syscalls) and `bench first-frame.txt` rendered an
+     800x600 primary-surface frame in 0.54 s (`status: completed`).

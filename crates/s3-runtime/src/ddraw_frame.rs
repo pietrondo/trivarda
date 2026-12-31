@@ -39,10 +39,10 @@ pub(super) fn read_rect(cpu: &Cpu, pointer: u32) -> Option<(u32, u32, u32, u32)>
         return None;
     }
     Some((
-        cpu.mem.read_u32(pointer) as i32 as u32,
-        cpu.mem.read_u32(pointer + 4) as i32 as u32,
-        cpu.mem.read_u32(pointer + 8) as i32 as u32,
-        cpu.mem.read_u32(pointer + 12) as i32 as u32,
+        (cpu.mem.read_u32(pointer) as i32).max(0) as u32,
+        (cpu.mem.read_u32(pointer + 4) as i32).max(0) as u32,
+        (cpu.mem.read_u32(pointer + 8) as i32).max(0) as u32,
+        (cpu.mem.read_u32(pointer + 12) as i32).max(0) as u32,
     ))
 }
 

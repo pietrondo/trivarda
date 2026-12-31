@@ -143,6 +143,33 @@ the width of the world area is DAT_00730f18, the side panel is
 DAT_00730f24, the minimap is DAT_00730f28 and the right edge of the
 world area is DAT_00730f20.
 
+The complete set of layout globals written by `FUN_004c7490` (read
+directly from the translated `bb_004C7490`):
+
+| Address | Role | Mode 1 (640x480) | Mode 2 (800x600) | Mode 3 (1024x768) |
+|---|---|---|---|---|
+| `0x00730F08` | mode index | 1 | 2 | 3 |
+| `0x00730F0C` | screen width | 640 | 800 | 1024 |
+| `0x00730F10` | screen height | 480 | 600 | 768 |
+| `0x00730F14` | bits per pixel | 16 | 16 | 16 |
+| `0x00730F18` | world area width | 504 | 624 | 808 |
+| `0x00730F1C` | world area height | 480 | 600 | 768 |
+| `0x00730F20` | right edge / offset | 437 | 540 | 697 |
+| `0x00730F24` | side panel width | 136 | 176 | 216 |
+| `0x00730F28` | minimap width | 128 | 160 | 208 |
+| `0x00730F2C` | layout parameter | 4 | 8 | 6 |
+| `0x00730F30` | layout parameter | 10 | 5 | 8 |
+| `0x00730F34` | layout parameter | 142 | 170 | 224 |
+| `0x00730F38` | layout parameter | 3 | 4 | 5 |
+| `0x00730F3C` | layout parameter | 8 | 8 | 8 |
+| `0x00730F40` | layout parameter | 152 | 171 | 228 |
+
+In the translated `S3.EXE` code, `0x00730F08` (the mode index) is
+referenced **459 times**, and `0x00730F0C..0x00730F28` are referenced
+**177 times**. Adding a native 4th mode (`1280x720`) therefore requires
+auditing those mode-indexed tables and decoding the `GFX` container body
+(`pietr-3vub.29`), not only patching `FUN_004c7490` and `FUN_0042ce90`.
+
 The switch to the screen of the game is FUN_0042ce90: it reads the
 current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the
 mode asked is not the current one, sends the message 0x804 to the window

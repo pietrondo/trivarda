@@ -165,15 +165,17 @@ pub fn run(
     let (built, build_error) = build_crate(&build, cargo, progress);
     // The music of the game: the tracks are in the format Ogg Vorbis, and
     // the runtime reads samples of PCM.
-    progress(Step::Line("Decoding the music of the game".to_string()));
-    match crate::audio::decode_tracks(&copy.root, data_dir) {
-        Ok(0) => progress(Step::Line(
-            "the copy of the game has no music in it".to_string(),
-        )),
-        Ok(count) => progress(Step::Line(format!("{count} tracks of music decoded"))),
-        Err(error) => progress(Step::Line(format!(
-            "the music of the game is not decoded: {error}"
-        ))),
+    if built {
+        progress(Step::Line("Decoding the music of the game".to_string()));
+        match crate::audio::decode_tracks(&copy.root, data_dir) {
+            Ok(0) => progress(Step::Line(
+                "the copy of the game has no music in it".to_string(),
+            )),
+            Ok(count) => progress(Step::Line(format!("{count} tracks of music decoded"))),
+            Err(error) => progress(Step::Line(format!(
+                "the music of the game is not decoded: {error}"
+            ))),
+        }
     }
     Ok(Outcome {
         functions: translation.report.functions,

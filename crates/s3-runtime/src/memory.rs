@@ -78,11 +78,15 @@ impl Memory {
     /// Takes a stack for a thread: the bottom and the top of it.
     pub fn alloc_stack(&mut self, size: u32) -> (u32, u32) {
         let top = self.thread_next & !15;
-        let bottom = top - size;
+        let bottom = top
+            .checked_sub(size)
+            .expect("no room for the stack of a thread");
         if bottom < self.base {
             panic!("no room for the stack of a thread");
         }
-        self.thread_next = bottom - 0x1000;
+        self.thread_next = bottom
+            .checked_sub(0x1000)
+            .expect("no room for the stack of a thread");
         (bottom, top)
     }
 
@@ -305,21 +309,29 @@ impl Memory {
     }
 
     /// Puts a string in the scratch area and returns its guest address.
+    /// shortcut: fixed 64 KiB bump area because guest code may retain returned pointers.
     pub fn alloc_string(&mut self, text: &str) -> u32 {
         let bytes = text.as_bytes();
         let addr = self.scratch_next;
+        let end = bytes
+            .len()
+            .checked_add(1)
+            .and_then(|len| u32::try_from(len).ok())
+            .and_then(|len| addr.checked_add(len));
+        if end.is_none_or(|end| end > self.scratch_end) {
+            panic!("guest scratch area is full");
+        }
+        let end = end.unwrap();
         let mut strings = SCRATCH.lock().unwrap();
         strings.push((addr, text.to_string()));
         // Only the last ones are kept: the list is only for the fault.
         if strings.len() > 16 {
             strings.remove(0);
         }
-        if addr + bytes.len() as u32 + 1 > self.scratch_end {
-            panic!("guest scratch area is full");
-        }
+        drop(strings);
         self.write_bytes(addr, bytes);
         self.write_u8(addr + bytes.len() as u32, 0);
-        self.scratch_next = addr + bytes.len() as u32 + 1;
+        self.scratch_next = end;
         addr
     }
 
@@ -332,14 +344,25 @@ impl Memory {
     /// Windows gives the memory of VirtualAlloc on a page, and the game
     /// counts its pages with that alignment.
     pub fn alloc_aligned(&mut self, size: u32, align: u32) -> u32 {
-        let addr = (self.heap_next + align - 1) & !(align - 1);
-        if addr + size > self.heap_end {
+        let align = align.max(1);
+        let addr = self
+            .heap_next
+            .checked_add(align - 1)
+            .map(|value| value & !(align - 1));
+        let end = addr.and_then(|addr| addr.checked_add(size));
+        let (Some(addr), Some(end)) = (addr, end) else {
+            panic!(
+                "guest heap is full: {size} bytes asked, room left {}",
+                self.heap_end - self.heap_next
+            );
+        };
+        if end > self.heap_end {
             panic!(
                 "guest heap is full: {size} bytes asked, room left {}",
                 self.heap_end - self.heap_next
             );
         }
-        self.heap_next = addr + size;
+        self.heap_next = end;
         self.set_size(addr, size);
         addr
     }

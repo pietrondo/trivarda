@@ -91,7 +91,9 @@ fn home_folder() -> Option<PathBuf> {
 pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
     let _ = std::fs::create_dir_all(cargo_home());
     let _ = std::fs::create_dir_all(rustup_home());
-    let temp = std::env::temp_dir();
+    let temp = root().join("tmp");
+    std::fs::create_dir_all(&temp)
+        .map_err(|error| format!("cannot create {}: {error}", temp.display()))?;
     if cfg!(windows) {
         let installer = temp.join("rustup-init.exe");
         let url = "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe";
@@ -112,6 +114,7 @@ pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
             .env("CARGO_HOME", cargo_home())
             .env("RUSTUP_HOME", rustup_home())
             .status();
+        let _ = std::fs::remove_file(&installer);
         match result {
             Ok(status) if status.success() => {}
             Ok(status) => return Err(format!("the installer of Rust ended with {status}")),
@@ -136,6 +139,7 @@ pub fn install(progress: &mut dyn FnMut(&str)) -> Result<PathBuf, String> {
             .env("CARGO_HOME", cargo_home())
             .env("RUSTUP_HOME", rustup_home())
             .status();
+        let _ = std::fs::remove_file(&installer);
         match result {
             Ok(status) if status.success() => {}
             Ok(status) => return Err(format!("the installer of Rust ended with {status}")),

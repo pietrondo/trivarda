@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="title description">
   <title id="title">Trivarda: Recompilation snapshot</title>
-  <desc id="description">29,838 Candidate function starts. 160,763 Discovered basic blocks. 0 Untranslated entries. Release 0.1.19 is published: the button of the launcher goes away with the menu of the game, and the bench of the battle of the tutorial is faster and does not lose the click on the minimap. Still open: the battle at the enemy Guard Tower, a first objective in a scenario, the campaigns from the beginning to the end, and the graphics work of a true 16:9.</desc>
+  <desc id="description">29,838 Candidate function starts. 160,763 Discovered basic blocks. 0 Untranslated entries. Release 0.1.21 is published: clean setup and first-frame launch are verified on both Windows and Linux, GFX tables/RLE and MAP TLV framing are decoded and checked, and audit bugs are fixed. Still open: the battle at the enemy Guard Tower, a first objective in a scenario, the campaigns from the beginning to the end, and the graphics work of a true 16:9.</desc>
   <rect x="1" y="1" width="898" height="468" rx="20" fill="#19140e" stroke="#5f4931" stroke-width="2"/>
   <g font-family="system-ui, Segoe UI, sans-serif">
     <text x="32" y="40" fill="#f6c777" font-size="14" font-weight="700" letter-spacing="2">GOG ENGLISH / RUST</text>
-    <text x="868" y="40" fill="#cad2d5" font-size="14" text-anchor="end">2026-12-30</text>
+    <text x="868" y="40" fill="#cad2d5" font-size="14" text-anchor="end">2026-12-31</text>
     <text x="32" y="88" fill="#fffdf8" font-size="38" font-weight="750">Trivarda</text>
     <rect x="32" y="110" width="272" height="93" rx="10" fill="none" stroke="#5f4931"/>
     <text x="49" y="150" fill="#f6c777" font-size="32" font-weight="750">29,838</text>
@@ -15,15 +15,15 @@
     <rect x="596" y="110" width="272" height="93" rx="10" fill="none" stroke="#5f4931"/>
     <text x="613" y="150" fill="#f6c777" font-size="32" font-weight="750">0</text>
     <text x="613" y="179" fill="#e1e5e7" font-size="16">Untranslated entries</text>
-    <text x="32" y="240" fill="#fffdf8" font-size="22" font-weight="650">Release 0.1.19 is published: the button of the launcher goes away.</text>
-    <text x="32" y="266" fill="#e1e5e7" font-size="17">The guest puts the pixels of the game back under the button and writes the picture again.</text>
-    <text x="32" y="288" fill="#e1e5e7" font-size="17">The bench of the battle of the tutorial does not lose the click on the minimap.</text>
+    <text x="32" y="240" fill="#fffdf8" font-size="22" font-weight="650">Release 0.1.21: Windows &amp; Linux clean setup verified.</text>
+    <text x="32" y="266" fill="#e1e5e7" font-size="17">GFX index, RGB565 tiles, section 15/17/18 RLE and MAP TLV chunks are decoded.</text>
+    <text x="32" y="288" fill="#e1e5e7" font-size="17">Audit fixes landed across launcher, runtime memory, DirectDraw and file I/O.</text>
     <path d="M32 308H868" stroke="#f6c777" opacity=".28"/>
     <text x="32" y="332" fill="#f6c777" font-size="13" font-weight="700" letter-spacing="1.4">REMAINING MILESTONES</text>
     <text x="32" y="358" fill="#e1e5e7" font-size="16">The battle at the enemy Guard Tower, the last step of the tutorial.</text>
     <text x="32" y="380" fill="#e1e5e7" font-size="16">A first objective in a scenario, and the campaigns from the beginning to the end.</text>
     <text x="32" y="402" fill="#e1e5e7" font-size="16">A true 16:9 layout of the game, with its own pictures and its own tables.</text>
-    <text x="32" y="424" fill="#e1e5e7" font-size="16">A clean setup on Windows and Linux, from an empty folder to the game running.</text>
+    <text x="32" y="424" fill="#cad2d5" font-size="16">Done: clean setup and first-frame launch verified on Windows and Linux.</text>
     <text x="32" y="452" fill="#bdc7c9" font-size="14">Decoder totals may overlap; this is not a completion percentage.</text>
   </g>
 </svg>

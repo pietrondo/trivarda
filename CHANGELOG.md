@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.21, 31 December 2026
+
+- Verified clean setup and first-frame launch on Linux (WSL Ubuntu x86-64,
+  ext4, `CARGO_BUILD_JOBS=2`), matching the Windows check from 0.1.19:
+  `prepare` translates 29,838 functions / 160,763 blocks / 0 untranslated,
+  builds the 56 MB `s3-guest` binary in 2m 45s (2m 58s including 13 music
+  tracks), reports `Already built` on rerun, and renders an 800x600 first
+  frame in 0.54 s (closes `pietr-3vub.18`, `docs/roadmap.md` entry 145).
+- Decoded and verified the `GFX` container index and pixel encodings
+  across all 91 non-PE files (637 section tables, 18,414 offsets, 470
+  RGB565 landscape tiles, 3,234 section 15 RLE images, 298,472 frame
+  headers and 192,688 section 17/18 RLE frames) and the plaintext TLV
+  chunk framing of all 250 `MAP` files (3,615 chunks, 250 EOF markers,
+  0 errors). Enforced in `tools/check-formats.py` and documented in
+  `docs/formats.md` (`pietr-3vub.29`).
+- Documented the full 15-global layout table written by `FUN_004c7490`
+  (`0x00730F08..0x00730F40`) and reference counts (459 to `0x00730F08`,
+  177 to `0x00730F0C..0x00730F28`) in `docs/graphics.md` (`pietr-3vub.25`).
+- Fixed bugs from repository audit: explicit `game_language` is now kept
+  even when `ui_language` is Italian, CLI `run` and GUI `play` share the
+  same language rule, `read_rect` clamps negative signed coordinates to 0,
+  guest allocators use checked arithmetic, Unix `FrameShm::open` verifies
+  file size before `mmap`, `GetFileTime` fails properly on invalid
+  handles, `write_file` avoids copying guest bytes, `MixerState::add_pcm`
+  avoids double allocation, `setup::run` skips music decoding on failed
+  builds, `toolchain::install` downloads into a private temp directory and
+  cleans up, `main()` skips saving `settings.toml` on read-only commands,
+  `Launcher.log` is capped at 256 KiB in memory, `Pe::section_of` uses
+  64-bit end arithmetic, legacy TOML fallback preserves `[controls]`, and
+  15 unused `crates/s3-recomp/examples/tmp*.rs` scratch files were removed.
+
 ## 0.1.20, 30 December 2026
 
 - The picture of the game keeps its shape on a wide screen. The launcher

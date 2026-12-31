@@ -84,7 +84,7 @@ impl Settings {
             || explicit.eq_ignore_ascii_case("auto")
             || explicit.eq_ignore_ascii_case("English")
             || explicit.eq_ignore_ascii_case("en");
-        if self.game_language_follows && (followed != "English" || automatic) {
+        if self.game_language_follows && automatic {
             followed
         } else if explicit.is_empty() || explicit.eq_ignore_ascii_case("auto") {
             followed
@@ -152,16 +152,26 @@ impl Settings {
             return settings;
         }
         // Older Windows builds wrote unescaped paths in double quotes.
+        let mut in_controls = false;
         for line in text.lines() {
             let line = line.trim();
             if line.starts_with('#') || line.is_empty() {
                 continue;
             }
+            if line.starts_with('[') && line.ends_with(']') {
+                in_controls = line == "[controls]";
+                continue;
+            }
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
+            let key = key.trim().trim_matches('"');
             let value = value.trim().trim_matches('"');
-            match key.trim() {
+            if in_controls {
+                settings.controls.insert(key.to_string(), value.to_string());
+                continue;
+            }
+            match key {
                 "ui_language" => settings.ui_language = value.to_string(),
                 "game_language" => settings.game_language = value.to_string(),
                 "game_language_follows" => settings.game_language_follows = value == "true",
@@ -350,6 +360,10 @@ mod tests {
         settings.game_language = "Italian".into();
         settings.game_language_follows = true;
         assert_eq!(settings.effective_game_language(), "Italian");
+        settings.ui_language = "it".into();
+        settings.game_language = "German".into();
+        settings.game_language_follows = true;
+        assert_eq!(settings.effective_game_language(), "German");
         settings.ui_language = "it".into();
         settings.game_language = "auto".into();
         assert_eq!(settings.effective_game_language(), "Italian");

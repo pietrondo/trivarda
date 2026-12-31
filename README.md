@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.19](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.21](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -35,15 +35,16 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
 
 1. Win the tutorial's battle at the enemy Guard Tower and verify its end sequence.
 2. Complete a first objective in a single-player scenario and the campaigns, with saving, loading, controls and graphics against the original.
-3. Validate installation and launch from a clean setup on Windows and
-   Linux: the setup from an empty folder and the portable package of
-   Windows are checked today, the launch of the installed game is not.
+3. ~~Validate installation and launch from a clean setup on Windows and
+   Linux~~ — **Done** (`docs/roadmap.md` entries 143 and 145): Windows
+   clean setup + portable zip launch verified, and Linux clean setup +
+   build + 800x600 first-frame launch verified on WSL Ubuntu x86-64.
 4. Write a true 16:9 mode of the game, with its own layout and the bigger
    pictures derived from the copy of the player: the launcher has the 16:9
-   setting and now uses the widest mode (1024x768) stretched to fill the
-   screen, so there is no black band, but the world of the game is still
-   laid out in 4:3. The launcher option "Bigger pictures" applies a live
-   edge-aware upscale to the enlarged frame.
+   setting and now uses the widest mode (1024x768) while keeping the 4:3
+   aspect ratio and filling the side bars with the frame edge colour, so
+   there is no black band and no distorted UI. The launcher option "Bigger
+   pictures" applies a live edge-aware upscale to the enlarged frame.
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -63,8 +64,8 @@ The launcher says the same thing in the panel "What is new in this release".
 - A click outside the options panel closes it and reaches the game:
   clicking Campaign opens the campaign without closing the panel first.
 - The 16:9 choice no longer leaves a black band on the right: it uses
-  the widest mode of the game (1024x768) and the launcher stretches the
-  picture to fill the screen.
+  the widest mode of the game (1024x768), keeps its aspect ratio, and
+  fills the side bars with the frame edge colour.
 - "Bigger pictures" is now a live edge-aware upscale (Scale2x / EPX) of
   the enlarged picture: straight edges stay sharp and diagonals become
   smooth, with no restart.
@@ -79,7 +80,7 @@ The launcher says the same thing in the panel "What is new in this release".
 
 ## Status
 
-The current release is 0.1.19; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.21; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 25 December 2026. The

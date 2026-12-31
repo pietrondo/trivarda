@@ -190,7 +190,8 @@ impl Pe {
     pub fn section_of(&self, rva: u32) -> Option<&Section> {
         self.sections.iter().find(|section| {
             let size = section.virtual_size.max(section.raw_size);
-            rva >= section.virtual_address && rva < section.virtual_address + size
+            let end = (section.virtual_address as u64 + size as u64).min(0x1_0000_0000);
+            (rva as u64) >= section.virtual_address as u64 && (rva as u64) < end
         })
     }
 

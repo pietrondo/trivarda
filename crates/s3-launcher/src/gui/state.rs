@@ -44,9 +44,15 @@ impl Launcher {
         }
     }
     pub(super) fn log(&mut self, line: impl Into<String>) {
+        const MAX_LOG_BYTES: usize = 256 * 1024;
         let line = line.into();
         self.log.push_str(&line);
         self.log.push('\n');
+        if self.log.len() > MAX_LOG_BYTES {
+            let cut = self.log.len() - MAX_LOG_BYTES;
+            let start = self.log[cut..].find('\n').map_or(cut, |pos| cut + pos + 1);
+            self.log.drain(..start);
+        }
         // The log also goes on the disk: the player can send the file
         // when the game does not start.
         use std::io::Write;
@@ -76,11 +82,11 @@ impl Launcher {
     /// The language the game speaks: the one of the launcher, unless the
     /// player chose another one for the game in the options.
     pub(super) fn game_language(&self) -> String {
-        if self.settings.game_language_follows {
-            config::game_language_of(&self.language)
-        } else {
-            self.settings.game_language.clone()
-        }
+        let mut settings = config::Settings::default();
+        settings.ui_language = self.language.clone();
+        settings.game_language = self.settings.game_language.clone();
+        settings.game_language_follows = self.settings.game_language_follows;
+        settings.effective_game_language()
     }
     /// Keeps the settings on the disk.
     pub(super) fn save(&mut self) {

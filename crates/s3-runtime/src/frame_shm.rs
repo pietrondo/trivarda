@@ -437,7 +437,10 @@ mod imp {
     pub fn open(name: &str, size: usize) -> Option<(*mut u8, Handle)> {
         let path = shm_path(name);
         let file = OpenOptions::new().read(true).write(true).open(&path).ok()?;
-        // SAFETY: `file` is open read/write and expected to hold `size` bytes.
+        if file.metadata().ok()?.len() < size as u64 {
+            return None;
+        }
+        // SAFETY: `file` is open read/write and verified to hold at least `size` bytes.
         let view = unsafe {
             mmap(
                 ptr::null_mut(),

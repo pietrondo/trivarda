@@ -82,11 +82,68 @@ pictures. The game names this path among the other GFX names
 (`Gfx\Siedler3_18.f8007e01f.dat`), so a loader has to look at the
 magic before it reads the file.
 
+### The seven section tables
+
+Header fields `14` through `20` each point to an offset table inside the
+file. Every table begins with a 32-bit magic, a 16-bit total table byte
+size, and a 16-bit entry count (`<IHH`), followed by `count` little-endian
+32-bit file offsets pointing to the section's items:
+
+| Header field | Magic | Header bytes before offsets |
+|---|---|---|
+| 14 | `0x02412` | 8 |
+| 15 | `0x11306` | 8 |
+| 16 | `0x00106` | 8 |
+| 17 | `0x03112` | 8 |
+| 18 | `0x05982` | 8 |
+| 19 | `0x21702` | 8 |
+| 20 | `0x02607` | 12 (includes an extra `u32` before the offsets) |
+
+For every table, `table_size == header_bytes + count * 4`. Across the 91
+non-PE `GFX` files this accounts for **637 section tables** and **18,414
+entry offsets**, all verified in bounds with 0 errors.
+
+### Verified item headers and pixel encodings
+
+- **Section 14 (`0x02412`, landscape tiles, 470 items):**
+  Starts with `<HHBBBB` (`width`, `height`, four byte flags/dimensions).
+  Every tile spans exactly `6 + width * height * 2 + height * 2` bytes
+  (`128x128` -> `33030`, `32x32` -> `2118`, `64x256` -> `33286`). Pixels
+  are little-endian 16-bit **RGB565** (measured smoothness on tile 0:
+  26,929 as RGB565 vs 98,554 as RGB555, with bit 15 set in 2,364 of
+  16,384 pixels).
+- **Section 15 (`0x11306`, GUI/static images, 3,234 items):**
+  Starts with a 10-byte header `<hhhhH` (`width`, `height`, `offset_x`,
+  `offset_y`, `flags`), followed by a row-oriented RLE stream of
+  little-endian `u16` control words:
+  - `count = code & 0xFF` literal 16-bit pixels follow the control word
+  - `skip = (code >> 8) & 0x7F` transparent pixels skipped before the run
+  - `is_eol = (code & 0x8000) != 0` ends the current row
+  All 3,234 items decode cleanly to `rows == height` within bounds
+  (0 errors).
+- **Sections 16 (`0x00106`), 17 (`0x03112`), 18 (`0x05982`) (sprite,
+  shadow and torso sequences, 10,036 sequences / 298,472 frames):**
+  - Every sequence starts with `<IHH` (`magic = 0x1402`,
+    `header_bytes = 8`, `frame_count = data[offset + 7]`), followed by
+    `frame_count` relative 32-bit frame offsets.
+  - Every frame starts with a 12-byte header `<HHHHhh` (`header_bytes = 12`,
+    `flags`, `width`, `height`, `offset_x`, `offset_y`). All 298,472
+    frame headers match with 0 errors (105,784 in section 16, 94,242 in
+    section 17, 98,446 in section 18).
+  - **Section 16 (sprites):** 105,768 of 105,784 frames decode with the
+    same `u16` row-oriented RLE stream as section 15; 16 frames (8 pairs
+    in `Siedler3_13`, `Siedler3_36` and `Siedler3_46`) use a distinct
+    byte-oriented stream that is not yet decoded.
+  - **Sections 17 and 18 (shadows and torso masks):** every frame is a
+    stream of 2-byte control pairs `(count, skip)` where `skip & 0x80`
+    ends the row. All 94,242 + 98,446 = 192,688 frames decode cleanly
+    with 0 errors.
+
 ### What is not decoded yet
 
-The body of the containers, the index and the pictures themselves are
-not decoded. They are what the HD pictures need, so the loader of the
-game is the source to read next.
+The 16 alternate-encoded frames in section 16, the exact semantic of
+the 4-byte flag/index fields in section 14, and the compressed/encrypted
+body of `MAP` files are not decoded yet.
 
 ## The sounds: SND
 
@@ -111,23 +168,27 @@ where the sound blocks are is not decoded yet.
 250 files: 178 in `Map` (single, tutorial, multi, user), 24 in `S3`,
 24 in `S3QOTA` and 24 in `S3MCD`.
 
-The first 12 bytes:
+The first 8 bytes are the file header:
 
 | Bytes | What it is |
 |---|---|
-| 0 to 3 | four bytes: 180 different values in the 250 files |
-| 4 to 7 | the version: 10 (214 files) or 11 (36 files) |
-| 8 to 11 | another number: 147 different values in the 250 files |
+| 0 to 3 | checksum (`u32`, 180 distinct values in the 250 files) |
+| 4 to 7 | version (`u32`): 10 (214 files) or 11 (36 files) |
 
-The rest of the file is neither text nor a zlib stream: it has 4.9 to
-7.9 bits of entropy per byte, so it is compressed or encrypted. The
-game checks it, and says so when it does not like it:
-`DLG: Invalid map checksum. Map: %x  Expected: %x`.
-The copy of the game has zlib 1.1.3 inside, but no zlib stream was
-found in the body of any of the 250 maps.
+Starting at offset `8`, every map is a sequence of plaintext-framed
+TLV chunks (`<II`: `type_and_flags: u32`, `length: u32` including the
+8-byte chunk header). The chunk ID is `type_and_flags & 0xFFFF`; the
+stream ends at chunk ID `0` with 0 to 3 trailing padding bytes to align
+the file size to a multiple of 4. Across all 250 maps, **250/250** walk
+cleanly through **3,615 chunks** and end with an explicit chunk `0`
+(0 errors).
 
-The format of the body is not decoded yet. The loader of the game is
-the source to read next.
+The chunk payloads themselves have 4.9 to 7.9 bits of entropy per byte
+and contain no zlib stream (they are obfuscated/encrypted per chunk).
+The game verifies the header checksum and prints
+`DLG: Invalid map checksum. Map: %x  Expected: %x` on mismatch.
+
+The exact per-chunk payload decryption/decompression is not decoded yet.
 
 ## The voices: WAV
 

@@ -67,9 +67,91 @@ def check_gfx(game):
         expected = "%x%x%x" % (head[8], head[9], head[10])
         if not path.stem.endswith("." + expected):
             fail(f"GFX {path.name}: name does not carry {expected}")
-        for index in range(15, 21):
-            if not 0 < head[index] < len(data):
-                fail(f"GFX {path.name}: pointer {index} out of the file ({head[index]})")
+        gfx_sections = (
+            (14, 0x02412, 8),
+            (15, 0x11306, 8),
+            (16, 0x00106, 8),
+            (17, 0x03112, 8),
+            (18, 0x05982, 8),
+            (19, 0x21702, 8),
+            (20, 0x02607, 12),
+        )
+        for index, magic, base_hdr in gfx_sections:
+            offset = head[index]
+            if not 0 < offset <= len(data) - base_hdr:
+                fail(f"GFX {path.name}: pointer {index} out of the file ({offset})")
+                continue
+            sec_magic, table_size, count = struct.unpack_from("<IHH", data, offset)
+            if sec_magic != magic:
+                fail(f"GFX {path.name}: section {index} magic 0x{sec_magic:x}, expected 0x{magic:x}")
+                continue
+            expected_size = base_hdr + count * 4
+            if table_size != expected_size or offset + expected_size > len(data):
+                fail(f"GFX {path.name}: section {index} table size {table_size}, expected {expected_size}")
+                continue
+            entry_offsets = struct.unpack_from(f"<{count}I", data, offset + base_hdr)
+            for entry_off in entry_offsets:
+                if entry_off >= len(data):
+                    fail(f"GFX {path.name}: section {index} entry offset {entry_off} out of file")
+                    break
+            else:
+                if index in (16, 17, 18):
+                    for entry_off in entry_offsets:
+                        if entry_off + 8 > len(data):
+                            fail(f"GFX {path.name}: section {index} sequence header truncated at {entry_off}")
+                            break
+                        seq_magic, seq_hdr, _ = struct.unpack_from("<IHH", data, entry_off)
+                        if seq_magic != 0x1402 or seq_hdr != 8:
+                            fail(f"GFX {path.name}: section {index} bad sequence header 0x{seq_magic:x}/{seq_hdr}")
+                            break
+                        frame_count = data[entry_off + 7]
+                        for frame_rel in struct.unpack_from(f"<{frame_count}I", data, entry_off + 8):
+                            frame_off = entry_off + frame_rel
+                            if frame_off + 12 > len(data):
+                                fail(f"GFX {path.name}: section {index} frame header truncated at {frame_off}")
+                                break
+                            fhdr, _, fw, fh = struct.unpack_from("<HHHH", data, frame_off)
+                            if fhdr != 12:
+                                fail(f"GFX {path.name}: section {index} frame header size {fhdr}, expected 12")
+                                break
+                            if index in (17, 18):
+                                pos = frame_off + 12
+                                rows = 0
+                                while rows < fh and pos + 2 <= len(data):
+                                    if data[pos + 1] & 0x80:
+                                        rows += 1
+                                    pos += 2
+                                if rows != fh:
+                                    fail(f"GFX {path.name}: section {index} frame RLE ended at row {rows}/{fh}")
+                                    break
+                elif index == 15 and count > 0:
+                    for i, entry_off in enumerate(entry_offsets):
+                        if entry_off + 10 > len(data):
+                            fail(f"GFX {path.name}: section 15 image {i} header truncated")
+                            break
+                        w, h = struct.unpack_from("<hh", data, entry_off)
+                        if w <= 0 or h <= 0:
+                            fail(f"GFX {path.name}: section 15 image {i} invalid size {w}x{h}")
+                            break
+                        pos = entry_off + 10
+                        rows = 0
+                        while rows < h and pos + 2 <= len(data):
+                            code = struct.unpack_from("<H", data, pos)[0]
+                            pos += 2 + (code & 0xFF) * 2
+                            if code & 0x8000:
+                                rows += 1
+                        if rows != h or pos > len(data):
+                            fail(f"GFX {path.name}: section 15 image {i} RLE ended at row {rows}/{h}")
+                            break
+                elif index == 14 and count > 0:
+                    end_14 = head[20]
+                    for i, entry_off in enumerate(entry_offsets):
+                        w, h = struct.unpack_from("<HH", data, entry_off)
+                        nxt = entry_offsets[i + 1] if i + 1 < count else end_14
+                        expected_span = 6 + w * h * 2 + h * 2
+                        if nxt > entry_off and nxt - entry_off != expected_span:
+                            fail(f"GFX {path.name}: section 14 tile {i} ({w}x{h}) span {nxt - entry_off}, expected {expected_span}")
+                            break
     print(f"GFX: {pictures} pictures, {programs} files that are programs")
 
 
@@ -110,6 +192,19 @@ def check_maps(game):
             fail(f"MAP {path.name}: version {version}")
         if u32(data, 8) == 0:
             fail(f"MAP {path.name}: the number after the version is zero")
+        offset = 8
+        saw_eof = False
+        while offset + 8 <= len(data):
+            chunk_type, chunk_len = struct.unpack_from("<II", data, offset)
+            if chunk_len < 8 or offset + chunk_len > len(data):
+                fail(f"MAP {path.name}: bad chunk at {offset} (0x{chunk_type:x}, len={chunk_len})")
+                break
+            offset += chunk_len
+            if (chunk_type & 0xFFFF) == 0:
+                saw_eof = True
+                break
+        if not saw_eof or len(data) - offset > 3:
+            fail(f"MAP {path.name}: chunk stream ended improperly at {offset}/{len(data)} (eof={saw_eof})")
     print(f"MAP: {len(files)} files, versions {versions}")
 
 

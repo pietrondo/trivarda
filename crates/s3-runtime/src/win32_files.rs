@@ -14,11 +14,12 @@ pub(super) fn dispatch_files(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32],
         ("kernel32.dll", "SetFilePointer") => set_file_pointer(cpu, args),
         ("kernel32.dll", "GetFileSize") => get_file_size(cpu, args),
         ("kernel32.dll", "GetFileTime") => {
-            let ft = cpu
-                .with_file(args[0], |file, _| {
-                    file.metadata().ok().map(|meta| meta_filetime(&meta)).unwrap_or(0)
-                })
-                .unwrap_or(0);
+            let Some(ft) = cpu.with_file(args[0], |file, _| {
+                file.metadata().ok().map(|meta| meta_filetime(&meta)).unwrap_or(0)
+            }) else {
+                cpu.last_error = 6; // ERROR_INVALID_HANDLE
+                return 0;
+            };
             let low = ft as u32;
             let high = (ft >> 32) as u32;
             for pointer in &args[1..4] {
@@ -67,6 +68,7 @@ pub(super) fn dispatch_files(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32],
             std::env::set_current_dir(host_path(&path, &root, &cwd)).is_ok() as u32
         }
         ("kernel32.dll", "HeapAlloc") => allocate(cpu, args[2], "HeapAlloc"),
+        // shortcut: bump allocator never frees; acceptable until a guest session runs out of the 1 GiB heap.
         ("kernel32.dll", "HeapFree") => 1,
         ("kernel32.dll", "GetProcessHeap") => 0x0004_0000,
         ("kernel32.dll", "GlobalAlloc") | ("kernel32.dll", "LocalAlloc") => {
@@ -178,7 +180,8 @@ pub(super) fn allocate(cpu: &mut Cpu, size: u32, who: &str) -> u32 {
 
 /// Gives memory to the game on the alignment asked for.
 pub(super) fn allocate_aligned(cpu: &mut Cpu, size: u32, who: &str, align: u32) -> u32 {
-    if cpu.mem.room() < size + align {
+    let needed = size.checked_add(align);
+    if needed.is_none_or(|needed| cpu.mem.room() < needed) {
         crate::no_room(cpu, size, who);
     }
     cpu.mem.alloc_aligned(size, align)
@@ -302,8 +305,8 @@ pub(super) fn write_file(cpu: &mut Cpu, args: &[u32]) -> u32 {
     let wanted = args[2] as usize;
     let written_pointer = args[3];
     let result = cpu.with_file(handle, |file, memory| {
-        let bytes = memory.read_bytes(buffer, wanted);
-        write_counted(file, &bytes)
+        let bytes = memory.bytes(buffer, wanted);
+        write_counted(file, bytes)
     });
     finish_write(cpu, written_pointer, result)
 }
