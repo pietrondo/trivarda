@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.25, 31 December 2026
+
+- Fixed `tools/bench/scenario-play.txt` to select `Beginner I`
+  (`(145, 263)`) instead of `Beginner II` (`(145, 275)`), and verified
+  the live Roman `Beginner I` settlement (`pietr-3vub.4`,
+  `target/bench/out/scenario-beginner1/`, 1,002 frames, 113.56 s):
+  briefing matches decrypted `cid=11`/`cid=12` word-for-word, Swordsman
+  selects (`Strength: 42%`) and moves to `(486, 330)` (`docs/roadmap.md`
+  entry 157). Defeating the two northern highland opponents remains
+  open.
+- Fixed exclusive Win32 `dwTo` handling in `mciSendCommandA`
+  (`crates/s3-runtime/src/win32_misc.rs`) so `from 7 to 8 notify` plays
+  Track 7 only and delivers `MM_MCINOTIFY` (`hwnd=0x10001`) instead of
+  starting Track 8; verified live in `diag-music-notify2` (6,449 frames,
+  190.00 s). Closes `pietr-3vub.28` (`docs/roadmap.md` entry 156).
+- Added opt-in `scroll_speed` (`TRIVARDA_SCROLL_SPEED`, `1..=10`,
+  default `5` -> native `ScrollSpeed`) and documented community bugfix
+  candidates in `pietr-3vub.52`.
+- Preserved high-contrast 1-pixel UI corners, bitmap text, and menu
+  borders in `crates/s3-launcher/src/upscale.rs`
+  (`UI_CONTRAST_THRESHOLD = 110`) while keeping EPX smoothing on organic
+  terrain/sprite edges.
+
 ## 0.1.24, 31 December 2026
 
 - Added opt-in launcher toggles `skip_intro` (`TRIVARDA_SKIP_INTRO=1`

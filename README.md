@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.24](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.25](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -80,7 +80,7 @@ The launcher says the same thing in the panel "What is new in this release".
 
 ## Status
 
-The current release is 0.1.24; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.25; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 25 December 2026. The
