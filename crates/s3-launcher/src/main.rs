@@ -361,6 +361,7 @@ fn start(
     println!("{}", i18n::t(&settings.ui_language, "running"));
     let mut cmd = Command::new(&guest);
     cmd.arg(&game.exe).current_dir(&game.root);
+    config::backup_saves(data_dir, 5);
     settings.apply_guest_env(&mut cmd, data_dir);
     let status = cmd.status().map_err(|error| error.to_string())?;
     if !status.success() {

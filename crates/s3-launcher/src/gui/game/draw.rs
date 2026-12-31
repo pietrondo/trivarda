@@ -253,29 +253,47 @@ impl Launcher {
                     ui.label(egui::RichText::new(tr("gui_waiting")).color(PARCHMENT));
                     return;
                 }
-                let (rect, _game_scale) = game_rect(
+                let (base_rect, _game_scale) = game_rect(
                     available,
                     (width, height),
                     self.picture_scale(),
                     self.fullscreen,
                 );
+                let zoom = if let Some(game) = self.game.as_mut() {
+                    if !self.game_options {
+                        let (ctrl_scroll, reset_zoom) = ctx.input(|input| {
+                            let scroll = if input.modifiers.ctrl {
+                                input.smooth_scroll_delta.y
+                            } else {
+                                0.0
+                            };
+                            let reset = input.modifiers.ctrl && input.key_pressed(egui::Key::Num0);
+                            (scroll, reset)
+                        });
+                        if reset_zoom {
+                            game.zoom = 1.0;
+                        } else if ctrl_scroll.abs() > 0.1 {
+                            game.zoom = (game.zoom + ctrl_scroll * 0.0025).clamp(1.0, 3.0);
+                        }
+                    }
+                    game.zoom.clamp(1.0, 3.0)
+                } else {
+                    1.0
+                };
+                let rect = egui::Rect::from_center_size(base_rect.center(), base_rect.size() * zoom);
                 picture_rect = rect;
 
-                scale = _game_scale;
+                scale = _game_scale * zoom;
                 dimensions = (width, height);
                 if let Some(game) = self.game.as_ref() {
-                    // The wide screen: the picture keeps the shape of the
-                    // game and the sides of the window take the colour of
-                    // the frame of the game, so that nothing is bent and
-                    // no black band shows.
+                    let painter = ui.painter().with_clip_rect(available);
                     if rect.width() < available.width() - 0.5
                         || rect.height() < available.height() - 0.5
                     {
-                        ui.painter()
-                            .rect_filled(available, egui::CornerRadius::ZERO, egui::Color32::BLACK);
+                        painter.rect_filled(available, egui::CornerRadius::ZERO, egui::Color32::BLACK);
                     }
                     if let Some(texture) = &game.texture {
-                        ui.painter().image(
+                        painter.image(
                             texture.id(),
                             rect,
                             egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),

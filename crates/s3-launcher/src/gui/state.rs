@@ -291,6 +291,7 @@ impl Launcher {
             .current_dir(&game.root)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        crate::config::backup_saves(&self.data_dir, 5);
         self.settings.apply_guest_env(&mut command, &self.data_dir);
         if frame_shm.is_some() {
             command.env(s3_runtime::frame_shm::ENV_VAR, &shm_name);
@@ -337,6 +338,7 @@ impl Launcher {
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
+            zoom: 1.0,
             mouse: (-1, -1),
             mouse_down: [false; 3],
             keys_down: [false; 256],

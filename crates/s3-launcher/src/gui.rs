@@ -58,8 +58,8 @@ struct Game {
     /// The words of the game, painted by the launcher at the size of the
     /// window: the guest writes them down instead of painting them.
     overlay: Vec<(i32, i32, i32, u32, egui::Color32, String)>,
-    /// The colour of the frame of the game, taken from the edge of the
-    /// picture: the sides of a wide screen take it.
+    /// Launcher camera zoom multiplier (`1.0..=3.0`, adjusted with Ctrl+wheel or Ctrl+0).
+    zoom: f32,
     /// When the game was started, to catch the game that never draws.
     started: std::time::Instant,
     /// True when the launcher already said the game draws nothing.

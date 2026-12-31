@@ -48,6 +48,12 @@ pub struct Settings {
     pub alt_scroll_mode: bool,
     /// Camera scroll speed (`ScrollSpeed`, `1..=10`, default `5`).
     pub scroll_speed: u8,
+    /// Fog-of-war reveal speed (`FogSpeed`, `1..=5`, default `1`).
+    pub fog_speed: u8,
+    /// Whether in-game building help overlays are shown (`BuildHelp`).
+    pub build_help: bool,
+    /// Whether in-game tips and tricks popups are shown (`Tips&Tricks`).
+    pub tips_and_tricks: bool,
     /// Remapped host key name -> guest key name.
     pub controls: BTreeMap<String, String>,
 }
@@ -71,6 +77,9 @@ impl Settings {
             skip_intro: false,
             alt_scroll_mode: false,
             scroll_speed: 5,
+            fog_speed: 1,
+            build_help: true,
+            tips_and_tricks: true,
             controls: BTreeMap::new(),
         }
     }
@@ -113,7 +122,8 @@ impl Settings {
             .env("TRIVARDA_GAME_RESOLUTION", &self.game_resolution)
             .env("TRIVARDA_GAME_SPEED", self.game_speed.to_string())
             .env("RECOMP_AUDIO_VOLUME", self.effective_audio_volume().to_string())
-            .env("TRIVARDA_SCROLL_SPEED", self.scroll_speed.clamp(1, 10).to_string());
+            .env("TRIVARDA_SCROLL_SPEED", self.scroll_speed.clamp(1, 10).to_string())
+            .env("TRIVARDA_FOG_SPEED", self.fog_speed.clamp(1, 5).to_string());
         if self.game_resolution.eq_ignore_ascii_case("16:9") {
             cmd.env("TRIVARDA_NATIVE_WIDE", "1");
         }
@@ -122,6 +132,12 @@ impl Settings {
         }
         if self.alt_scroll_mode {
             cmd.env("TRIVARDA_SCROLL_MODE", "1");
+        }
+        if !self.build_help {
+            cmd.env("TRIVARDA_NO_BUILD_HELP", "1");
+        }
+        if !self.tips_and_tricks {
+            cmd.env("TRIVARDA_NO_TIPS", "1");
         }
     }
 
@@ -171,6 +187,15 @@ impl Settings {
             }
             if let Some(speed) = doc.get("scroll_speed").and_then(toml_edit::Item::as_integer) {
                 settings.scroll_speed = speed.clamp(1, 10) as u8;
+            }
+            if let Some(speed) = doc.get("fog_speed").and_then(toml_edit::Item::as_integer) {
+                settings.fog_speed = speed.clamp(1, 5) as u8;
+            }
+            if let Some(enabled) = doc.get("build_help").and_then(toml_edit::Item::as_bool) {
+                settings.build_help = enabled;
+            }
+            if let Some(enabled) = doc.get("tips_and_tricks").and_then(toml_edit::Item::as_bool) {
+                settings.tips_and_tricks = enabled;
             }
             if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
                 for (host, guest) in table.iter() {
@@ -261,7 +286,7 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\nscroll_speed = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\nscroll_speed = {}\nfog_speed = {}\nbuild_help = {}\ntips_and_tricks = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             self.game_language_follows,
@@ -278,6 +303,9 @@ impl Settings {
             self.skip_intro,
             self.alt_scroll_mode,
             self.scroll_speed.clamp(1, 10),
+            self.fog_speed.clamp(1, 5),
+            self.build_help,
+            self.tips_and_tricks,
         );
         if !self.controls.is_empty() {
             text.push_str("\n[controls]\n");
@@ -303,6 +331,62 @@ fn toml_string(value: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// Copies existing `*.sav` files in `{data_dir}/saves` into
+/// `{data_dir}/saves/backups` and keeps at most `keep` backups per save name.
+pub fn backup_saves(data_dir: &Path, keep: usize) {
+    if keep == 0 {
+        return;
+    }
+    let saves = data_dir.join("saves");
+    let Ok(entries) = std::fs::read_dir(&saves) else {
+        return;
+    };
+    let backups = saves.join("backups");
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_sav = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("sav"))
+            .unwrap_or(false);
+        if !is_sav || !path.is_file() {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if std::fs::create_dir_all(&backups).is_err() {
+            return;
+        }
+        let target = backups.join(format!("{stem}.{stamp}.sav"));
+        if !target.exists() {
+            let _ = std::fs::copy(&path, &target);
+        }
+        let prefix = format!("{stem}.");
+        let mut group: Vec<PathBuf> = std::fs::read_dir(&backups)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.starts_with(&prefix) && n.ends_with(".sav"))
+                    .unwrap_or(false)
+            })
+            .collect();
+        group.sort();
+        while group.len() > keep {
+            let oldest = group.remove(0);
+            let _ = std::fs::remove_file(oldest);
+        }
+    }
 }
 
 /// Where the launcher keeps its settings, the translated game and the logs.
@@ -363,6 +447,9 @@ mod tests {
             skip_intro: true,
             alt_scroll_mode: true,
             scroll_speed: 8,
+            fog_speed: 3,
+            build_help: false,
+            tips_and_tricks: false,
             controls,
         };
         assert_eq!(settings.effective_audio_volume(), 0);
@@ -394,6 +481,9 @@ mod tests {
         assert!(read.skip_intro);
         assert!(read.alt_scroll_mode);
         assert_eq!(read.scroll_speed, 8);
+        assert_eq!(read.fog_speed, 3);
+        assert!(!read.build_help);
+        assert!(!read.tips_and_tricks);
         assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
         assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
         std::fs::remove_file(&path).unwrap();
@@ -442,7 +532,27 @@ mod tests {
         assert!(!read.skip_intro);
         assert!(!read.alt_scroll_mode);
         assert_eq!(read.scroll_speed, 5);
+        assert_eq!(read.fog_speed, 1);
+        assert!(read.build_help);
+        assert!(read.tips_and_tricks);
         assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn backup_saves_copies_sav_and_prunes_old_backups() {
+        let dir = std::env::temp_dir().join(format!("s3-backup-test-{}", std::process::id()));
+        let saves = dir.join("saves");
+        let backups = saves.join("backups");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&backups).unwrap();
+        std::fs::write(saves.join("slot 1.sav"), b"current").unwrap();
+        for ts in [1u64, 2, 3, 4, 5] {
+            std::fs::write(backups.join(format!("slot 1.{ts}.sav")), b"old").unwrap();
+        }
+        backup_saves(&dir, 3);
+        let kept = std::fs::read_dir(&backups).unwrap().count();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(kept, 3);
     }
 }

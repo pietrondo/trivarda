@@ -60,6 +60,31 @@ pub fn resolution_number(mode: &str) -> u32 {
 }
 
 
+/// Fog-of-war reveal speed (`FogSpeed`, `1..=5`).
+///
+/// Controlled by `TRIVARDA_FOG_SPEED`; defaults to `1` (original default).
+pub fn fog_speed_setting() -> u32 {
+    std::env::var("TRIVARDA_FOG_SPEED")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .map(|v| v.clamp(1, 5))
+        .unwrap_or(1)
+}
+
+/// Whether in-game building help overlays are enabled (`BuildHelp`).
+///
+/// Controlled by `TRIVARDA_NO_BUILD_HELP=1`; defaults to `1` (enabled).
+pub fn build_help_setting() -> u32 {
+    u32::from(!crate::env_flag("TRIVARDA_NO_BUILD_HELP"))
+}
+
+/// Whether in-game tips and tricks popups are enabled (`Tips&Tricks`).
+///
+/// Controlled by `TRIVARDA_NO_TIPS=1`; defaults to `1` (enabled).
+pub fn tips_setting() -> u32 {
+    u32::from(!crate::env_flag("TRIVARDA_NO_TIPS"))
+}
+
 /// Camera scroll speed (`ScrollSpeed`, `1..=10`).
 ///
 /// Controlled by `TRIVARDA_SCROLL_SPEED`; defaults to `5` (original default).
@@ -216,7 +241,7 @@ impl Registry {
             ("Resolution", Value::number(resolution_setting())),
             ("NoAlpha", Value::number(0)),
             ("NoFlip", Value::number(0)),
-            ("FogSpeed", Value::number(1)),
+            ("FogSpeed", Value::number(fog_speed_setting())),
             ("GDIMouse", Value::number(1)),
             ("SystemBackBuffer", Value::number(0)),
             ("WaitVBlank", Value::number(1)),
@@ -228,14 +253,14 @@ impl Registry {
             ("MessageLevel", Value::number(9)),
             ("Intro", Value::number(intro_setting())),
             ("Language", Value::number(language_id(language))),
-            ("Tips&Tricks", Value::number(1)),
+            ("Tips&Tricks", Value::number(tips_setting())),
             ("Plus", Value::number(1)),
             ("ClanFlag", Value::number(0)),
             ("Mission", Value::number(1)),
             ("FontSize", Value::number(15)),
             ("Newbie", Value::number(0)),
             ("Gold", Value::number(1)),
-            ("BuildHelp", Value::number(1)),
+            ("BuildHelp", Value::number(build_help_setting())),
             ("GameZoneSelection", Value::number(511)),
             ("FirstLogon", Value::number(1)),
             ("BannerId", Value::number(0)),
@@ -572,6 +597,25 @@ mod tests {
         std::env::set_var("TRIVARDA_SKIP_INTRO", "1");
         assert_eq!(intro_setting(), 0);
         std::env::remove_var("TRIVARDA_SKIP_INTRO");
+    }
+
+    #[test]
+    fn fog_build_help_and_tips_follow_env_flags() {
+        std::env::remove_var("TRIVARDA_FOG_SPEED");
+        std::env::remove_var("TRIVARDA_NO_BUILD_HELP");
+        std::env::remove_var("TRIVARDA_NO_TIPS");
+        assert_eq!(fog_speed_setting(), 1);
+        assert_eq!(build_help_setting(), 1);
+        assert_eq!(tips_setting(), 1);
+        std::env::set_var("TRIVARDA_FOG_SPEED", "9");
+        std::env::set_var("TRIVARDA_NO_BUILD_HELP", "1");
+        std::env::set_var("TRIVARDA_NO_TIPS", "1");
+        assert_eq!(fog_speed_setting(), 5);
+        assert_eq!(build_help_setting(), 0);
+        assert_eq!(tips_setting(), 0);
+        std::env::remove_var("TRIVARDA_FOG_SPEED");
+        std::env::remove_var("TRIVARDA_NO_BUILD_HELP");
+        std::env::remove_var("TRIVARDA_NO_TIPS");
     }
 
     #[test]

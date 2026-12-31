@@ -168,14 +168,6 @@ impl Launcher {
         });
         ui.small(tr("bigger_pictures_note"));
         ui.small(tr("game_language_note"));
-        ui.horizontal(|ui| {
-            ui.label(tr("scroll_speed"));
-            let mut speed = self.settings.scroll_speed as i32;
-            if ui.add(egui::Slider::new(&mut speed, 1..=10)).changed() {
-                self.settings.scroll_speed = speed.clamp(1, 10) as u8;
-                changed = true;
-            }
-        });
         ui.separator();
         ui.strong(tr("options_audio"));
         ui.label(tr("audio_volume"));
@@ -192,6 +184,28 @@ impl Launcher {
         }
         ui.separator();
         ui.strong(tr("options_controls"));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("scroll_speed"));
+            let mut speed = self.settings.scroll_speed as i32;
+            if ui.add(egui::Slider::new(&mut speed, 1..=10)).changed() {
+                self.settings.scroll_speed = speed.clamp(1, 10) as u8;
+                changed = true;
+            }
+            ui.label(tr("fog_speed"));
+            let mut fog = self.settings.fog_speed as i32;
+            if ui.add(egui::Slider::new(&mut fog, 1..=5)).changed() {
+                self.settings.fog_speed = fog.clamp(1, 5) as u8;
+                changed = true;
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            if ui.checkbox(&mut self.settings.build_help, tr("build_help")).changed() {
+                changed = true;
+            }
+            if ui.checkbox(&mut self.settings.tips_and_tricks, tr("tips_and_tricks")).changed() {
+                changed = true;
+            }
+        });
         if ui.checkbox(&mut self.settings.gamepad_enabled, tr("gamepad_enable")).changed() {
             changed = true;
         }

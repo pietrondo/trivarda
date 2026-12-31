@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.27, 1 January 2027
+
+- Added opt-in native `S3.EXE` registry toggles `fog_speed` (`1..=5`,
+  default `1`), `build_help` (default `true`), and `tips_and_tricks`
+  (default `true`), wired through `Settings::apply_guest_env` and
+  `s3_runtime::env_flag`.
+- Added smooth GPU camera zoom in the launcher (`Ctrl+Wheel` from
+  `1.0x` to `3.0x`, `Ctrl+0` to reset) in
+  `crates/s3-launcher/src/gui/game/draw.rs` with viewport clipping so
+  pointer coordinates remain aligned.
+- Added automatic save backup rotation (`backup_saves` in
+  `crates/s3-launcher/src/config.rs`), copying `{data}/saves/*.sav`
+  into `{data}/saves/backups/` on launch and retaining the latest 5
+  backups per slot.
+- Made `stretch` scale mode genuinely fill the viewport while keeping
+  `fit` and `original` aspect-ratio preserving; fixed
+  `apply_native_wide` to return `(1280, 720)` only when guest layout
+  globals are updated; fixed `alu_shl` carry bit and `alu_imul`
+  sign-extension for `size < 4` in `crates/s3-runtime/src/cpu_alu.rs`.
+- Applied `/ponytail-audit` cleanup (removed dead `widescreen` field,
+  `edge_colour`, and `game.edge`; extracted `apply_guest_env` and
+  `env_flag`; simplified `mci_play_command`; silenced test warning in
+  `game_menu.rs`).
+- Closed `pietr-3vub.53` per owner request with verified findings kept
+  in bead notes (`0x78E0` seams and `0x0290`/`0x065E` shoreline pixels).
+
 ## 0.1.26, 31 December 2026
 
 - Replaced single-pixel edge sampling in
