@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.24, 31 December 2026
+
+- Added opt-in launcher toggles `skip_intro` (`TRIVARDA_SKIP_INTRO=1`
+  -> native `Intro = 0`) and `alt_scroll_mode`
+  (`TRIVARDA_SCROLL_MODE=1` -> native `ScrollMode = 1`), keeping the
+  original game defaults when off (`crates/s3-launcher/src/config.rs`,
+  `gui/settings.rs`, `gui/state.rs`, `main.rs`, `i18n.rs`,
+  `crates/s3-runtime/src/registry.rs`; `pietr-3vub.52`,
+  `docs/roadmap.md` entry 154).
+- Recorded verified `S3.EXE` virtual addresses and `.text` xrefs for
+  upcoming switchable community fixes (`Delete Catapult` VA
+  `0x00732D94` / xref `0x00590F57`, `Catapult fight` VA `0x00732DFC` /
+  xref `0x005933C8`, `ScrollMode` VA `0x006971AC` / xref `0x0040C693`).
+- Decrypted `Map\SINGLE\Beginner I.MAP` with the rolling XOR/shift
+  cipher seeded by `key = chunk_type & 0xFF`, locating the player
+  starts (`cid=2` at `0x0005FB`), state table (`cid=10` at `0x147F25`),
+  objective text (`cid=11` at `0x147FA4`), and hint (`cid=12` at
+  `0x14809E`). Closes `pietr-3vub.4.1` (`docs/roadmap.md` entry 155).
+
 ## 0.1.23, 31 December 2026
 
 - Wired `_inmm.dll!mciSendCommandA` (`MCI_OPEN`, `MCI_SET`, `MCI_STATUS`,
