@@ -370,6 +370,12 @@ fn start(
     if settings.game_resolution.eq_ignore_ascii_case("16:9") {
         cmd.env("TRIVARDA_NATIVE_WIDE", "1");
     }
+    if settings.skip_intro {
+        cmd.env("TRIVARDA_SKIP_INTRO", "1");
+    }
+    if settings.alt_scroll_mode {
+        cmd.env("TRIVARDA_SCROLL_MODE", "1");
+    }
     let status = cmd.status().map_err(|error| error.to_string())?;
     if !status.success() {
         return Err(format!("the translated game stopped with {status}"));

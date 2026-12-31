@@ -4028,3 +4028,40 @@ that is not translated: the report of the last run says `not translated:
      (~156.5 s of 44.1 kHz 16-bit stereo PCM). `MM_MCINOTIFY` is wired to
      `0x10001` via `music_worker::poll` when playback ends (not yet
      observed in the 78.05 s window because Track 7 is ~156.5 s long).
+
+154. Switchable community/QoL toggles started (`pietr-3vub.52`):
+     - Added opt-in `skip_intro` (`TRIVARDA_SKIP_INTRO=1`) and
+       `alt_scroll_mode` (`TRIVARDA_SCROLL_MODE=1`) settings in
+       `crates/s3-launcher/src/config.rs`, `gui/settings.rs`,
+       `gui/state.rs`, `main.rs`, `i18n.rs` and
+       `crates/s3-runtime/src/registry.rs`, driving `S3.EXE`'s native
+       `Intro` (`0` when enabled, `1` by default) and `ScrollMode` (`1`
+       when enabled, `0` by default) registry values.
+     - Confirmed `controls_wasd` camera preset already exists in
+       `crates/s3-launcher/src/gui/settings.rs`.
+     - Recorded verified `S3.EXE` string VAs and `.text` xrefs for the
+       remaining candidates before any patch:
+       `Delete Catapult nr. %i ...` (VA `0x00732D94`, xref `0x00590F57`),
+       `Catapult fight ...` (VA `0x00732DFC`, xref `0x005933C8`), and
+       `ScrollMode` registry key (VA `0x006971AC`, xref `0x0040C693`).
+
+155. `Beginner I.MAP` decrypted and `pietr-3vub.4.1` closed:
+     Using the rolling XOR/shift cipher seeded with `key = chunk_type & 0xFF`
+     (`v = b ^ key; key = ((key << 1) ^ v) & 0xFF`), all standard TLV
+     chunks of `Map\SINGLE\Beginner I.MAP` (`1,344,988` bytes) decrypt
+     cleanly:
+     - `cid=1` at `0x0005DB` (`len=32`): `sp=1`, `player_count=3`, `sr=2`.
+     - `cid=2` at `0x0005FB` (`len=143`): 3 × 45-byte player records with
+       starts `(201, 335)`, `(150, 100)`, `(311, 111)`.
+     - `cid=3` at `0x00068A` (`len=47`): team/alliance bytes (`01 01 02 01 02`).
+     - `cid=10` at `0x147F25` (`len=127`): scenario state/victory table
+       (`01 00 01 01 ...`, 10 × `ff 01`).
+     - `cid=11` at `0x147FA4` (`len=250`): objective text: *"Two of your
+       opponents occupying the highlands in the north of the island must
+       be defeated. Sufficient raw materials are available."*
+     - `cid=12` at `0x14809E` (`len=293`): hint text: *"Make sure you
+       secure your borders in the north early enough. Expand there to cut
+       off your opponents' way out of the highlands."*
+     Note: `pietr-3vub.3.1` remains honestly blocked on the `army57` save
+     (0 forged weapons, idle hill mines/smelter) until a tutorial
+     checkpoint with active mines or extra trained soldiers is saved.

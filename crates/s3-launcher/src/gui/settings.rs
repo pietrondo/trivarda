@@ -145,13 +145,27 @@ impl Launcher {
                 }
             }
         });
-        ui.label(tr("bigger_pictures"));
-        if ui
-            .checkbox(&mut self.settings.bigger_pictures, "")
-            .changed()
-        {
-            changed = true;
-        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr("bigger_pictures"));
+            if ui
+                .checkbox(&mut self.settings.bigger_pictures, "")
+                .changed()
+            {
+                changed = true;
+            }
+            if ui
+                .checkbox(&mut self.settings.skip_intro, tr("skip_intro"))
+                .changed()
+            {
+                changed = true;
+            }
+            if ui
+                .checkbox(&mut self.settings.alt_scroll_mode, tr("alt_scroll_mode"))
+                .changed()
+            {
+                changed = true;
+            }
+        });
         ui.small(tr("bigger_pictures_note"));
         ui.small(tr("game_language_note"));
         ui.separator();

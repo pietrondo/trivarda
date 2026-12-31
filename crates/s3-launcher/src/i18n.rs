@@ -130,6 +130,13 @@ const WORDS: &[(&str, &str, &str)] = &[
         "When the window is bigger than the picture of the game, the launcher doubles it with an edge-aware filter: straight edges stay sharp and diagonals become smooth. It applies at once.",
         "Quando la finestra è più grande del quadro del gioco, il launcher lo raddoppia con un filtro che segue i contorni: i bordi restano nitidi e le diagonali morbide. Si vede subito.",
     ),
+    ("skip_intro", "Skip intro videos", "Salta video introduttivi"),
+    ("alt_scroll_mode", "Alt scroll mode", "Scroll alternativo"),
+    (
+        "skip_intro_note",
+        "Sets the game's native Intro registry value to 0 on launch.",
+        "Imposta a 0 la chiave nativa Intro del gioco all'avvio.",
+    ),
     ("filter_sharp", "Sharp", "Nitido"),
     ("filter_smooth", "Smooth", "Morbido"),
     ("options_controls", "Controls and gamepad", "Comandi e gamepad"),

@@ -45,6 +45,10 @@ pub struct Settings {
     /// Whether the enlarged picture of the game is upscaled with an
     /// edge-aware filter in the window of the launcher.
     pub bigger_pictures: bool,
+    /// Whether the game skips startup intro videos (`Intro = 0`).
+    pub skip_intro: bool,
+    /// Whether the game uses alternate scroll mode (`ScrollMode = 1`).
+    pub alt_scroll_mode: bool,
     /// Remapped host key name -> guest key name.
     pub controls: BTreeMap<String, String>,
 }
@@ -66,6 +70,8 @@ impl Settings {
             audio_muted: false,
             gamepad_enabled: false,
             bigger_pictures: false,
+            skip_intro: false,
+            alt_scroll_mode: false,
             controls: BTreeMap::new(),
         }
     }
@@ -142,6 +148,12 @@ impl Settings {
             if let Some(enabled) = doc.get("bigger_pictures").and_then(toml_edit::Item::as_bool) {
                 settings.bigger_pictures = enabled;
             }
+            if let Some(enabled) = doc.get("skip_intro").and_then(toml_edit::Item::as_bool) {
+                settings.skip_intro = enabled;
+            }
+            if let Some(enabled) = doc.get("alt_scroll_mode").and_then(toml_edit::Item::as_bool) {
+                settings.alt_scroll_mode = enabled;
+            }
             if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
                 for (host, guest) in table.iter() {
                     if let Some(value) = guest.as_str() {
@@ -210,6 +222,16 @@ impl Settings {
                         settings.bigger_pictures = v;
                     }
                 }
+                "skip_intro" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.skip_intro = v;
+                    }
+                }
+                "alt_scroll_mode" => {
+                    if let Ok(v) = value.parse::<bool>() {
+                        settings.alt_scroll_mode = v;
+                    }
+                }
                 _ => {}
             }
         }
@@ -221,7 +243,7 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             self.game_language_follows,
@@ -236,6 +258,8 @@ impl Settings {
             self.audio_muted,
             self.gamepad_enabled,
             self.bigger_pictures,
+            self.skip_intro,
+            self.alt_scroll_mode,
         );
         if !self.controls.is_empty() {
             text.push_str("\n[controls]\n");
@@ -319,6 +343,8 @@ mod tests {
             audio_muted: true,
             gamepad_enabled: true,
             bigger_pictures: true,
+            skip_intro: true,
+            alt_scroll_mode: true,
             controls,
         };
         assert_eq!(settings.effective_audio_volume(), 0);
@@ -348,6 +374,8 @@ mod tests {
         assert!(read.audio_muted);
         assert!(read.gamepad_enabled);
         assert!(read.bigger_pictures);
+        assert!(read.skip_intro);
+        assert!(read.alt_scroll_mode);
         assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
         assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
         std::fs::remove_file(&path).unwrap();
@@ -394,6 +422,8 @@ mod tests {
         assert!(!read.gamepad_enabled);
         assert!(!read.widescreen);
         assert!(!read.bigger_pictures);
+        assert!(!read.skip_intro);
+        assert!(!read.alt_scroll_mode);
         assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
     }

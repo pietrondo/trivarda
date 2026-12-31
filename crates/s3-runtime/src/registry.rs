@@ -60,6 +60,30 @@ pub fn resolution_number(mode: &str) -> u32 {
 }
 
 
+/// Whether the game uses the alternate scroll mode (`ScrollMode = 1`).
+///
+/// Controlled by `TRIVARDA_SCROLL_MODE=1`; defaults to `0` (original mode).
+pub fn scroll_mode_setting() -> u32 {
+    let raw = std::env::var("TRIVARDA_SCROLL_MODE").unwrap_or_default();
+    if matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes") {
+        1
+    } else {
+        0
+    }
+}
+
+/// Whether the game skips the startup intro videos.
+///
+/// Controlled by `TRIVARDA_SKIP_INTRO=1`; defaults to `1` (original intro).
+pub fn intro_setting() -> u32 {
+    let raw = std::env::var("TRIVARDA_SKIP_INTRO").unwrap_or_default();
+    if matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes") {
+        0
+    } else {
+        1
+    }
+}
+
 /// The number the game knows a language by.
 ///
 /// The game keeps the texts of every language in the same file of the
@@ -195,13 +219,13 @@ impl Registry {
             ("GDIMouse", Value::number(1)),
             ("SystemBackBuffer", Value::number(0)),
             ("WaitVBlank", Value::number(1)),
-            ("ScrollMode", Value::number(0)),
+            ("ScrollMode", Value::number(scroll_mode_setting())),
             ("ScrollSpeed", Value::number(5)),
             ("SoundFormat", Value::number(1)),
             ("CDAudio", Value::number(2)),
             ("VideoFormat", Value::number(1)),
             ("MessageLevel", Value::number(9)),
-            ("Intro", Value::number(1)),
+            ("Intro", Value::number(intro_setting())),
             ("Language", Value::number(language_id(language))),
             ("Tips&Tricks", Value::number(1)),
             ("Plus", Value::number(1)),
@@ -538,5 +562,23 @@ mod tests {
         let general = registry.open(handle, "General").unwrap();
         registry.set_value(general, "Playername", Value::text("Pietro"));
         assert_eq!(registry.query(general, "Playername").unwrap().as_text(), "Pietro");
+    }
+
+    #[test]
+    fn intro_setting_defaults_to_original_and_skips_when_enabled() {
+        std::env::remove_var("TRIVARDA_SKIP_INTRO");
+        assert_eq!(intro_setting(), 1);
+        std::env::set_var("TRIVARDA_SKIP_INTRO", "1");
+        assert_eq!(intro_setting(), 0);
+        std::env::remove_var("TRIVARDA_SKIP_INTRO");
+    }
+
+    #[test]
+    fn scroll_mode_setting_defaults_to_original_and_switches_when_enabled() {
+        std::env::remove_var("TRIVARDA_SCROLL_MODE");
+        assert_eq!(scroll_mode_setting(), 0);
+        std::env::set_var("TRIVARDA_SCROLL_MODE", "1");
+        assert_eq!(scroll_mode_setting(), 1);
+        std::env::remove_var("TRIVARDA_SCROLL_MODE");
     }
 }
