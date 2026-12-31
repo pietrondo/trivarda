@@ -1,0 +1,147 @@
+# Tutorial battle attempt 8:
+# - In Recruitment tab (105,169 -> 82,198), order Swordsmen (57,348) and
+#   switch Automatic ON (75,416), wait for additional soldiers to train.
+# - Release garrisons with Minimum Garrison (20,416) on both colony towers
+#   and the west tower, select all with SHIFT + drag.
+# - Rally at (380,410) south of the enemy Guard Tower before attacking so
+#   Bowmen and melee units arrive together to eliminate defenders AND capture
+#   the tower.
+timeout 900s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 2000ms
+# Open Recruitment tab, order Swordsmen, enable Automatic.
+move 105 169
+wait 400ms
+mouse_down 105 169
+wait 250ms
+mouse_up 105 169
+wait 1500ms
+move 82 198
+wait 400ms
+mouse_down 82 198
+wait 250ms
+mouse_up 82 198
+wait 1500ms
+click 57 348
+wait 400ms
+move 58 348
+wait 200ms
+click 57 348
+wait 400ms
+move 58 348
+wait 200ms
+click 57 348
+wait 400ms
+click 75 416
+wait 2s
+screenshot rec0
+wait 120s
+screenshot rec1
+# Colony view (minimap 119,93): release garrison of BOTH adjacent Guard Towers.
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 3s
+click 267 327
+wait 1200ms
+click 20 416
+wait 20s
+click 235 375
+wait 1200ms
+click 20 416
+wait 25s
+# West view (minimap 91,93): release garrison of west tower.
+move 91 93
+wait 300ms
+mouse_down 91 93
+wait 250ms
+mouse_up 91 93
+wait 3s
+drag 160 200 630 478 left 8
+wait 1200ms
+click 20 416
+wait 25s
+# Select the whole army across all views using SHIFT + drag.
+drag 160 200 630 478 left 8
+wait 800ms
+key_down SHIFT
+move 119 93
+wait 300ms
+mouse_down 119 93
+wait 250ms
+mouse_up 119 93
+wait 3s
+drag 160 200 630 478 left 8
+wait 800ms
+move 115 109
+wait 300ms
+mouse_down 115 109
+wait 250ms
+mouse_up 115 109
+wait 3s
+drag 160 200 630 478 left 8
+wait 800ms
+move 125 101
+wait 300ms
+mouse_down 125 101
+wait 250ms
+mouse_up 125 101
+wait 3s
+drag 160 200 630 478 left 8
+wait 800ms
+move 105 93
+wait 300ms
+mouse_down 105 93
+wait 250ms
+mouse_up 105 93
+wait 3s
+drag 160 200 630 478 left 8
+wait 800ms
+key_up SHIFT
+screenshot army
+# Rally south of the enemy tower first so all units arrive together.
+move 108 32
+wait 300ms
+mouse_down 108 32
+wait 250ms
+mouse_up 108 32
+wait 3s
+click 380 410 right
+wait 60s
+screenshot rally
+# Attack the enemy Guard Tower together.
+click 385 190 right
+wait 30s
+screenshot a1
+click 380 225 right
+wait 60s
+screenshot a2
+click 385 190 right
+wait 90s
+screenshot a3
+wait 90s
+screenshot a4
+move 149 462
+wait 300ms
+mouse_down 149 462
+wait 250ms
+mouse_up 149 462
+wait 3s
+screenshot m58
+move 149 462
+wait 300ms
+mouse_down 149 462
+wait 250ms
+mouse_up 149 462
+wait 3s
+screenshot m59
+quit

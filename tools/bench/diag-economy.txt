@@ -1,0 +1,50 @@
+# Quick diagnostic of goods/weapons stock and production in the army57 save.
+timeout 90s
+wait 2f
+wait 500ms
+click 166 355
+wait 1200ms
+click 400 124
+wait 4500ms
+wait 2s
+click 149 462
+wait 1500ms
+# Middle tab: Goods / Inventory
+move 65 169
+wait 300ms
+mouse_down 65 169
+wait 200ms
+mouse_up 65 169
+wait 1500ms
+screenshot goods0
+# Sub-tab 2 inside Goods (stock / storage)
+move 50 198
+wait 300ms
+mouse_down 50 198
+wait 200ms
+mouse_up 50 198
+wait 1500ms
+screenshot goods1
+# Sub-tab 3 inside Goods
+move 82 198
+wait 300ms
+mouse_down 82 198
+wait 200ms
+mouse_up 82 198
+wait 1500ms
+screenshot goods2
+# Settlers tab -> Production / Occupations (sub-tab 2 at 50,198)
+move 105 169
+wait 300ms
+mouse_down 105 169
+wait 200ms
+mouse_up 105 169
+wait 1500ms
+move 50 198
+wait 300ms
+mouse_down 50 198
+wait 200ms
+mouse_up 50 198
+wait 1500ms
+screenshot settlers1
+quit

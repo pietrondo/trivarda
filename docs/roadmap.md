@@ -3937,3 +3937,38 @@ that is not translated: the report of the last run says `not translated:
      `(77.2, 89.8, 21.4)` vs `(72.7, 95.3, 11.3)` in the middle world).
      Kept opt-in until interactive side-panel height (`720` vs `768`)
      and mouse clamping are visually checked.
+
+147. Tutorial battle progress (`pietr-3vub.3.1`): `Minimum Garrison`
+     and rally-point charge clear all field defenders outside the enemy
+     Guard Tower (`battle-win6` and `battle-win7`).
+     Visual inspection of `battle-release6` (`z0/z1/z2`) corrected an
+     earlier wording swap: `Maximum Garrison` `(20,380)` puts soldiers
+     *into* the tower (free count `3,3,1 -> 3,1,1`), whereas
+     `Minimum Garrison` `(20,416)` sends them *out* (`3,1,1 -> 3,3,1`).
+     Using `Minimum Garrison` on the two colony towers (`267,327` and
+     `235,375`) and the west tower (`minimap 91,93`) raised the army to
+     9 soldiers (`4` Swordsmen, `3` Bowmen, `2` Spearmen). Rallying at
+     `(380,410)` south of the enemy tower before attacking eliminated all
+     Egyptian defenders outside the tower with all 3 Bowmen surviving
+     (`battle-win7/m59.png`). The tower still stands because no melee
+     soldier survived to capture it; recruiting additional Swordsmen
+     before the attack is the remaining step.
+
+148. `battle-win8` (`pietr-3vub.3.1` / `pietr-3vub.3.2`) confirms the
+     Recruitment panel accepts `Swordsmen 0 -> 15` (`57,348`) and switches
+     to `Automatic` (`75,416`), but 0 new soldiers are produced during a
+     120 s wait (`rec1.png`: 34 free settlers, `0/0/0` in training,
+     `15/15/15` ordered). The selected army remains 9 soldiers (`4/3/2`),
+     and the fight in `a2.png`/`m59.png` ends with the enemy Guard Tower
+     still standing. Completing `pietr-3vub.3.1` therefore requires
+     checking why the colony's Weaponsmith/Barracks produces 0 weapons or
+     recruits in the `army57` save (or running from an earlier economy
+     checkpoint with weapons in stock).
+
+149. Economy diagnostic (`tools/bench/diag-economy.txt`) on `army57`
+     confirms the Weapons/Recruitment state is **0/0/0 weapons in stock**
+     (`goods1.png`: Tools and Weapons panel shows `0` Swords, `0` Bows,
+     `0` Spears; production sliders ~100%/60%/30%). This is not a runtime
+     bug: `Automatic` recruiting simply cannot train more soldiers until
+     the Iron/Coal -> Smelter -> Weaponsmith -> Barracks chain finishes
+     forging new weapons.

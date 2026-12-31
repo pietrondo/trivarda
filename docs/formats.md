@@ -131,9 +131,10 @@ entry offsets**, all verified in bounds with 0 errors.
     frame headers match with 0 errors (105,784 in section 16, 94,242 in
     section 17, 98,446 in section 18).
   - **Section 16 (sprites):** 105,768 of 105,784 frames decode with the
-    same `u16` row-oriented RLE stream as section 15; 16 frames (8 pairs
-    in `Siedler3_13`, `Siedler3_36` and `Siedler3_46`) use a distinct
-    byte-oriented stream that is not yet decoded.
+    same `u16` row-oriented RLE stream as section 15; the remaining 16
+    frames (8 pairs in `Siedler3_13`, `Siedler3_36` and `Siedler3_46`)
+    decode with a 1-byte-run variant (`count = b0`, `eol = b1 & 0x80`,
+    `count` raw bytes per run), verified 16/16.
   - **Sections 17 and 18 (shadows and torso masks):** every frame is a
     stream of 2-byte control pairs `(count, skip)` where `skip & 0x80`
     ends the row. All 94,242 + 98,446 = 192,688 frames decode cleanly
@@ -141,9 +142,8 @@ entry offsets**, all verified in bounds with 0 errors.
 
 ### What is not decoded yet
 
-The 16 alternate-encoded frames in section 16, the exact semantic of
-the 4-byte flag/index fields in section 14, and the compressed/encrypted
-body of `MAP` files are not decoded yet.
+The exact semantic of the 4-byte flag/index fields in section 14 is
+not decoded yet.
 
 ## The sounds: SND
 
@@ -183,12 +183,25 @@ the file size to a multiple of 4. Across all 250 maps, **250/250** walk
 cleanly through **3,615 chunks** and end with an explicit chunk `0`
 (0 errors).
 
-The chunk payloads themselves have 4.9 to 7.9 bits of entropy per byte
-and contain no zlib stream (they are obfuscated/encrypted per chunk).
-The game verifies the header checksum and prints
-`DLG: Invalid map checksum. Map: %x  Expected: %x` on mismatch.
+Every chunk payload is obfuscated with a rolling 8-bit XOR/shift key
+seeded by the chunk ID:
 
-The exact per-chunk payload decryption/decompression is not decoded yet.
+```python
+key = chunk_id & 0xFF
+out = bytearray()
+for b in payload:
+    p = b ^ key
+    out.append(p)
+    key = ((key << 1) ^ p) & 0xFF
+```
+
+Verified across **250/250** maps: chunk `1` decrypts to
+`(is_singleplayer, player_count, start_resources, ...)` with 0 errors,
+chunk `2` yields spawn coordinates and player/AI names (for example
+`t1.map`: `(186, 210)` and `(101, 42)`; `j1.map`: `takahas`), and chunk
+`3` yields map tags (for example `j1.map`: `j1`). The game verifies the
+header checksum and prints
+`DLG: Invalid map checksum. Map: %x  Expected: %x` on mismatch.
 
 ## The voices: WAV
 

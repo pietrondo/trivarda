@@ -185,9 +185,11 @@ and `last.png` are **1280x720**. The extra right-hand strip
 (`x = 1024..1280`) is filled with live terrain pixels rather than a
 black bar (95.5% non-black at `1024..1088`, 88.2% at `1088..1152`,
 76.6% at `1152..1216`, 54.1% at `1216..1280`; mean RGB `(77.2, 89.8,
-21.4)` matching the central world `(72.7, 95.3, 11.3)`). Interactive
-side-panel clipping at `y = 720` vs `768` and mouse bounds still need a
-visual check before enabling by default.
+21.4)` matching the central world `(72.7, 95.3, 11.3)`). On the side
+panel (`x = 0..216`), rows `y = 708..719` remain filled (80-99.5%
+non-black) with the horizontal border line visible at `y = 713`.
+Interactive visual review of menus/dialogs and mouse clamping in a live
+window is still recommended.
 
 The switch to the screen of the game is FUN_0042ce90: it reads the
 current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the

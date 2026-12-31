@@ -199,6 +199,17 @@ def check_maps(game):
             if chunk_len < 8 or offset + chunk_len > len(data):
                 fail(f"MAP {path.name}: bad chunk at {offset} (0x{chunk_type:x}, len={chunk_len})")
                 break
+            if (chunk_type & 0xFFFF) == 1 and chunk_len == 32:
+                key = 1
+                plain = bytearray()
+                for byte in data[offset + 8:offset + chunk_len]:
+                    value = byte ^ key
+                    plain.append(value)
+                    key = ((key << 1) ^ value) & 0xFF
+                sp, pc, sr = struct.unpack_from("<III", plain, 0)
+                if sp not in (0, 1) or not (1 <= pc <= 20) or sr not in (0, 1, 2, 3):
+                    fail(f"MAP {path.name}: chunk 1 decrypted to invalid header {(sp, pc, sr)}")
+                    break
             offset += chunk_len
             if (chunk_type & 0xFFFF) == 0:
                 saw_eof = True
