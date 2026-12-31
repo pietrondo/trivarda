@@ -3972,3 +3972,13 @@ that is not translated: the report of the last run says `not translated:
      bug: `Automatic` recruiting simply cannot train more soldiers until
      the Iron/Coal -> Smelter -> Weaponsmith -> Barracks chain finishes
      forging new weapons.
+
+150. `battle-win9` confirms waiting 300 s at `game_speed = 5` on `army57`
+     still produces 0 recruits (`rec2.png`: 34 free settlers, `0/0/0`
+     training, `5/15/15` ordered). In `army.png`, the hill mines and
+     smelter are idle with no ore moving, so the colony never forges new
+     weapons. The army remains 9 soldiers (`4/3/2`) and the enemy Guard
+     Tower survives (`m59.png`). Closing `pietr-3vub.3.1` therefore
+     requires fixing/replaying the tutorial economy (supplying the mines
+     with food or re-saving with a larger army already trained) rather
+     than changing the battle script or runtime.
