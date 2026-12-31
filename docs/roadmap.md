@@ -4065,3 +4065,22 @@ that is not translated: the report of the last run says `not translated:
      Note: `pietr-3vub.3.1` remains honestly blocked on the `army57` save
      (0 forged weapons, idle hill mines/smelter) until a tutorial
      checkpoint with active mines or extra trained soldiers is saved.
+
+156. Long MCI music notify run (`pietr-3vub.28`,
+     `tools/bench/diag-music-notify.txt` into
+     `target/bench/out/diag-music-notify/trace.log`, 10,719 frames,
+     188.07 s, `status: completed`): Track 7 (`27,617,184` bytes,
+     ~156.5 s) played to completion and then the worker immediately
+     started Track 8 (`voice=248`, `23,672,880` bytes) instead of
+     sending `MM_MCINOTIFY` because `mciSendCommandA` passed the
+     exclusive Win32 `dwTo = 8` through to `music.rs`'s inclusive
+     `from..=to` loop. Fixed `mci_send_command` in
+     `crates/s3-runtime/src/win32_misc.rs` to treat `dwTo > dwFrom` as
+     exclusive (`from 7 to 8` -> `play cdaudio from 7 to 7 notify`), with
+     a unit test verifying `notify_window = 0x10001` and
+     `range = (7, 7)`. Verified live on rerun
+     `target/bench/out/diag-music-notify2/trace.log` (6,449 frames,
+     190.00 s, `status: completed`): `play cdaudio from 7 to 7 notify
+     (hwnd=0x10001)`, `music start track=7 voice=3 bytes=27617184`, and
+     `music notify MM_MCINOTIFY hwnd=0x10001` with no spurious Track 8.
+     Closes `pietr-3vub.28`.

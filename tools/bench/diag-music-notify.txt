@@ -1,0 +1,19 @@
+# Long MCI music verification run: waits past Track 7 (~156.5s) so
+# music_worker::poll delivers MM_MCINOTIFY to the game window.
+# Run with RECOMP_BENCH_TRACE=1 and RECOMP_TRACE_ONLY=music,mci.
+timeout 240s
+wait 2f
+wait 350ms
+move 166 34
+wait 400ms
+mouse_down 166 34
+wait 250ms
+mouse_up 166 34
+wait 2s
+screenshot menu
+wait 60s
+screenshot music-62s
+wait 60s
+screenshot music-122s
+wait 65s
+screenshot music-187s

@@ -61,8 +61,6 @@ fn mci_send_command(cpu: &mut Cpu, args: &[u32]) -> u32 {
     const MCI_OPEN_TYPE_ID: u32 = 0x1000;
     const MCI_DEVTYPE_CD_AUDIO: u32 = 516;
     const MCI_NOTIFY: u32 = 0x0001;
-    const MCI_FROM: u32 = 0x0004;
-    const MCI_TO: u32 = 0x0008;
     const MCI_STATUS_ITEM: u32 = 0x0100;
     const CD_DEVICE_ID: u32 = 1;
 
@@ -109,22 +107,11 @@ fn mci_send_command(cpu: &mut Cpu, args: &[u32]) -> u32 {
             0
         }
         MCI_PLAY if device_id == CD_DEVICE_ID => {
-            let mut command = String::from("play cdaudio");
-            if params != 0 && flags & MCI_FROM != 0 {
-                let from = cpu.mem.read_u32(params + 4) & 0xFF;
-                command.push_str(&format!(" from {from}"));
-            }
-            if params != 0 && flags & MCI_TO != 0 {
-                let to = cpu.mem.read_u32(params + 8) & 0xFF;
-                command.push_str(&format!(" to {to}"));
-            }
+            let (command, hwnd) = mci_play_command(cpu, flags, params);
             if flags & MCI_NOTIFY != 0 {
-                let hwnd = if params != 0 { cpu.mem.read_u32(params) } else { 0 };
                 crate::music::set_notify_window(cpu, hwnd);
-                command.push_str(" notify");
             }
             if trace_wanted("music", "mci") {
-                let hwnd = if params != 0 { cpu.mem.read_u32(params) } else { 0 };
                 eprintln!("mci cmd: {command} (hwnd=0x{hwnd:X})");
             }
             crate::music::send_string(cpu, &command, 0, 0)
@@ -135,6 +122,39 @@ fn mci_send_command(cpu: &mut Cpu, args: &[u32]) -> u32 {
         MCI_CLOSE if device_id == CD_DEVICE_ID => crate::music::send_string(cpu, "close cdaudio", 0, 0),
         _ => 0,
     }
+}
+
+fn mci_play_command(cpu: &Cpu, flags: u32, params: u32) -> (String, u32) {
+    const MCI_NOTIFY: u32 = 0x0001;
+    const MCI_FROM: u32 = 0x0004;
+    const MCI_TO: u32 = 0x0008;
+    let mut command = String::from("play cdaudio");
+    let from = if params != 0 && flags & MCI_FROM != 0 {
+        let value = cpu.mem.read_u32(params + 4) & 0xFF;
+        command.push_str(&format!(" from {value}"));
+        Some(value)
+    } else {
+        None
+    };
+    if params != 0 && flags & MCI_TO != 0 {
+        // In Win32 MCI CD-audio ranges, `dwTo` marks the start of the
+        // ending track (exclusive), so `from 7 to 8` plays track 7.
+        let raw_to = cpu.mem.read_u32(params + 8) & 0xFF;
+        let to = match from {
+            Some(start) if raw_to > start => raw_to - 1,
+            _ => raw_to,
+        };
+        command.push_str(&format!(" to {to}"));
+    }
+    let hwnd = if params != 0 && flags & MCI_NOTIFY != 0 {
+        command.push_str(" notify");
+        cpu.mem.read_u32(params)
+    } else if params != 0 {
+        cpu.mem.read_u32(params)
+    } else {
+        0
+    };
+    (command, hwnd)
 }
 
 #[cfg(test)]
@@ -159,6 +179,15 @@ mod tests {
             0
         );
         assert_eq!(cpu.mem.read_u32(status_params + 4), 1);
+
+        // Exclusive `dwTo`: `from 7 to 8 notify` maps to track 7 only and captures `dwCallback`.
+        let play_params = cpu.mem.alloc(16);
+        cpu.mem.write_u32(play_params, 0x0001_0001);
+        cpu.mem.write_u32(play_params + 4, 7);
+        cpu.mem.write_u32(play_params + 8, 8);
+        let (cmd, hwnd) = mci_play_command(&cpu, 0x000D, play_params);
+        assert_eq!(cmd, "play cdaudio from 7 to 7 notify");
+        assert_eq!(hwnd, 0x0001_0001);
     }
 
     #[test]
