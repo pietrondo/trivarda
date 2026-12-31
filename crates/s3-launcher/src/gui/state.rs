@@ -296,6 +296,9 @@ impl Launcher {
             .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if self.settings.game_resolution.eq_ignore_ascii_case("16:9") {
+            command.env("TRIVARDA_NATIVE_WIDE", "1");
+        }
         if frame_shm.is_some() {
             command.env(s3_runtime::frame_shm::ENV_VAR, &shm_name);
         }

@@ -3921,3 +3921,19 @@ that is not translated: the report of the last run says `not translated:
      `progress 1 Already built`. `s3-launcher bench boot.txt` completed in
      1.13 s (21,321 syscalls) and `bench first-frame.txt` rendered an
      800x600 primary-surface frame in 0.54 s (`status: completed`).
+
+146. Switchable native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`) works on the
+     real game world (`pietr-3vub.25`).
+     Auditing the translated `bb_004C6D70` / `bb_004C7490` showed only 6
+     stores to `DAT_00730F08` (mode index) and 0 shift/mul-indexed
+     table lookups immediately after loading it. Keeping
+     `0x00730F08 = 3` and updating only `0x00730F0C..0x00730F20` in
+     `crates/s3-runtime/src/ddraw_surface.rs` when
+     `TRIVARDA_NATIVE_WIDE=1` and `SetDisplayMode(1024, 768, 16)` runs
+     yields a native 1280x720 primary surface (`world_w = 1064`,
+     `panel_w = 216`). Headless `tools/bench/tutorial-start.txt`
+     completed cleanly (47 frames, 10.24 s); `last.png` is 1280x720
+     with real grass/terrain across `x = 1024..1280` (mean RGB
+     `(77.2, 89.8, 21.4)` vs `(72.7, 95.3, 11.3)` in the middle world).
+     Kept opt-in until interactive side-panel height (`720` vs `768`)
+     and mouse clamping are visually checked.

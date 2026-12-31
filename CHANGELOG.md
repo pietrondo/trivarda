@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.22, 31 December 2026
+
+- Added switchable native 16:9 (`1280x720`) layout layered on Mode 3
+  (`1024x768`) via `TRIVARDA_NATIVE_WIDE=1` (`crates/s3-runtime/src/ddraw_surface.rs`),
+  keeping `DAT_00730F08 = 3` so all 453 reads of the mode index remain
+  within valid tables while updating the five layout globals to `1280x720`
+  (`world_w = 1064`, `panel_w = 216`). Verified headless on
+  `tools/bench/tutorial-start.txt` (47 frames, 10.24 s, `1280x720` with
+  live terrain across `x = 1024..1280`, no black bar; `docs/roadmap.md`
+  entry 146, `pietr-3vub.25`).
+- Wired `TRIVARDA_NATIVE_WIDE=1` in both `s3-launcher run` and GUI
+  `s3-launcher play` when `game_resolution = "16:9"`; other modes remain
+  unchanged.
+
 ## 0.1.21, 31 December 2026
 
 - Verified clean setup and first-frame launch on Linux (WSL Ubuntu x86-64,

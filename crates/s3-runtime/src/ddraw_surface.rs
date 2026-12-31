@@ -187,6 +187,39 @@ pub(super) fn get_display_mode(cpu: &mut Cpu) -> u32 {
     finish(cpu, S_OK, continuation)
 }
 
+fn native_wide_enabled() -> bool {
+    std::env::var("TRIVARDA_NATIVE_WIDE")
+        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+}
+
+/// Optional switchable 1280x720 layout layered on Mode 3 (1024x768) so
+/// all 453 reads of DAT_00730F08 keep valid table indices.
+fn apply_native_wide(cpu: &mut Cpu, width: u32, height: u32) -> (u32, u32) {
+    if !native_wide_enabled() || width != 1024 || height != 768 {
+        return (width, height);
+    }
+    const MODE_INDEX: u32 = 0x0073_0F08;
+    const SCREEN_W: u32 = 0x0073_0F0C;
+    const SCREEN_H: u32 = 0x0073_0F10;
+    const WORLD_W: u32 = 0x0073_0F18;
+    const WORLD_H: u32 = 0x0073_0F1C;
+    const WORLD_BOTTOM: u32 = 0x0073_0F20;
+    const PANEL_W: u32 = 216;
+    const BOTTOM_MARGIN: u32 = 71;
+    if cpu.mem.is_readable(MODE_INDEX, 28)
+        && cpu.mem.read_u32(MODE_INDEX) == 3
+        && cpu.mem.read_u32(SCREEN_W) == 1024
+    {
+        cpu.mem.write_u32(SCREEN_W, 1280);
+        cpu.mem.write_u32(SCREEN_H, 720);
+        cpu.mem.write_u32(WORLD_W, 1280 - PANEL_W);
+        cpu.mem.write_u32(WORLD_H, 720);
+        cpu.mem.write_u32(WORLD_BOTTOM, 720 - BOTTOM_MARGIN);
+    }
+    (1280, 720)
+}
+
 /// The mode the game asks for.
 pub(super) fn set_display_mode(cpu: &mut Cpu) -> u32 {
     // The game pushes six words before the call (the object, the width,
@@ -200,7 +233,7 @@ pub(super) fn set_display_mode(cpu: &mut Cpu) -> u32 {
             args[1], args[2], args[3]
         );
     }
-    let (width, height) = (args[1], args[2]);
+    let (width, height) = apply_native_wide(cpu, args[1], args[2]);
     cpu.ddraw.width = width;
     cpu.ddraw.height = height;
     cpu.ddraw.bpp = args[3];

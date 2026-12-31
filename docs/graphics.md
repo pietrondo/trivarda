@@ -166,9 +166,28 @@ directly from the translated `bb_004C7490`):
 
 In the translated `S3.EXE` code, `0x00730F08` (the mode index) is
 referenced **459 times**, and `0x00730F0C..0x00730F28` are referenced
-**177 times**. Adding a native 4th mode (`1280x720`) therefore requires
-auditing those mode-indexed tables and decoding the `GFX` container body
-(`pietr-3vub.29`), not only patching `FUN_004c7490` and `FUN_0042ce90`.
+**177 times**.
+
+### Switchable native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`)
+
+`crates/s3-runtime/src/ddraw_surface.rs` now includes an opt-in
+`TRIVARDA_NATIVE_WIDE=1` switch for Mode 3 (`1024x768`). It leaves
+`0x00730F08 = 3` untouched (so all 453 reads of the mode index remain
+within valid Mode 3 tables) and updates only the five dimension globals
+(`0x00730F0C = 1280`, `0x00730F10 = 720`, `0x00730F18 = 1064`,
+`0x00730F1C = 720`, `0x00730F20 = 649`), keeping the 216 px side panel
+intact.
+
+Verified headless on `tools/bench/tutorial-start.txt` with
+`TRIVARDA_GAME_RESOLUTION=1024x768` and `TRIVARDA_NATIVE_WIDE=1`:
+`status: completed`, 47 frames, 10.24 s, screenshots `c.png`, `d.png`
+and `last.png` are **1280x720**. The extra right-hand strip
+(`x = 1024..1280`) is filled with live terrain pixels rather than a
+black bar (95.5% non-black at `1024..1088`, 88.2% at `1088..1152`,
+76.6% at `1152..1216`, 54.1% at `1216..1280`; mean RGB `(77.2, 89.8,
+21.4)` matching the central world `(72.7, 95.3, 11.3)`). Interactive
+side-panel clipping at `y = 720` vs `768` and mouse bounds still need a
+visual check before enabling by default.
 
 The switch to the screen of the game is FUN_0042ce90: it reads the
 current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the
