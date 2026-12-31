@@ -93,8 +93,9 @@ impl Cpu {
         }
         let m = mask(size);
         let sign = sign_bit(size);
+        let bits = size as u32 * 8;
         let a = a & m;
-        let carry = if count <= 31 { (a >> (32 - count)) & 1 == 1 } else { false };
+        let carry = if count <= bits { (a >> (bits - count)) & 1 == 1 } else { false };
         let result = a.wrapping_shl(count) & m;
         self.flags.cf = carry;
         self.flags.zf = result == 0;
@@ -224,11 +225,13 @@ impl Cpu {
 
     /// The signed multiply. The flags say whether the product fits.
     pub fn alu_imul(&mut self, a: u32, b: u32, size: u8) -> u32 {
-        let a = a as i32 as i64;
-        let b = b as i32 as i64;
+        let shift = 32 - size as u32 * 8;
+        let a = (((a & mask(size)) << shift) as i32 >> shift) as i64;
+        let b = (((b & mask(size)) << shift) as i32 >> shift) as i64;
         let product = a * b;
         let result = (product as u32) & mask(size);
-        self.flags.cf = product != result as i64;
+        let signed_result = ((result << shift) as i32 >> shift) as i64;
+        self.flags.cf = product != signed_result;
         self.flags.of = self.flags.cf;
         self.flags.zf = result == 0;
         self.flags.sf = result & sign_bit(size) != 0;

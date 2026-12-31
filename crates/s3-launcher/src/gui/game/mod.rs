@@ -44,7 +44,6 @@ mod scale_tests {
         // screen switch: it does not count any more, or the choice of the
         // player would have no effect.
         let mut settings = Settings::default();
-        settings.widescreen = true;
         settings.screen_scale = "fit".to_string();
         let launcher = Launcher::new(settings, std::path::PathBuf::new());
         assert_eq!(launcher.picture_scale(), "fit");
@@ -97,7 +96,6 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -174,7 +172,6 @@ mod tests {
             )),
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -247,7 +244,6 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -316,7 +312,6 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,
@@ -384,7 +379,6 @@ mod tests {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,

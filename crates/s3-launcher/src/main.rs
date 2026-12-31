@@ -360,23 +360,8 @@ fn start(
     }
     println!("{}", i18n::t(&settings.ui_language, "running"));
     let mut cmd = Command::new(&guest);
-    cmd.arg(&game.exe)
-        .current_dir(&game.root)
-        .env("RECOMP_DATA_DIR", data_dir)
-        .env("TRIVARDA_GAME_LANGUAGE", settings.effective_game_language())
-        .env("TRIVARDA_GAME_RESOLUTION", &settings.game_resolution)
-        .env("TRIVARDA_GAME_SPEED", &settings.game_speed.to_string())
-        .env("RECOMP_AUDIO_VOLUME", settings.effective_audio_volume().to_string());
-    if settings.game_resolution.eq_ignore_ascii_case("16:9") {
-        cmd.env("TRIVARDA_NATIVE_WIDE", "1");
-    }
-    if settings.skip_intro {
-        cmd.env("TRIVARDA_SKIP_INTRO", "1");
-    }
-    if settings.alt_scroll_mode {
-        cmd.env("TRIVARDA_SCROLL_MODE", "1");
-    }
-    cmd.env("TRIVARDA_SCROLL_SPEED", settings.scroll_speed.clamp(1, 10).to_string());
+    cmd.arg(&game.exe).current_dir(&game.root);
+    settings.apply_guest_env(&mut cmd, data_dir);
     let status = cmd.status().map_err(|error| error.to_string())?;
     if !status.success() {
         return Err(format!("the translated game stopped with {status}"));

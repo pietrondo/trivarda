@@ -108,6 +108,12 @@ pub enum Flow {
 
 /// The language the game speaks, as the launcher asked for it.
 ///
+/// Returns `true` when an environment variable is set to `"1"`, `"true"`, or `"yes"`.
+pub fn env_flag(name: &str) -> bool {
+    let raw = std::env::var(name).unwrap_or_default();
+    matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
+}
+
 /// The launcher gives it with TRIVARDA_GAME_LANGUAGE; without it the
 /// game speaks English, the language of the copy of GOG.
 pub fn game_language() -> &'static str {

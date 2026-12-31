@@ -33,9 +33,6 @@ pub struct Settings {
     pub screen_scale: String,
     /// "sharp" or "smooth".
     pub screen_filter: String,
-    /// Whether the picture of the game fills the whole screen,
-    /// stretched, on a widescreen monitor.
-    pub widescreen: bool,
     /// Master sound effect volume percentage (`0..=100`).
     pub audio_volume: u8,
     /// Whether sound playback is muted.
@@ -67,7 +64,6 @@ impl Settings {
             screen_mode: "fullscreen".to_string(),
             screen_scale: "stretch".into(),
             screen_filter: "sharp".into(),
-            widescreen: false,
             audio_volume: 100,
             audio_muted: false,
             gamepad_enabled: false,
@@ -110,6 +106,25 @@ impl Settings {
         }
     }
 
+    /// Passes all player settings to the guest process environment.
+    pub fn apply_guest_env(&self, cmd: &mut std::process::Command, data_dir: &Path) {
+        cmd.env("RECOMP_DATA_DIR", data_dir)
+            .env("TRIVARDA_GAME_LANGUAGE", self.effective_game_language())
+            .env("TRIVARDA_GAME_RESOLUTION", &self.game_resolution)
+            .env("TRIVARDA_GAME_SPEED", self.game_speed.to_string())
+            .env("RECOMP_AUDIO_VOLUME", self.effective_audio_volume().to_string())
+            .env("TRIVARDA_SCROLL_SPEED", self.scroll_speed.clamp(1, 10).to_string());
+        if self.game_resolution.eq_ignore_ascii_case("16:9") {
+            cmd.env("TRIVARDA_NATIVE_WIDE", "1");
+        }
+        if self.skip_intro {
+            cmd.env("TRIVARDA_SKIP_INTRO", "1");
+        }
+        if self.alt_scroll_mode {
+            cmd.env("TRIVARDA_SCROLL_MODE", "1");
+        }
+    }
+
     pub fn load(path: &Path) -> Settings {
         let mut settings = Settings::default();
         let text = match std::fs::read_to_string(path) {
@@ -144,9 +159,6 @@ impl Settings {
             }
             if let Some(enabled) = doc.get("gamepad_enabled").and_then(toml_edit::Item::as_bool) {
                 settings.gamepad_enabled = enabled;
-            }
-            if let Some(enabled) = doc.get("widescreen").and_then(toml_edit::Item::as_bool) {
-                settings.widescreen = enabled;
             }
             if let Some(enabled) = doc.get("bigger_pictures").and_then(toml_edit::Item::as_bool) {
                 settings.bigger_pictures = enabled;
@@ -218,11 +230,6 @@ impl Settings {
                         settings.gamepad_enabled = v;
                     }
                 }
-                "widescreen" => {
-                    if let Ok(v) = value.parse::<bool>() {
-                        settings.widescreen = v;
-                    }
-                }
                 "bigger_pictures" => {
                     if let Ok(v) = value.parse::<bool>() {
                         settings.bigger_pictures = v;
@@ -254,7 +261,7 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\nscroll_speed = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\nscroll_speed = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             self.game_language_follows,
@@ -264,7 +271,6 @@ impl Settings {
             toml_string(&self.screen_mode),
             toml_string(&self.screen_scale),
             toml_string(&self.screen_filter),
-            self.widescreen,
             self.audio_volume.min(100),
             self.audio_muted,
             self.gamepad_enabled,
@@ -350,7 +356,6 @@ mod tests {
             screen_mode: "windowed".into(),
             screen_scale: "stretch".into(),
             screen_filter: "smooth".into(),
-            widescreen: true,
             audio_volume: 65,
             audio_muted: true,
             gamepad_enabled: true,
@@ -381,7 +386,6 @@ mod tests {
         assert_eq!(read.screen_mode, "windowed");
         assert_eq!(read.screen_scale, "stretch");
         assert_eq!(read.screen_filter, "smooth");
-        assert!(read.widescreen);
         assert_eq!(read.game_folder, "C:\\Games\\Settlers 3");
         assert_eq!(read.audio_volume, 65);
         assert!(read.audio_muted);
@@ -434,7 +438,6 @@ mod tests {
         assert_eq!(read.audio_volume, 100);
         assert!(!read.audio_muted);
         assert!(!read.gamepad_enabled);
-        assert!(!read.widescreen);
         assert!(!read.bigger_pictures);
         assert!(!read.skip_intro);
         assert!(!read.alt_scroll_mode);

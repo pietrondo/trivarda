@@ -188,9 +188,7 @@ pub(super) fn get_display_mode(cpu: &mut Cpu) -> u32 {
 }
 
 fn native_wide_enabled() -> bool {
-    std::env::var("TRIVARDA_NATIVE_WIDE")
-        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-        .unwrap_or(false)
+    crate::env_flag("TRIVARDA_NATIVE_WIDE")
 }
 
 /// Optional switchable 1280x720 layout layered on Mode 3 (1024x768) so
@@ -216,8 +214,9 @@ fn apply_native_wide(cpu: &mut Cpu, width: u32, height: u32) -> (u32, u32) {
         cpu.mem.write_u32(WORLD_W, 1280 - PANEL_W);
         cpu.mem.write_u32(WORLD_H, 720);
         cpu.mem.write_u32(WORLD_BOTTOM, 720 - BOTTOM_MARGIN);
+        return (1280, 720);
     }
-    (1280, 720)
+    (width, height)
 }
 
 /// The mode the game asks for.

@@ -149,8 +149,6 @@ fn mci_play_command(cpu: &Cpu, flags: u32, params: u32) -> (String, u32) {
     let hwnd = if params != 0 && flags & MCI_NOTIFY != 0 {
         command.push_str(" notify");
         cpu.mem.read_u32(params)
-    } else if params != 0 {
-        cpu.mem.read_u32(params)
     } else {
         0
     };

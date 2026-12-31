@@ -519,7 +519,7 @@ mod tests {
         // draws them with a face whose letters are wider: the size must
         // give the word the place of the game.
         let ctx = egui::Context::default();
-        ctx.run(egui::RawInput::default(), |ctx| {
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
             let painter = ctx.layer_painter(egui::LayerId::background());
             let size = overlay_size(&painter, "Campaign", 100.0, 15.0);
             let width = painter

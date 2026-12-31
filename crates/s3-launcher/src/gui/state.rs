@@ -289,23 +289,9 @@ impl Launcher {
         command
             .arg(&game.exe)
             .current_dir(&game.root)
-            .env("RECOMP_DATA_DIR", &self.data_dir)
-            .env("TRIVARDA_GAME_LANGUAGE", self.game_language())
-            .env("TRIVARDA_GAME_RESOLUTION", &self.settings.game_resolution)
-            .env("TRIVARDA_GAME_SPEED", self.settings.game_speed.to_string())
-            .env("RECOMP_AUDIO_VOLUME", self.settings.effective_audio_volume().to_string())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if self.settings.game_resolution.eq_ignore_ascii_case("16:9") {
-            command.env("TRIVARDA_NATIVE_WIDE", "1");
-        }
-        if self.settings.skip_intro {
-            command.env("TRIVARDA_SKIP_INTRO", "1");
-        }
-        if self.settings.alt_scroll_mode {
-            command.env("TRIVARDA_SCROLL_MODE", "1");
-        }
-        command.env("TRIVARDA_SCROLL_SPEED", self.settings.scroll_speed.clamp(1, 10).to_string());
+        self.settings.apply_guest_env(&mut command, &self.data_dir);
         if frame_shm.is_some() {
             command.env(s3_runtime::frame_shm::ENV_VAR, &shm_name);
         }
@@ -348,7 +334,6 @@ impl Launcher {
             menu_slot: None,
             button_sent: None,
             overlay: Vec::new(),
-            edge: egui::Color32::BLACK,
             started: std::time::Instant::now(),
             no_frame_warned: false,
             applied_size: None,

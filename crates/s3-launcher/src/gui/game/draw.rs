@@ -110,9 +110,6 @@ impl Launcher {
                 .filter(|(_, used)| *used == size)
                 .map(|(slot, _)| slot);
             let slot = game_menu::free_slot(&image, previous);
-            // The colour of the frame of the game, from the edge of the
-            // picture: the sides of a wide screen take it.
-            let edge = crate::gui::frame::edge_colour(&image);
             let upload = if self.settings.bigger_pictures {
                 crate::upscale::edge_upscale(&image)
             } else {
@@ -121,7 +118,6 @@ impl Launcher {
             let folder = self.data_dir.clone();
             if let Some(game) = self.game.as_mut() {
                 game.overlay = crate::gui::frame::read_overlay(&folder);
-                game.edge = edge;
                 game.menu_slot = slot.map(|slot| (slot, size));
                 if let Some(texture) = &mut game.texture {
                     texture.set(upload, filter);
@@ -276,7 +272,7 @@ impl Launcher {
                         || rect.height() < available.height() - 0.5
                     {
                         ui.painter()
-                            .rect_filled(available, egui::CornerRadius::ZERO, game.edge);
+                            .rect_filled(available, egui::CornerRadius::ZERO, egui::Color32::BLACK);
                     }
                     if let Some(texture) = &game.texture {
                         ui.painter().image(

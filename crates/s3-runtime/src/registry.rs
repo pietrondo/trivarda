@@ -75,24 +75,14 @@ pub fn scroll_speed_setting() -> u32 {
 ///
 /// Controlled by `TRIVARDA_SCROLL_MODE=1`; defaults to `0` (original mode).
 pub fn scroll_mode_setting() -> u32 {
-    let raw = std::env::var("TRIVARDA_SCROLL_MODE").unwrap_or_default();
-    if matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes") {
-        1
-    } else {
-        0
-    }
+    u32::from(crate::env_flag("TRIVARDA_SCROLL_MODE"))
 }
 
 /// Whether the game skips the startup intro videos.
 ///
 /// Controlled by `TRIVARDA_SKIP_INTRO=1`; defaults to `1` (original intro).
 pub fn intro_setting() -> u32 {
-    let raw = std::env::var("TRIVARDA_SKIP_INTRO").unwrap_or_default();
-    if matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes") {
-        0
-    } else {
-        1
-    }
+    u32::from(!crate::env_flag("TRIVARDA_SKIP_INTRO"))
 }
 
 /// The number the game knows a language by.

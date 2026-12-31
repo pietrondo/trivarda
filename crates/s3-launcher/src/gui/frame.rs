@@ -161,16 +161,7 @@ pub(super) fn game_rect(
     }
     let fit = (area.width() / size.0 as f32).min(area.height() / size.1 as f32);
     if mode == "stretch" {
-        // The picture of the game of 1999 has no 16:9 of its own: a
-        // stretched picture bends its frame and its interface. The picture
-        // keeps its shape here and the sides of the window take the colour
-        // of the frame of the game.
-        let scale = fit.max(0.0001);
-        let rect = egui::Rect::from_center_size(
-            area.center(),
-            egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
-        );
-        return (rect, scale);
+        return (area, fit.max(0.0001));
     }
     let scale = if fullscreen || mode == "fit" { fit } else { fit.min(1.0) };
     let rect = egui::Rect::from_center_size(
@@ -178,14 +169,6 @@ pub(super) fn game_rect(
         egui::vec2(size.0 as f32 * scale, size.1 as f32 * scale),
     );
     (rect, scale.max(0.0001))
-}
-
-/// The background colour behind the game picture on a wide screen.
-///
-/// Uses a dark neutral colour so bright edge pixels (leaves, yellow UI
-/// borders) never turn into blinding sidebars.
-pub(super) fn edge_colour(_image: &egui::ColorImage) -> egui::Color32 {
-    egui::Color32::BLACK
 }
 
 #[cfg(test)]
