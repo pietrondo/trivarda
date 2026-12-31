@@ -344,7 +344,6 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("_inmm.dll", "timeBeginPeriod", 0),
     ("_inmm.dll", "timeEndPeriod", 0),
     ("_inmm.dll", "timeKillEvent", 1),
-    ("_inmm.dll", "mciSendCommandA", 0),
 ];
 
 /// The imports of Windows that are `cdecl`: the caller takes their

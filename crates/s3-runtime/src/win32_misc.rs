@@ -13,8 +13,12 @@ pub(super) fn dispatch_misc(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], 
             }
             0
         }
+        ("_inmm.dll", "mciSendCommandA") => mci_send_command(cpu, args),
         ("_inmm.dll", "mciSendStringA") => {
             let command = cpu.mem.read_cstr(args[0], 256);
+            if trace_wanted("music", "mci") {
+                eprintln!("mci string: {command}");
+            }
             if crate::music::is_cd_audio(&command) {
                 crate::music::send_string(cpu, &command, args[1], args[2])
             } else {
@@ -42,9 +46,120 @@ pub(super) fn dispatch_misc(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32], 
     }
 }
 
+/// Routes Win32 `mciSendCommandA` CD-audio calls (`MCI_OPEN`/`CLOSE`/`PLAY`/
+/// `STOP`/`PAUSE`/`RESUME`) into `crate::music::send_string`.
+fn mci_send_command(cpu: &mut Cpu, args: &[u32]) -> u32 {
+    const MCI_OPEN: u32 = 0x0803;
+    const MCI_CLOSE: u32 = 0x0804;
+    const MCI_PLAY: u32 = 0x0806;
+    const MCI_STOP: u32 = 0x0808;
+    const MCI_PAUSE: u32 = 0x0809;
+    const MCI_SET: u32 = 0x080D;
+    const MCI_STATUS: u32 = 0x0814;
+    const MCI_RESUME: u32 = 0x0855;
+    const MCI_OPEN_TYPE: u32 = 0x2000;
+    const MCI_OPEN_TYPE_ID: u32 = 0x1000;
+    const MCI_DEVTYPE_CD_AUDIO: u32 = 516;
+    const MCI_NOTIFY: u32 = 0x0001;
+    const MCI_FROM: u32 = 0x0004;
+    const MCI_TO: u32 = 0x0008;
+    const MCI_STATUS_ITEM: u32 = 0x0100;
+    const CD_DEVICE_ID: u32 = 1;
+
+    let (device_id, msg, flags, params) = (args[0], args[1], args[2], args[3]);
+    match msg {
+        MCI_OPEN if params != 0 => {
+            let type_field = cpu.mem.read_u32(params + 8);
+            let is_cd = if flags & MCI_OPEN_TYPE_ID != 0 {
+                (type_field & 0xFFFF) == MCI_DEVTYPE_CD_AUDIO
+            } else if flags & MCI_OPEN_TYPE != 0 && type_field != 0 {
+                cpu.mem
+                    .read_cstr(type_field, 64)
+                    .eq_ignore_ascii_case("cdaudio")
+            } else {
+                false
+            };
+            if trace_wanted("music", "mci") {
+                eprintln!("mci cmd: OPEN flags=0x{flags:X} is_cd={is_cd}");
+            }
+            if is_cd {
+                cpu.mem.write_u32(params + 4, CD_DEVICE_ID);
+                return crate::music::send_string(cpu, "open cdaudio", 0, 0);
+            }
+            0
+        }
+        MCI_SET if device_id == CD_DEVICE_ID => {
+            if trace_wanted("music", "mci") {
+                let format = if params != 0 { cpu.mem.read_u32(params + 8) } else { 0 };
+                eprintln!("mci cmd: SET flags=0x{flags:X} time_format={format}");
+            }
+            crate::music::send_string(cpu, "set cdaudio", 0, 0)
+        }
+        MCI_STATUS if device_id == CD_DEVICE_ID && params != 0 => {
+            let item = if flags & MCI_STATUS_ITEM != 0 {
+                cpu.mem.read_u32(params + 8)
+            } else {
+                0
+            };
+            let value = crate::music::status_item(cpu, item);
+            cpu.mem.write_u32(params + 4, value);
+            if trace_wanted("music", "mci") {
+                eprintln!("mci cmd: STATUS item={item} -> {value}");
+            }
+            0
+        }
+        MCI_PLAY if device_id == CD_DEVICE_ID => {
+            let mut command = String::from("play cdaudio");
+            if params != 0 && flags & MCI_FROM != 0 {
+                let from = cpu.mem.read_u32(params + 4) & 0xFF;
+                command.push_str(&format!(" from {from}"));
+            }
+            if params != 0 && flags & MCI_TO != 0 {
+                let to = cpu.mem.read_u32(params + 8) & 0xFF;
+                command.push_str(&format!(" to {to}"));
+            }
+            if flags & MCI_NOTIFY != 0 {
+                let hwnd = if params != 0 { cpu.mem.read_u32(params) } else { 0 };
+                crate::music::set_notify_window(cpu, hwnd);
+                command.push_str(" notify");
+            }
+            if trace_wanted("music", "mci") {
+                let hwnd = if params != 0 { cpu.mem.read_u32(params) } else { 0 };
+                eprintln!("mci cmd: {command} (hwnd=0x{hwnd:X})");
+            }
+            crate::music::send_string(cpu, &command, 0, 0)
+        }
+        MCI_STOP if device_id == CD_DEVICE_ID => crate::music::send_string(cpu, "stop cdaudio", 0, 0),
+        MCI_PAUSE if device_id == CD_DEVICE_ID => crate::music::send_string(cpu, "pause cdaudio", 0, 0),
+        MCI_RESUME if device_id == CD_DEVICE_ID => crate::music::send_string(cpu, "resume cdaudio", 0, 0),
+        MCI_CLOSE if device_id == CD_DEVICE_ID => crate::music::send_string(cpu, "close cdaudio", 0, 0),
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mci_send_command_opens_cdaudio_and_assigns_device_id() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let dev_type = cpu.mem.alloc_string("cdaudio");
+        let params = cpu.mem.alloc(20);
+        cpu.mem.write_u32(params + 4, 0);
+        cpu.mem.write_u32(params + 8, dev_type);
+        let res = dispatch(&mut cpu, "_inmm.dll", "mciSendCommandA", &[0, 0x0803, 0x2100, params], 0);
+        assert_eq!(res, 0);
+        assert_eq!(cpu.mem.read_u32(params + 4), 1);
+
+        let status_params = cpu.mem.alloc(16);
+        cpu.mem.write_u32(status_params + 8, 7); // MCI_STATUS_READY
+        assert_eq!(
+            dispatch(&mut cpu, "_inmm.dll", "mciSendCommandA", &[1, 0x0814, 0x0100, status_params], 0),
+            0
+        );
+        assert_eq!(cpu.mem.read_u32(status_params + 4), 1);
+    }
 
     #[test]
     fn mci_play_notify_tells_the_window_that_the_movie_is_over() {

@@ -84,8 +84,12 @@ pub(super) fn worker(
             let Ok(mut state) = mixer.lock() else {
                 break;
             };
+            let bytes = samples.len();
             let id = state.add_pcm(samples, format);
             state.play(id, false);
+            if crate::win32::trace_wanted("music", "mci") {
+                eprintln!("music start track={number} voice={id} bytes={bytes}");
+            }
             id
         };
         if let Ok(mut slot) = voice.lock() {
@@ -145,6 +149,9 @@ pub fn poll(cpu: &mut Cpu) {
     }
     if !cpu.music.notify || cpu.music.notify_window == 0 {
         return;
+    }
+    if crate::win32::trace_wanted("music", "mci") {
+        eprintln!("music notify MM_MCINOTIFY hwnd=0x{:X}", cpu.music.notify_window);
     }
     cpu.window.push(crate::window::Message {
         hwnd: cpu.music.notify_window,

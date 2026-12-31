@@ -343,6 +343,33 @@ fn status(cpu: &mut Cpu, words: &[String], reply: u32, reply_len: u32) -> u32 {
     MCI_NO_ERROR
 }
 
+/// Sets the window handle that receives `MM_MCINOTIFY` when playback ends.
+pub fn set_notify_window(cpu: &mut Cpu, hwnd: u32) {
+    if hwnd != 0 {
+        cpu.music.notify_window = hwnd;
+    }
+}
+
+/// Returns the `dwReturn` value for a Win32 `MCI_STATUS_ITEM` query on CD audio.
+pub fn status_item(cpu: &Cpu, item: u32) -> u32 {
+    if !cpu.music.open {
+        return 0;
+    }
+    match item {
+        1 => length(cpu),                         // MCI_STATUS_LENGTH
+        2 => position(cpu),                       // MCI_STATUS_POSITION
+        3 => cpu.music.tracks.len() as u32,       // MCI_STATUS_NUMBER_OF_TRACKS
+        4 => match (cpu.music.playing, cpu.music.paused) {
+            (true, true) => 529,                  // MCI_MODE_PAUSE
+            (true, false) => 526,                 // MCI_MODE_PLAY
+            _ => 525,                             // MCI_MODE_STOP
+        },
+        7 => 1,                                   // MCI_STATUS_READY
+        8 => current_track(cpu),                  // MCI_STATUS_CURRENT_TRACK
+        _ => 0,
+    }
+}
+
 /// Sets what the device of the CD does.
 fn set(cpu: &mut Cpu, _words: &[String]) -> u32 {
     if !cpu.music.open {

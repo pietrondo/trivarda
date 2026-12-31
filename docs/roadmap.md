@@ -4011,3 +4011,20 @@ that is not translated: the report of the last run says `not translated:
      `COMCTL32.dll`. Running it through the recompiler requires a
      separate translation target and stubs for `comdlg32`, `SHELL32` and
      `COMCTL32`.
+
+153. Music MCI wired and verified (`pietr-3vub.28`,
+     `tools/bench/diag-music-mci.txt` into
+     `target/bench/out/diag-music-verified/trace.log`, 4,721 frames,
+     78.05 s, `status: completed`): removed the `mciSendCommandA` stub in
+     `crates/s3-runtime/src/win32.rs` and routed `MCI_OPEN`, `MCI_SET`,
+     `MCI_STATUS`, `MCI_PLAY`, `MCI_STOP`, `MCI_PAUSE`, `MCI_RESUME` and
+     `MCI_CLOSE` in `crates/s3-runtime/src/win32_misc.rs` into
+     `crates/s3-runtime/src/music.rs` (including `status_item` and
+     `set_notify_window` from `MCI_PLAY_PARMS.dwCallback`). Trace shows
+     `OPEN flags=0x2100 is_cd=true`, `SET flags=0x400 time_format=0`,
+     `STATUS item=3 -> 14` (`MCI_STATUS_NUMBER_OF_TRACKS`, matching
+     `Track02..Track14`), `play cdaudio from 7 to 8 notify
+     (hwnd=0x10001)`, and `music start track=7 voice=3 bytes=27617184`
+     (~156.5 s of 44.1 kHz 16-bit stereo PCM). `MM_MCINOTIFY` is wired to
+     `0x10001` via `music_worker::poll` when playback ends (not yet
+     observed in the 78.05 s window because Track 7 is ~156.5 s long).
