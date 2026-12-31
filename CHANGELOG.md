@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.26, 31 December 2026
+
+- Replaced single-pixel edge sampling in
+  `crates/s3-launcher/src/gui/frame.rs` (`edge_colour`) with solid
+  black and filled the entire `available` viewport behind the game
+  picture in `crates/s3-launcher/src/gui/game/draw.rs` so bright edge
+  pixels never produce yellow sidebars or leak UI below the frame.
+- Filed P1 bug `pietr-3vub.53` tracking diagonal cyan water stripes and
+  subtle tile-edge seams observed in live gameplay and headless
+  `Beginner I`/`II` captures.
+
 ## 0.1.25, 31 December 2026
 
 - Fixed `tools/bench/scenario-play.txt` to select `Beginner I`

@@ -180,17 +180,12 @@ pub(super) fn game_rect(
     (rect, scale.max(0.0001))
 }
 
-/// The colour of the frame of the game, taken from the edge of the picture.
+/// The background colour behind the game picture on a wide screen.
 ///
-/// The sides of a wide screen take it, so that the window has no black
-/// band and no bent picture.
-pub(super) fn edge_colour(image: &egui::ColorImage) -> egui::Color32 {
-    if image.pixels.is_empty() || image.size[0] == 0 || image.size[1] == 0 {
-        return egui::Color32::BLACK;
-    }
-    let row = image.size[1] / 2;
-    let index = (row * image.size[0]).min(image.pixels.len() - 1);
-    image.pixels[index]
+/// Uses a dark neutral colour so bright edge pixels (leaves, yellow UI
+/// borders) never turn into blinding sidebars.
+pub(super) fn edge_colour(_image: &egui::ColorImage) -> egui::Color32 {
+    egui::Color32::BLACK
 }
 
 #[cfg(test)]

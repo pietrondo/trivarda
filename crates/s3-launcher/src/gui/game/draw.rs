@@ -272,27 +272,11 @@ impl Launcher {
                     // game and the sides of the window take the colour of
                     // the frame of the game, so that nothing is bent and
                     // no black band shows.
-                    if self.picture_scale() == "stretch"
-                        && (rect.width() < available.width() - 0.5
-                            || rect.height() < available.height() - 0.5)
+                    if rect.width() < available.width() - 0.5
+                        || rect.height() < available.height() - 0.5
                     {
-                        let edge = game.edge;
-                        ui.painter().rect_filled(
-                            egui::Rect::from_min_max(
-                                available.min,
-                                egui::pos2(rect.min.x, available.max.y),
-                            ),
-                            egui::CornerRadius::ZERO,
-                            edge,
-                        );
-                        ui.painter().rect_filled(
-                            egui::Rect::from_min_max(
-                                egui::pos2(rect.max.x, available.min.y),
-                                available.max,
-                            ),
-                            egui::CornerRadius::ZERO,
-                            edge,
-                        );
+                        ui.painter()
+                            .rect_filled(available, egui::CornerRadius::ZERO, game.edge);
                     }
                     if let Some(texture) = &game.texture {
                         ui.painter().image(

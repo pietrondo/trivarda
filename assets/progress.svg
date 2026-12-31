@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="title description">
   <title id="title">Trivarda: Recompilation snapshot</title>
-  <desc id="description">29,838 Candidate function starts. 160,763 Discovered basic blocks. 0 Untranslated entries. Release 0.1.25 closes MCI music playback with verified MM_MCINOTIFY (pietr-3vub.28), fixes Beginner I selection and verifies live play (pietr-3vub.4), adds scroll_speed, and keeps crisp UI corners in edge_upscale. Still open: the battle at the enemy Guard Tower, completing the Beginner I objective, and the campaigns from the beginning to the end.</desc>
+  <desc id="description">29,838 Candidate function starts. 160,763 Discovered basic blocks. 0 Untranslated entries. Release 0.1.26 replaces single-pixel widescreen edge bars with clean black fill covering the full viewport and tracks the water/tile-seam rendering bug (pietr-3vub.53). Still open: the battle at the enemy Guard Tower, completing the Beginner I objective, water rendering fix, and the campaigns from the beginning to the end.</desc>
   <rect x="1" y="1" width="898" height="468" rx="20" fill="#19140e" stroke="#5f4931" stroke-width="2"/>
   <g font-family="system-ui, Segoe UI, sans-serif">
     <text x="32" y="40" fill="#f6c777" font-size="14" font-weight="700" letter-spacing="2">GOG ENGLISH / RUST</text>
@@ -15,9 +15,9 @@
     <rect x="596" y="110" width="272" height="93" rx="10" fill="none" stroke="#5f4931"/>
     <text x="613" y="150" fill="#f6c777" font-size="32" font-weight="750">0</text>
     <text x="613" y="179" fill="#e1e5e7" font-size="16">Untranslated entries</text>
-    <text x="32" y="240" fill="#fffdf8" font-size="22" font-weight="650">Release 0.1.25: MCI notify closed &amp; Beginner I verified.</text>
-    <text x="32" y="266" fill="#e1e5e7" font-size="17">Track 7 fires MM_MCINOTIFY cleanly (pietr-3vub.28 closed); Beginner I boots &amp; plays.</text>
-    <text x="32" y="288" fill="#e1e5e7" font-size="17">Added scroll_speed (1-10) and contrast-aware UI corner protection in edge_upscale.</text>
+    <text x="32" y="240" fill="#fffdf8" font-size="22" font-weight="650">Release 0.1.26: clean black widescreen framing.</text>
+    <text x="32" y="266" fill="#e1e5e7" font-size="17">Fixed yellow sidebars and bottom-edge bleed behind the game picture.</text>
+    <text x="32" y="288" fill="#e1e5e7" font-size="17">Tracking water diagonal-stripe &amp; tile-seam glitch (pietr-3vub.53).</text>
     <path d="M32 308H868" stroke="#f6c777" opacity=".28"/>
     <text x="32" y="332" fill="#f6c777" font-size="13" font-weight="700" letter-spacing="1.4">REMAINING MILESTONES</text>
     <text x="32" y="358" fill="#e1e5e7" font-size="16">The battle at the enemy Guard Tower, the last step of the tutorial.</text>
