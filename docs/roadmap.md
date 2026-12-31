@@ -135,12 +135,15 @@ the community and the other recomps do are in
       aligns and clips to its rectangle on the colour surface and the
       one-bit tutorial DIB, and Windows-1252 accents decode to Unicode.
       Other builds keep the bitmap fallback.
-- [ ] The sizes of the monitor, as fullscreen, as a borderless window or
-      as a window.
-- [ ] The modes of the game: 640x480, 800x600 and 1024x768, and the
-      16:9 of the widescreen (bead pietr-3vub.25).
-- [ ] The widescreen modes, by changing the resolution the game believes
-      it has while it is translated (bead pietr-3vub.25).
+- [x] The sizes of the monitor, as fullscreen, as a borderless window or
+      as a window (`s3-launcher`, `screen_mode` / F11 toggle).
+- [x] The modes of the game: 640x480, 800x600 and 1024x768, and the
+      16:9 of the widescreen (bead pietr-3vub.25, `TRIVARDA_NATIVE_WIDE=1`
+      since 0.1.22).
+- [x] The widescreen modes: switchable native `1280x720` via
+      `TRIVARDA_NATIVE_WIDE=1` layered on Mode 3 in `ddraw_surface.rs`
+      (keeps `DAT_00730F08 = 3`, updates `0x00730F0C..0x00730F20`;
+      interactive side-panel visual review still open in `pietr-3vub.25`).
 - [ ] The side panel and the small map grow with the screen.
 - [ ] The images of the game, derived and enlarged on the machine of the
       player, never in the repository or in a release (bead
@@ -3992,3 +3995,19 @@ that is not translated: the report of the last run says `not translated:
      Spearman fell on the doorstep (`m59.png`). Winning `pietr-3vub.3.1`
      genuinely requires re-saving a tutorial checkpoint with working
      mines/forged weapons (or extra trained Swordsmen).
+
+152. Campaign launch verified and `S3Editor.exe` surveyed
+     (`pietr-3vub.14`, `pietr-3vub.15`).
+     `tools/bench/campaign-world2.txt` opens the Roman Campaign Mission 1
+     briefing (`FIRST STEPS`, `briefing.png`: 800x600) and enters the
+     live playable world (`world-31s.png`: 640x480, 686 frames, 38.88 s,
+     `status: completed`). All other campaign missions (S3 + Quest of the
+     Amazons) remain to be verified end to end.
+     `S3Editor/S3Editor.exe` (`983,040` bytes,
+     `sha256: 58f8b4e9a0449ade9ea9515eec3e838cab5e2db55f4e4aeaf6af363b1717020c`)
+     is a standalone 32-bit x86 PE (`entry_rva=0x2593D`, 4 sections) with
+     no DirectX imports; it imports only `KERNEL32.dll`, `USER32.dll`,
+     `GDI32.dll`, `ADVAPI32.dll`, `comdlg32.dll`, `SHELL32.dll` and
+     `COMCTL32.dll`. Running it through the recompiler requires a
+     separate translation target and stubs for `comdlg32`, `SHELL32` and
+     `COMCTL32`.
