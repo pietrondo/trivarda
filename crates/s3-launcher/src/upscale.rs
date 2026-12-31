@@ -8,12 +8,21 @@
 
 use eframe::egui;
 
+/// Approximate perceptual brightness (`0..=255`) for contrast-preserving UI scaling.
+fn luma(color: egui::Color32) -> i32 {
+    (color.r() as i32 * 3 + color.g() as i32 * 4 + color.b() as i32) / 8
+}
+
+/// Minimum brightness gap treated as a crisp UI border or bitmap-font stroke.
+const UI_CONTRAST_THRESHOLD: i32 = 110;
+
 /// Doubles the picture, keeping the edges.
 ///
 /// Every pixel of the picture gives four pixels. A pixel next to a
 /// diagonal edge takes the colour of its neighbour on that edge; every
-/// other pixel keeps its colour. The size of the result is twice the
-/// size of the source on both sides.
+/// other pixel keeps its colour. High-contrast 1-pixel UI corners (menu
+/// borders, bitmap text, tooltips) stay sharp instead of being rounded.
+/// The size of the result is twice the size of the source on both sides.
 pub fn edge_upscale(image: &egui::ColorImage) -> egui::ColorImage {
     let width = image.size[0];
     let height = image.size[1];
@@ -39,10 +48,12 @@ pub fn edge_upscale(image: &egui::ColorImage) -> egui::ColorImage {
             let b = clamped(x as isize + 1, y as isize);
             let c = clamped(x as isize - 1, y as isize);
             let d = clamped(x as isize, y as isize + 1);
-            let up_left = if c == a && c != d && a != b { a } else { e };
-            let up_right = if a == b && a != c && b != d { b } else { e };
-            let down_left = if d == c && d != b && c != a { c } else { e };
-            let down_right = if b == d && b != a && d != c { d } else { e };
+            let e_luma = luma(e);
+            let smooth = |neighbor: egui::Color32| (luma(neighbor) - e_luma).abs() < UI_CONTRAST_THRESHOLD;
+            let up_left = if c == a && c != d && a != b && smooth(a) { a } else { e };
+            let up_right = if a == b && a != c && b != d && smooth(b) { b } else { e };
+            let down_left = if d == c && d != b && c != a && smooth(c) { c } else { e };
+            let down_right = if b == d && b != a && d != c && smooth(d) { d } else { e };
             let mut out = (y * 2) * row + x * 2;
             pixels[out] = up_left;
             pixels[out + 1] = up_right;
@@ -95,5 +106,20 @@ mod tests {
         // The up-left pixel of the B in the middle takes the A on its
         // diagonal: the staircase is filled instead of staying a block.
         assert_eq!(bigger.pixels[2 * 6 + 2], egui::Color32::from_gray(0));
+    }
+
+    #[test]
+    fn high_contrast_ui_corner_stays_sharp() {
+        // White bitmap-font / border corner on a dark menu background.
+        let image = image_of(
+            [3, 3],
+            &[
+                20, 20, 20,
+                20, 240, 240,
+                20, 240, 20,
+            ],
+        );
+        let bigger = edge_upscale(&image);
+        assert_eq!(bigger.pixels[2 * 6 + 2], egui::Color32::from_gray(240));
     }
 }

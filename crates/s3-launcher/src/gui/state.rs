@@ -305,6 +305,7 @@ impl Launcher {
         if self.settings.alt_scroll_mode {
             command.env("TRIVARDA_SCROLL_MODE", "1");
         }
+        command.env("TRIVARDA_SCROLL_SPEED", self.settings.scroll_speed.clamp(1, 10).to_string());
         if frame_shm.is_some() {
             command.env(s3_runtime::frame_shm::ENV_VAR, &shm_name);
         }

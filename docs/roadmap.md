@@ -4084,3 +4084,15 @@ that is not translated: the report of the last run says `not translated:
      (hwnd=0x10001)`, `music start track=7 voice=3 bytes=27617184`, and
      `music notify MM_MCINOTIFY hwnd=0x10001` with no spurious Track 8.
      Closes `pietr-3vub.28`.
+
+157. `tools/bench/scenario-play.txt` fixed to select `Beginner I`
+     (`pietr-3vub.4`): clicking `(145, 275)` actually selected row 3
+     (`Beginner II`, Amazons vs Romans on the S-shaped island,
+     `target/bench/out/scenario-play-fresh/`, 4,230 frames, 102.82 s,
+     `status: completed`). Changing that click to `(145, 263)` selects
+     `Beginner I` (`target/bench/out/scenario-beginner1/`, 1,002 frames,
+     113.56 s, `status: completed`): briefing text matches the decrypted
+     `cid=11`/`cid=12` strings word-for-word, the player starts at
+     `(201, 335)` as Romans with a Guard Tower, ~30 settlers, donkeys
+     and soldiers, and selecting + right-click moving a Swordsman to
+     `(486, 330)` works (`Strength: 42%`, `soldier-moved2.png`).

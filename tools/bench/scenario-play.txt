@@ -17,11 +17,11 @@ wait 180ms
 mouse_up 179 154
 wait 3s
 screenshot map-list
-move 145 275
+move 145 263
 wait 250ms
-mouse_down 145 275
+mouse_down 145 263
 wait 200ms
-mouse_up 145 275
+mouse_up 145 263
 wait 2s
 screenshot beginner-selected
 move 626 466

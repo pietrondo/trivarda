@@ -60,6 +60,17 @@ pub fn resolution_number(mode: &str) -> u32 {
 }
 
 
+/// Camera scroll speed (`ScrollSpeed`, `1..=10`).
+///
+/// Controlled by `TRIVARDA_SCROLL_SPEED`; defaults to `5` (original default).
+pub fn scroll_speed_setting() -> u32 {
+    std::env::var("TRIVARDA_SCROLL_SPEED")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .map(|v| v.clamp(1, 10))
+        .unwrap_or(5)
+}
+
 /// Whether the game uses the alternate scroll mode (`ScrollMode = 1`).
 ///
 /// Controlled by `TRIVARDA_SCROLL_MODE=1`; defaults to `0` (original mode).
@@ -220,7 +231,7 @@ impl Registry {
             ("SystemBackBuffer", Value::number(0)),
             ("WaitVBlank", Value::number(1)),
             ("ScrollMode", Value::number(scroll_mode_setting())),
-            ("ScrollSpeed", Value::number(5)),
+            ("ScrollSpeed", Value::number(scroll_speed_setting())),
             ("SoundFormat", Value::number(1)),
             ("CDAudio", Value::number(2)),
             ("VideoFormat", Value::number(1)),
@@ -571,6 +582,17 @@ mod tests {
         std::env::set_var("TRIVARDA_SKIP_INTRO", "1");
         assert_eq!(intro_setting(), 0);
         std::env::remove_var("TRIVARDA_SKIP_INTRO");
+    }
+
+    #[test]
+    fn scroll_speed_setting_clamps_and_defaults_to_five() {
+        std::env::remove_var("TRIVARDA_SCROLL_SPEED");
+        assert_eq!(scroll_speed_setting(), 5);
+        std::env::set_var("TRIVARDA_SCROLL_SPEED", "99");
+        assert_eq!(scroll_speed_setting(), 10);
+        std::env::set_var("TRIVARDA_SCROLL_SPEED", "0");
+        assert_eq!(scroll_speed_setting(), 1);
+        std::env::remove_var("TRIVARDA_SCROLL_SPEED");
     }
 
     #[test]

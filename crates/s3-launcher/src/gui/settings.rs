@@ -168,6 +168,14 @@ impl Launcher {
         });
         ui.small(tr("bigger_pictures_note"));
         ui.small(tr("game_language_note"));
+        ui.horizontal(|ui| {
+            ui.label(tr("scroll_speed"));
+            let mut speed = self.settings.scroll_speed as i32;
+            if ui.add(egui::Slider::new(&mut speed, 1..=10)).changed() {
+                self.settings.scroll_speed = speed.clamp(1, 10) as u8;
+                changed = true;
+            }
+        });
         ui.separator();
         ui.strong(tr("options_audio"));
         ui.label(tr("audio_volume"));

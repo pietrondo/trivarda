@@ -132,6 +132,7 @@ const WORDS: &[(&str, &str, &str)] = &[
     ),
     ("skip_intro", "Skip intro videos", "Salta video introduttivi"),
     ("alt_scroll_mode", "Alt scroll mode", "Scroll alternativo"),
+    ("scroll_speed", "Scroll speed", "Velocità scroll"),
     (
         "skip_intro_note",
         "Sets the game's native Intro registry value to 0 on launch.",

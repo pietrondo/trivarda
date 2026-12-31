@@ -376,6 +376,7 @@ fn start(
     if settings.alt_scroll_mode {
         cmd.env("TRIVARDA_SCROLL_MODE", "1");
     }
+    cmd.env("TRIVARDA_SCROLL_SPEED", settings.scroll_speed.clamp(1, 10).to_string());
     let status = cmd.status().map_err(|error| error.to_string())?;
     if !status.success() {
         return Err(format!("the translated game stopped with {status}"));

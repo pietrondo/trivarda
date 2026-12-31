@@ -49,6 +49,8 @@ pub struct Settings {
     pub skip_intro: bool,
     /// Whether the game uses alternate scroll mode (`ScrollMode = 1`).
     pub alt_scroll_mode: bool,
+    /// Camera scroll speed (`ScrollSpeed`, `1..=10`, default `5`).
+    pub scroll_speed: u8,
     /// Remapped host key name -> guest key name.
     pub controls: BTreeMap<String, String>,
 }
@@ -72,6 +74,7 @@ impl Settings {
             bigger_pictures: false,
             skip_intro: false,
             alt_scroll_mode: false,
+            scroll_speed: 5,
             controls: BTreeMap::new(),
         }
     }
@@ -154,6 +157,9 @@ impl Settings {
             if let Some(enabled) = doc.get("alt_scroll_mode").and_then(toml_edit::Item::as_bool) {
                 settings.alt_scroll_mode = enabled;
             }
+            if let Some(speed) = doc.get("scroll_speed").and_then(toml_edit::Item::as_integer) {
+                settings.scroll_speed = speed.clamp(1, 10) as u8;
+            }
             if let Some(table) = doc.get("controls").and_then(toml_edit::Item::as_table) {
                 for (host, guest) in table.iter() {
                     if let Some(value) = guest.as_str() {
@@ -232,6 +238,11 @@ impl Settings {
                         settings.alt_scroll_mode = v;
                     }
                 }
+                "scroll_speed" => {
+                    if let Ok(v) = value.parse::<i64>() {
+                        settings.scroll_speed = v.clamp(1, 10) as u8;
+                    }
+                }
                 _ => {}
             }
         }
@@ -243,7 +254,7 @@ impl Settings {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let mut text = format!(
-            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\n",
+            "# Settings of the launcher for The Settlers 3.\nui_language = {}\ngame_language = {}\ngame_language_follows = {}\ngame_resolution = {}\ngame_speed = {}\ngame_folder = {}\nscreen_mode = {}\nscreen_scale = {}\nscreen_filter = {}\nwidescreen = {}\naudio_volume = {}\naudio_muted = {}\ngamepad_enabled = {}\nbigger_pictures = {}\nskip_intro = {}\nalt_scroll_mode = {}\nscroll_speed = {}\n",
             toml_string(&self.ui_language),
             toml_string(&self.game_language),
             self.game_language_follows,
@@ -260,6 +271,7 @@ impl Settings {
             self.bigger_pictures,
             self.skip_intro,
             self.alt_scroll_mode,
+            self.scroll_speed.clamp(1, 10),
         );
         if !self.controls.is_empty() {
             text.push_str("\n[controls]\n");
@@ -345,6 +357,7 @@ mod tests {
             bigger_pictures: true,
             skip_intro: true,
             alt_scroll_mode: true,
+            scroll_speed: 8,
             controls,
         };
         assert_eq!(settings.effective_audio_volume(), 0);
@@ -376,6 +389,7 @@ mod tests {
         assert!(read.bigger_pictures);
         assert!(read.skip_intro);
         assert!(read.alt_scroll_mode);
+        assert_eq!(read.scroll_speed, 8);
         assert_eq!(read.controls.get("W").map(String::as_str), Some("ArrowUp"));
         assert_eq!(read.controls.get("S").map(String::as_str), Some("ArrowDown"));
         std::fs::remove_file(&path).unwrap();
@@ -424,6 +438,7 @@ mod tests {
         assert!(!read.bigger_pictures);
         assert!(!read.skip_intro);
         assert!(!read.alt_scroll_mode);
+        assert_eq!(read.scroll_speed, 5);
         assert!(read.controls.is_empty());
         std::fs::remove_file(&path).unwrap();
     }
