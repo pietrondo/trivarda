@@ -3982,3 +3982,13 @@ that is not translated: the report of the last run says `not translated:
      requires fixing/replaying the tutorial economy (supplying the mines
      with food or re-saving with a larger army already trained) rather
      than changing the battle script or runtime.
+
+151. `battle-win10` (lure tactic on `army57`) pulled the Egyptian
+     defenders south out of tower arrow range (`lure.png`), clearing
+     them while 2 Bowmen and 1 Spearman reached the front door of the
+     enemy Guard Tower (`a1.png`). Because the colony still has only 9
+     starting soldiers at `Strength: 67%` and 0 weapons in stock
+     (`clean-014` has blank panels and cannot be used), the last
+     Spearman fell on the doorstep (`m59.png`). Winning `pietr-3vub.3.1`
+     genuinely requires re-saving a tutorial checkpoint with working
+     mines/forged weapons (or extra trained Swordsmen).
