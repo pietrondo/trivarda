@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.23, 31 December 2026
+
+- Wired `_inmm.dll!mciSendCommandA` (`MCI_OPEN`, `MCI_SET`, `MCI_STATUS`,
+  `MCI_PLAY`, `MCI_STOP`, `MCI_PAUSE`, `MCI_RESUME`, `MCI_CLOSE`) into
+  `crates/s3-runtime/src/music.rs`, including `dwCallback` ->
+  `notify_window` forwarding and `status_item` responses. Verified on
+  `tools/bench/diag-music-mci.txt` (4,721 frames, 78.05 s):
+  `STATUS item=3 -> 14`, `play cdaudio from 7 to 8 notify
+  (hwnd=0x10001)`, and `music start track=7 voice=3 bytes=27617184`
+  (`pietr-3vub.28`, `docs/roadmap.md` entry 153).
+- Decoded the remaining 16 `GFX` section-16 byte-run frames
+  (`105,784/105,784` total) and the 3-line rolling XOR/shift `MAP` chunk
+  payload cipher (`250/250` OK on chunk 1); enforced in
+  `tools/check-formats.py` and documented in `docs/formats.md` (closes
+  `pietr-3vub.29`).
+- Verified native `1280x720` side-panel bottom rows (`y = 708..719`) in
+  `docs/graphics.md` (`pietr-3vub.25`) and checked off the three
+  display/widescreen roadmap items in `docs/roadmap.md`.
+- Verified Roman Campaign Mission 1 (`FIRST STEPS`) briefing (`800x600`)
+  and live world (`640x480`, 686 frames, 38.88 s) via
+  `tools/bench/campaign-world2.txt`, and surveyed `S3Editor.exe` PE32
+  imports (`pietr-3vub.14`, `pietr-3vub.15`, `docs/roadmap.md` entry
+  152).
+- Documented tutorial battle diagnostics (`battle-win6`..`battle-win10`
+  and `diag-economy`, `docs/roadmap.md` entries 147–151).
+
 ## 0.1.22, 31 December 2026
 
 - Added switchable native 16:9 (`1280x720`) layout layered on Mode 3
