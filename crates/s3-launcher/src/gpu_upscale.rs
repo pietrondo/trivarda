@@ -1,17 +1,21 @@
-//! GPU upscaling of the frame with AMD FidelityFX FSR 1 EASU.
+//! GPU upscaling of the frame with AMD FidelityFX FSR 1 (EASU + RCAS).
 //!
 //! The frame of the game is drawn at 640x480, 800x600 or 1024x768 on the
 //! CPU and the window is usually bigger. The launcher hands the picture to
-//! the graphics card and a fragment shader upscales it with the
-//! edge-adaptive spatial upsampling of FidelityFX Super Resolution 1:
-//! straight edges stay sharp, diagonals stay smooth and the filter works
-//! at any size of the window and with the camera zoom.
+//! the graphics card: a fragment shader upscales it with the edge-adaptive
+//! spatial upsampling of FidelityFX Super Resolution 1 EASU, renders that
+//! into a texture of the viewport and a second pass sharpens it with the
+//! Robust Contrast Adaptive Sharpening (RCAS). Straight edges stay sharp,
+//! diagonals stay smooth and the filter works at any size of the window
+//! and with the camera zoom.
 //!
-//! The shader is a GLSL port of `FsrEasuF` from the MIT licensed AMD
-//! FidelityFX-FSR headers (see CREDITS.md). When the driver has no shader
-//! interface for it (OpenGL 2.x), the callback does nothing and the
-//! picture drawn underneath with the ordinary filter stays visible.
+//! The shaders are GLSL ports of `FsrEasuF` and `FsrRcasF` from the MIT
+//! licensed AMD FidelityFX-FSR headers (see CREDITS.md). When the driver
+//! has no shader interface for them (OpenGL 2.x), the callback does
+//! nothing and the picture drawn underneath with the ordinary filter
+//! stays visible.
 
+use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -30,7 +34,7 @@ void main() {
 }
 "#;
 
-const FRAGMENT: &str = r#"
+const EASU: &str = r#"
 #ifdef GL_ES
 precision highp float;
 #endif
@@ -172,20 +176,86 @@ void main() {
 }
 "#;
 
-struct Program {
+const RCAS: &str = r#"
+#ifdef GL_ES
+precision highp float;
+#endif
+uniform sampler2D u_tex;
+uniform vec2 u_outSize;
+uniform float u_sharpness;
+#if NEW_SHADER_INTERFACE
+out vec4 frag_color;
+#define gl_FragColor frag_color
+#endif
+
+float safe_rcp(float x) { return x > 0.0 ? 1.0 / x : 0.0; }
+float luma(vec3 c) { return c.b * 0.5 + (c.r * 0.5 + c.g); }
+
+vec3 rcas_load(ivec2 p) {
+    ivec2 size = ivec2(u_outSize);
+    p = clamp(p, ivec2(0), size - ivec2(1));
+    return texelFetch(u_tex, p, 0).rgb;
+}
+
+void main() {
+    ivec2 p = ivec2(int(gl_FragCoord.x), int(gl_FragCoord.y));
+    vec3 b = rcas_load(p + ivec2(0, -1));
+    vec3 d = rcas_load(p + ivec2(-1, 0));
+    vec3 e = rcas_load(p);
+    vec3 f = rcas_load(p + ivec2(1, 0));
+    vec3 h = rcas_load(p + ivec2(0, 1));
+
+    float bL = luma(b), dL = luma(d), eL = luma(e), fL = luma(f), hL = luma(h);
+    float nz = 0.25 * bL + 0.25 * dL + 0.25 * fL + 0.25 * hL - eL;
+    float range = max(max(max(bL, dL), eL), max(fL, hL))
+        - min(min(min(bL, dL), eL), min(fL, hL));
+    nz = clamp(abs(nz) * safe_rcp(range), 0.0, 1.0);
+    nz = -0.5 * nz + 1.0;
+
+    vec3 mn4 = min(min(b, d), min(f, h));
+    vec3 mx4 = max(max(b, d), max(f, h));
+    vec3 hitMin = min(mn4, e) / (4.0 * mx4);
+    vec3 hitMax = (vec3(1.0) - max(mx4, e)) / (4.0 * mn4 - vec3(4.0));
+    vec3 lobes = max(-hitMin, hitMax);
+    float lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0));
+    lobe = lobe * u_sharpness * nz;
+    float rcpL = 1.0 / (4.0 * lobe + 1.0);
+    vec3 pix = (lobe * (b + d + h + f) + e) * rcpL;
+    gl_FragColor = vec4(pix, 1.0);
+}
+"#;
+
+/// The constant that turns the stops of RCAS into its sharpness.
+const RCAS_SHARPNESS: f32 = 0.2;
+
+struct Stage {
     program: glow::Program,
-    vao: glow::VertexArray,
     u_tex: Option<glow::UniformLocation>,
     u_out: Option<glow::UniformLocation>,
+    u_sharpness: Option<glow::UniformLocation>,
+}
+
+struct Target {
+    texture: glow::Texture,
+    framebuffer: glow::Framebuffer,
+    width: i32,
+    height: i32,
+}
+
+struct Program {
+    easu: Stage,
+    rcas: Stage,
+    vao: glow::VertexArray,
+    target: Option<Target>,
 }
 
 static CACHE: OnceLock<Mutex<Option<Program>>> = OnceLock::new();
 static FAILED: AtomicBool = AtomicBool::new(false);
 
-/// Adds the upscaling pass of the frame to the painter.
+/// Adds the upscaling passes of the frame to the painter.
 ///
-/// The texture stays bound as it is: the shader reads it directly at the
-/// size of its pixels and draws every pixel of `rect` in the viewport.
+/// The texture stays bound as it is: the shaders read it directly at the
+/// size of its pixels and draw every pixel of `rect` in the viewport.
 pub fn paint(ui: &egui::Painter, rect: egui::Rect, texture_id: egui::TextureId) {
     ui.add(egui::PaintCallback {
         rect,
@@ -200,7 +270,7 @@ fn draw(info: &egui::PaintCallbackInfo, painter: &Painter, texture_id: egui::Tex
         return;
     }
     let gl = painter.gl();
-    let Some(texture) = painter.texture(texture_id) else {
+    let Some(source) = painter.texture(texture_id) else {
         return;
     };
     let viewport = info.viewport_in_pixels();
@@ -215,23 +285,136 @@ fn draw(info: &egui::PaintCallbackInfo, painter: &Painter, texture_id: egui::Tex
             return;
         }
     }
-    let Some(state) = cache.as_ref() else {
+    let Some(state) = cache.as_mut() else {
         return;
     };
     unsafe {
-        gl.use_program(Some(state.program));
+        if !prepare_target(gl, state, viewport.width_px, viewport.height_px) {
+            return;
+        }
+        let Some(target) = &state.target else {
+            return;
+        };
+        let previous_fbo = gl.get_parameter_i32(glow::DRAW_FRAMEBUFFER_BINDING);
+        let blend = gl.is_enabled(glow::BLEND);
+        let scissor = gl.is_enabled(glow::SCISSOR_TEST);
+        let mut box_px = [0i32; 4];
+        gl.get_parameter_i32_slice(glow::SCISSOR_BOX, &mut box_px);
+        gl.disable(glow::BLEND);
         gl.bind_vertex_array(Some(state.vao));
+
+        // Pass 1: EASU into the texture of the viewport.
+        gl.bind_framebuffer(glow::FRAMEBUFFER, Some(target.framebuffer));
+        gl.disable(glow::SCISSOR_TEST);
+        gl.viewport(0, 0, target.width, target.height);
+        gl.use_program(Some(state.easu.program));
         gl.active_texture(glow::TEXTURE0);
-        gl.bind_texture(glow::TEXTURE_2D, Some(texture));
-        gl.uniform_1_i32(state.u_tex.as_ref(), 0);
+        gl.bind_texture(glow::TEXTURE_2D, Some(source));
+        gl.uniform_1_i32(state.easu.u_tex.as_ref(), 0);
         gl.uniform_2_f32(
-            state.u_out.as_ref(),
+            state.easu.u_out.as_ref(),
             viewport.width_px as f32,
             viewport.height_px as f32,
         );
         gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+
+        // Pass 2: RCAS on the upscaled texture, back to the screen.
+        if previous_fbo != 0 {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, NonZeroU32::new(previous_fbo as u32).map(glow::NativeFramebuffer));
+        } else {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+        }
+        gl.viewport(
+            viewport.left_px,
+            viewport.from_bottom_px,
+            viewport.width_px,
+            viewport.height_px,
+        );
+        if scissor {
+            gl.enable(glow::SCISSOR_TEST);
+            gl.scissor(box_px[0], box_px[1], box_px[2], box_px[3]);
+        }
+        gl.use_program(Some(state.rcas.program));
+        gl.bind_texture(glow::TEXTURE_2D, Some(target.texture));
+        gl.uniform_1_i32(state.rcas.u_tex.as_ref(), 0);
+        gl.uniform_2_f32(
+            state.rcas.u_out.as_ref(),
+            viewport.width_px as f32,
+            viewport.height_px as f32,
+        );
+        gl.uniform_1_f32(
+            state.rcas.u_sharpness.as_ref(),
+            (-RCAS_SHARPNESS).exp2(),
+        );
+        gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+
         gl.bind_vertex_array(None);
+        if blend {
+            gl.enable(glow::BLEND);
+        }
     }
+}
+
+/// Makes the offscreen texture of the viewport, if it is missing or its
+/// size changed. The caller holds the lock of the cache.
+unsafe fn prepare_target(gl: &glow::Context, state: &mut Program, width: i32, height: i32) -> bool {
+    if state
+        .target
+        .as_ref()
+        .is_some_and(|target| target.width == width && target.height == height)
+    {
+        return true;
+    }
+    if let Some(old) = state.target.take() {
+        gl.delete_framebuffer(old.framebuffer);
+        gl.delete_texture(old.texture);
+    }
+    let Ok(texture) = gl.create_texture() else {
+        return false;
+    };
+    let Ok(framebuffer) = gl.create_framebuffer() else {
+        gl.delete_texture(texture);
+        return false;
+    };
+    gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+    gl.tex_image_2d(
+        glow::TEXTURE_2D,
+        0,
+        glow::RGBA8 as i32,
+        width,
+        height,
+        0,
+        glow::RGBA,
+        glow::UNSIGNED_BYTE,
+        glow::PixelUnpackData::Slice(None),
+    );
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::NEAREST as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::NEAREST as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(framebuffer));
+    gl.framebuffer_texture_2d(
+        glow::FRAMEBUFFER,
+        glow::COLOR_ATTACHMENT0,
+        glow::TEXTURE_2D,
+        Some(texture),
+        0,
+    );
+    let complete = gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+    gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+    if !complete {
+        eprintln!("gpu upscaler: the framebuffer of the viewport is not complete");
+        gl.delete_framebuffer(framebuffer);
+        gl.delete_texture(texture);
+        return false;
+    }
+    state.target = Some(Target {
+        texture,
+        framebuffer,
+        width,
+        height,
+    });
+    true
 }
 
 unsafe fn compile(gl: &glow::Context, kind: u32, source: &str) -> Option<glow::Shader> {
@@ -244,6 +427,47 @@ unsafe fn compile(gl: &glow::Context, kind: u32, source: &str) -> Option<glow::S
         return None;
     }
     Some(shader)
+}
+
+unsafe fn link(gl: &glow::Context, header: &str, fragment: &str) -> Option<Stage> {
+    let vertex = compile(gl, glow::VERTEX_SHADER, &format!("{header}{VERTEX}"))?;
+    let fragment = match compile(gl, glow::FRAGMENT_SHADER, &format!("{header}{fragment}")) {
+        Some(shader) => shader,
+        None => {
+            gl.delete_shader(vertex);
+            return None;
+        }
+    };
+    let program = match gl.create_program() {
+        Ok(program) => program,
+        Err(_) => {
+            gl.delete_shader(vertex);
+            gl.delete_shader(fragment);
+            return None;
+        }
+    };
+    gl.attach_shader(program, vertex);
+    gl.attach_shader(program, fragment);
+    gl.bind_attrib_location(program, 0, "a_pos");
+    gl.link_program(program);
+    let linked = gl.get_program_link_status(program);
+    if !linked {
+        eprintln!("gpu upscaler link: {}", gl.get_program_info_log(program));
+    }
+    gl.detach_shader(program, vertex);
+    gl.detach_shader(program, fragment);
+    gl.delete_shader(vertex);
+    gl.delete_shader(fragment);
+    if !linked {
+        gl.delete_program(program);
+        return None;
+    }
+    Some(Stage {
+        u_tex: gl.get_uniform_location(program, "u_tex"),
+        u_out: gl.get_uniform_location(program, "u_outSize"),
+        u_sharpness: gl.get_uniform_location(program, "u_sharpness"),
+        program,
+    })
 }
 
 unsafe fn build(gl: &glow::Context) -> Option<Program> {
@@ -262,57 +486,38 @@ unsafe fn build(gl: &glow::Context) -> Option<Program> {
         u8::from(version.is_new_shader_interface()),
         u8::from(srgb)
     );
-    let vertex = compile(gl, glow::VERTEX_SHADER, &format!("{header}{VERTEX}"))?;
-    let fragment = match compile(gl, glow::FRAGMENT_SHADER, &format!("{header}{FRAGMENT}")) {
-        Some(shader) => shader,
+    let easu = link(gl, &header, EASU)?;
+    let rcas = match link(gl, &header, RCAS) {
+        Some(stage) => stage,
         None => {
-            gl.delete_shader(vertex);
+            gl.delete_program(easu.program);
             return None;
         }
     };
-    let program = match gl.create_program() {
-        Ok(program) => program,
-        Err(_) => {
-            gl.delete_shader(vertex);
-            gl.delete_shader(fragment);
-            return None;
-        }
-    };
-    gl.attach_shader(program, vertex);
-    gl.attach_shader(program, fragment);
-    gl.link_program(program);
-    let linked = gl.get_program_link_status(program);
-    if !linked {
-        eprintln!("gpu upscaler link: {}", gl.get_program_info_log(program));
-    }
-    gl.detach_shader(program, vertex);
-    gl.detach_shader(program, fragment);
-    gl.delete_shader(vertex);
-    gl.delete_shader(fragment);
-    if !linked {
-        gl.delete_program(program);
+    let Ok(vao) = gl.create_vertex_array() else {
+        gl.delete_program(easu.program);
+        gl.delete_program(rcas.program);
         return None;
-    }
-    let vao = gl.create_vertex_array().ok()?;
-    let vbo = gl.create_buffer().ok()?;
+    };
+    let Ok(vbo) = gl.create_buffer() else {
+        gl.delete_program(easu.program);
+        gl.delete_program(rcas.program);
+        gl.delete_vertex_array(vao);
+        return None;
+    };
     let vertices: [f32; 8] = [-1.0, -1.0, 1.0, -1.0, -1.0, 1.0, 1.0, 1.0];
     let bytes = std::slice::from_raw_parts(vertices.as_ptr() as *const u8, 32);
     gl.bind_vertex_array(Some(vao));
     gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
     gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::STATIC_DRAW);
-    let location = gl.get_attrib_location(program, "a_pos");
-    if let Some(location) = location {
-        gl.enable_vertex_attrib_array(location);
-        gl.vertex_attrib_pointer_f32(location, 2, glow::FLOAT, false, 0, 0);
-    }
+    gl.enable_vertex_attrib_array(0);
+    gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 0, 0);
     gl.bind_vertex_array(None);
     gl.bind_buffer(glow::ARRAY_BUFFER, None);
-    let u_tex = gl.get_uniform_location(program, "u_tex");
-    let u_out = gl.get_uniform_location(program, "u_outSize");
     Some(Program {
-        program,
+        easu,
+        rcas,
         vao,
-        u_tex,
-        u_out,
+        target: None,
     })
 }

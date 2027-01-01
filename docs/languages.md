@@ -14,7 +14,7 @@ the game follows it unless the player gives the game another one.
 | `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768`, `16:9` | At the next launch; `16:9` uses the widest mode (1024x768) and the launcher stretches the picture to fill the screen |
 | `screen_scale` | `original`, `fit`, `stretch` (default `stretch`) | Live; `original` and `fit` preserve the aspect ratio, `stretch` fills the whole screen |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
-| `bigger_pictures` | off (default), on | Live; upscales the picture on the graphics card with FSR 1 EASU when the window is larger than the game picture |
+| `bigger_pictures` | off (default), on | Live; upscales and sharpens the picture on the graphics card with FSR 1 (EASU + RCAS) when the window is larger than the game picture |
 | `widescreen` | off (default), on | Live; forces the stretched fill of the picture |
 
 In the game view, **Play** opens the game in borderless fullscreen.

@@ -130,9 +130,9 @@ the community and the other recomps do are in
       the launcher stretches the picture to fill the screen: no black
       band on the right. A native 16:9 layout is still open
       (bead pietr-3vub.25).
-- [x] The "Bigger pictures" option upscales the frame on the graphics
-      card with a GLSL port of AMD FidelityFX FSR 1 EASU
-      (`crates/s3-launcher/src/gpu_upscale.rs`, MIT), live, without
+- [x] The "Bigger pictures" option runs the AMD FidelityFX FSR 1
+      pipeline on the graphics card (GLSL ports of EASU and RCAS,
+      `crates/s3-launcher/src/gpu_upscale.rs`, MIT), live, without
       touching the files of the copy.
 - [x] The fonts and text layout: Windows renders the game's requested
       GDI fonts (LOGFONT height, weight, italic, charset, face) through
@@ -4182,3 +4182,14 @@ that is not translated: the report of the last run says `not translated:
        SUPPORTED + 74 ANSWERS, 14 unused by this build).
      - Also in 0.1.29: the separate GOG patch of the setup (entry 159) and
        the release notes in `news.rs`.
+
+161. Release 0.1.30: the full FSR 1 pipeline on the graphics card.
+     `crates/s3-launcher/src/gpu_upscale.rs` now renders EASU into an
+     offscreen RGBA8 texture of the viewport and runs the RCAS pass onto
+     the screen (GLSL port of `FsrRcasF`, MIT, credited in CREDITS.md),
+     with sharpness 0.2 stops and RCAS's noise guard. The target texture
+     follows the viewport size; the framebuffer, scissor, blend and
+     viewport state are saved and restored around the passes, and the
+     ordinary filtered picture stays underneath if the shader fails.
+     Verified live on the game menu of the GOG copy: the picture is
+     upright and sharp with the two-pass path.

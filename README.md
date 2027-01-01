@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.29](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.30](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -44,8 +44,8 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
    setting and now uses the widest mode (1024x768) while keeping the 4:3
    aspect ratio and filling the side bars with the frame edge colour, so
    there is no black band and no distorted UI. The launcher option "Bigger
-   pictures" upscales the frame on the graphics card with AMD FidelityFX
-   FSR 1 EASU.
+   pictures" upscales and sharpens the frame on the graphics card with the
+   AMD FidelityFX FSR 1 pipeline (EASU + RCAS).
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -70,10 +70,11 @@ The launcher says the same thing in the panel "What is new in this release".
   tab) shows the keys, the zoom, the current bindings, the options, the
   save, backup, log and settings paths, the LAN steps and troubleshooting
   while playing.
-- "Bigger pictures" now upscales on the graphics card with a GLSL port of
-  AMD FidelityFX FSR 1 EASU instead of the CPU Scale2x filter: straight
-  edges stay sharp, diagonals stay smooth, at any window size and with the
-  camera zoom (on the game menu the frame has 1.33x the edge energy of the
+- "Bigger pictures" runs the whole AMD FidelityFX FSR 1 pipeline on the
+  graphics card: EASU upscales the frame into an offscreen texture of the
+  viewport and RCAS sharpens it onto the screen, so straight edges stay
+  sharp and diagonals stay smooth at any window size and with the camera
+  zoom (on the game menu the FSR frame has 1.33x the edge energy of the
   plain linear stretch).
 - LAN sessions support the password of `DPSESSIONDESC2`: joining with the
   wrong password returns `DPERR_INVALIDPASSWORD` and sessions without a
@@ -84,7 +85,7 @@ The launcher says the same thing in the panel "What is new in this release".
 
 ## Status
 
-The current release is 0.1.29; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.30; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 1 January 2027. The
@@ -165,7 +166,7 @@ server through `paplay` or `aplay`.
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
 (fullscreen or windowed), scaling (original, fit or stretched fill),
-filter (sharp/smooth) and GPU upscaling with FSR 1 EASU ("Bigger pictures"), the
+filter (sharp/smooth) and GPU upscaling and sharpening with FSR 1 (EASU + RCAS, "Bigger pictures"), the
 language of the game (English, German, French, Italian, Spanish, Polish)
 and the resolution of the game (640x480, 800x600, 1024x768 and 16:9 as the
 widest mode stretched to fill the screen), live

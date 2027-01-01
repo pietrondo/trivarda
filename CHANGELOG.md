@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.30, 1 January 2027
+
+- "Bigger pictures" now runs the whole FSR 1 pipeline on the graphics card
+  in two passes (`crates/s3-launcher/src/gpu_upscale.rs`): FSR 1 EASU
+  upscales the frame into an offscreen texture of the viewport and FSR 1
+  RCAS sharpens it onto the screen, with the sharpness at 0.2 stops
+  (`RCAS_SHARPNESS`) and the adaptive noise guard of RCAS. The offscreen
+  texture follows the size of the viewport, and the ordinary filtered
+  picture stays underneath as fallback. Verified live on the game menu of
+  the GOG copy.
+
 ## 0.1.29, 1 January 2027
 
 - The launcher recognises a separate GOG patch installer

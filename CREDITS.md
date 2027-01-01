@@ -25,7 +25,7 @@ platform. The code here is new.
 | [inno](https://github.com/kxxt/inno) (through the `inno` crate) | MIT OR Apache-2.0 | Reads the installer of the game |
 | [flate2](https://github.com/rust-lang/flate2-rs) (through the `flate2` crate) | MIT OR Apache-2.0 | Unpacks the layers of the files of the installer |
 | [lzma-rust2](https://github.com/AaronErhardt/lzma-rust) (through the `lzma-rust2` crate) | Apache-2.0 | Reads the header of the installer |
-| [AMD FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) | MIT | The EASU upsampling filter, ported to GLSL for the "Bigger pictures" option of the launcher (`crates/s3-launcher/src/gpu_upscale.rs`) |
+| [AMD FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) | MIT | The EASU upsampling and RCAS sharpening filters, ported to GLSL for the "Bigger pictures" option of the launcher (`crates/s3-launcher/src/gpu_upscale.rs`) |
 | [Rust](https://www.rust-lang.org/) and its crates | MIT OR Apache-2.0 | The language the project is written in |
 
 The licenses of the crates are in their own repositories and in the
