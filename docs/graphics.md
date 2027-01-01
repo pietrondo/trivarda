@@ -245,11 +245,16 @@ The 1024x768 mode draws the world with the bigger pictures of the copy:
 the sprites and the tiles are the ones of the double size and they are
 sharp. The menu of the game stays at 800x600 in every mode. The launcher
 also offers "Bigger pictures": when the window is larger than the game
-picture it doubles the frame with the Scale2x / EPX edge-aware filter
-(crates/s3-launcher/src/upscale.rs), so straight edges stay sharp and
-diagonals are smooth without changing the files of the copy. The old
-experiment that rewrote only one of the GFX containers was removed
-because it did not change the picture on the screen.
+picture the frame goes to the graphics card as a texture and a fragment
+shader upscales it with a GLSL port of AMD FidelityFX FSR 1 EASU
+(`crates/s3-launcher/src/gpu_upscale.rs`, MIT, credited in `CREDITS.md`),
+so straight edges stay sharp and diagonals stay smooth at any window size
+and with the camera zoom, without changing the files of the copy. On the
+game menu the FSR frame measured 1.33x the edge energy (Laplacian RMS) of
+the plain linear stretch. Drivers without the shader interface show the
+ordinary filtered picture; the CPU Scale2x filter was removed with the
+GPU path. The old experiment that rewrote only one of the GFX containers
+was removed because it did not change the picture on the screen.
 
 ### The build of the game
 

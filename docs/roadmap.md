@@ -98,7 +98,8 @@ that is being worked on comes first.
       the beginning to the end.
 - [ ] The map editor.
 - [ ] Internet multiplayer and the `S3_multi.EXE` serial shortcut (LAN
-      multiplayer between Trivarda instances is implemented).
+      multiplayer between Trivarda instances is implemented, including
+      password-protected sessions).
 
 ## The picture
 
@@ -129,9 +130,10 @@ the community and the other recomps do are in
       the launcher stretches the picture to fill the screen: no black
       band on the right. A native 16:9 layout is still open
       (bead pietr-3vub.25).
-- [x] The "Bigger pictures" option doubles the frame with an edge-aware
-      Scale2x / EPX upscale in the launcher (`crates/s3-launcher/src/upscale.rs`),
-      live, without touching the files of the copy.
+- [x] The "Bigger pictures" option upscales the frame on the graphics
+      card with a GLSL port of AMD FidelityFX FSR 1 EASU
+      (`crates/s3-launcher/src/gpu_upscale.rs`, MIT), live, without
+      touching the files of the copy.
 - [x] The fonts and text layout: Windows renders the game's requested
       GDI fonts (LOGFONT height, weight, italic, charset, face) through
       the host GDI, with matching metrics and extents; `DrawTextA` wraps,
@@ -151,7 +153,10 @@ the community and the other recomps do are in
 - [ ] The images of the game, derived and enlarged on the machine of the
       player, never in the repository or in a release (bead
       pietr-3vub.26).
-- [ ] The surface goes to the graphics card, so the scaling is free.
+- [ ] The surface goes to the graphics card, so the scaling is free. The
+      frame already reaches the card as a texture and is upscaled there
+      with FSR 1 EASU (entry 160); the DirectDraw surfaces are still drawn
+      on the CPU.
 - [ ] The Miles sound system, translated like the rest.
 
 ## The launcher
@@ -172,6 +177,11 @@ the community and the other recomps do are in
       WASD camera preset and the optional XInput gamepad are stored in
       the `settings.toml` of the launcher and set from its window (entry
       100). No bench run exercises them, so they are not verified.
+- [x] The Guide of the game while playing: the Guide button of the
+      toolbar and of the corner tab or F12 opens a panel with the keys,
+      zoom, current bindings, options, file paths, LAN steps and
+      troubleshooting; Esc, the X or a click outside closes it
+      (`crates/s3-launcher/src/gui/guide.rs`, entry 160).
 
 ## The packages
 
@@ -4135,3 +4145,40 @@ that is not translated: the report of the last run says `not translated:
      from the folder and from the patch path, and `apply` wrote all three
      metadata files matching the installed v3 copy. The online support
      actions (`scriptinterpreter`/`supportData`) are not run.
+
+160. Release 0.1.29: the in-game Guide, real GPU upscaling, password
+     sessions and the translation audit.
+     - Guide (`crates/s3-launcher/src/gui/guide.rs`): `F12` or the Guide
+       button of the toolbar/corner tab opens a scrollable panel over the
+       game with window keys, controls and current bindings, options,
+       save/backup/log/settings paths, LAN steps and troubleshooting;
+       Esc, the X or a click outside closes it. English and Italian;
+       egui frame test `f12_toggles_the_guide_over_the_game` and built
+       panel checked on the live game view.
+     - Real upscaling (`crates/s3-launcher/src/gpu_upscale.rs`): "Bigger
+       pictures" draws the frame through an OpenGL fragment shader, a GLSL
+       port of AMD FidelityFX FSR 1 EASU (MIT, credited in CREDITS.md),
+       instead of the CPU Scale2x filter (`upscale.rs` removed). The
+       texture stays native; the shader mixes the 12-tap EASU kernel with
+       the output viewport size, so any scale and the camera zoom use it.
+       Live check on the game menu: Laplacian RMS 27.05 with FSR against
+       20.40 with the plain linear stretch (1.33x); the ordinary filtered
+       picture stays underneath as fallback.
+     - DirectPlay passwords (`dplay_net.rs`, `dplay_net_session.rs`,
+       `dplay_session.rs`): DPSESSIONDESC2 password at offset 52 and flags
+       at 4 are read in Open/SetSessionDesc, reported in
+       EnumSessions/GetSessionDesc together with
+       DPSESSION_PASSWORDREQUIRED (0x400), the join hello is checked by
+       a protected host and returns DPERR_INVALIDPASSWORD (0x88770154);
+       empty-password sessions keep the old flow. Unit test
+       `a_password_session_refuses_a_wrong_password_and_accepts_the_right_one`.
+       The network module was split into dplay_net.rs and
+       dplay_net_session.rs to stay under 600 lines.
+     - Translation audit of the GOG copy (S3.EXE sha256 00a925cf...):
+       report 29,838 candidate starts, 160,763 blocks, 11,220,937
+       instructions, 0 untranslated; the generated `part_*` crates hold
+       exactly 160,763 `bb_*` functions and no `s3_runtime::unsupported`
+       call; all 219 imports of S3.EXE have a runtime entry (231
+       SUPPORTED + 74 ANSWERS, 14 unused by this build).
+     - Also in 0.1.29: the separate GOG patch of the setup (entry 159) and
+       the release notes in `news.rs`.

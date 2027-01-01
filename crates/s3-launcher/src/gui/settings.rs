@@ -13,6 +13,65 @@ pub(super) fn options_panel_rect(screen: egui::Rect) -> egui::Rect {
     egui::Rect::from_center_size(screen.center(), egui::vec2(width, height))
 }
 
+/// Paints the frame of a panel over the game and returns the panel and
+/// the close button, in the colours of the menu of the game.
+pub(super) fn panel_frame(
+    ctx: &egui::Context,
+    id: &str,
+    title_text: &str,
+) -> (egui::Rect, egui::Rect) {
+    let panel = options_panel_rect(ctx.screen_rect());
+    let width = panel.width();
+    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new(id)));
+    painter.rect_filled(panel, 0.0, game_menu::BACKGROUND);
+    let title = egui::Rect::from_min_size(panel.min, egui::vec2(width, 34.0));
+    painter.rect_filled(title, 0.0, game_menu::GOLD);
+    painter.rect_stroke(
+        panel,
+        0.0,
+        egui::Stroke::new(1.0, game_menu::DARK),
+        egui::StrokeKind::Inside,
+    );
+    let frame = egui::Rect::from_min_size(
+        panel.min + egui::vec2(1.0, 1.0),
+        panel.size() - egui::vec2(2.0, 2.0),
+    );
+    painter.rect_stroke(
+        frame,
+        0.0,
+        egui::Stroke::new(1.0, game_menu::LIGHT),
+        egui::StrokeKind::Inside,
+    );
+    painter.rect_stroke(
+        egui::Rect::from_min_max(
+            egui::pos2(title.left(), title.bottom() - 1.0),
+            egui::pos2(title.right(), title.bottom()),
+        ),
+        0.0,
+        egui::Stroke::new(1.0, game_menu::DARK),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        title.center(),
+        egui::Align2::CENTER_CENTER,
+        title_text,
+        game_menu::font_id(16.0),
+        game_menu::TEXT,
+    );
+    let close = egui::Rect::from_min_size(
+        egui::pos2(panel.right() - 32.0, panel.top() + 4.0),
+        egui::vec2(28.0, 26.0),
+    );
+    painter.text(
+        close.center(),
+        egui::Align2::CENTER_CENTER,
+        "X",
+        game_menu::font_id(14.0),
+        game_menu::TEXT,
+    );
+    (panel, close)
+}
+
 /// The languages of the game: the name the runtime knows and the key of
 /// the word for the player.
 const GAME_LANGUAGES: [(&str, &str); 7] = [
@@ -286,67 +345,11 @@ impl Launcher {
     /// in the middle of the screen and never bigger than it, or the
     /// player loses the lines at the top and at the bottom.
     pub(super) fn draw_options(&mut self, ctx: &egui::Context) {
-        let screen = ctx.screen_rect();
-        let panel = options_panel_rect(screen);
-        let width = panel.width();
-        let height = panel.height();
-        let painter = ctx.layer_painter(egui::LayerId::new(
-            egui::Order::Middle,
-            egui::Id::new("trivarda-options-frame"),
-        ));
-        // The panel and its title, in the colours of the menu of the game.
-        painter.rect_filled(panel, 0.0, game_menu::BACKGROUND);
-        let title = egui::Rect::from_min_size(panel.min, egui::vec2(width, 34.0));
-        painter.rect_filled(title, 0.0, game_menu::GOLD);
-        painter.rect_stroke(
-            panel,
-            0.0,
-            egui::Stroke::new(1.0, game_menu::DARK),
-            egui::StrokeKind::Inside,
-        );
-        // The light line inside the panel: the frame of the buttons of
-        // the game.
-        let frame = egui::Rect::from_min_size(
-            panel.min + egui::vec2(1.0, 1.0),
-            panel.size() - egui::vec2(2.0, 2.0),
-        );
-        painter.rect_stroke(
-            frame,
-            0.0,
-            egui::Stroke::new(1.0, game_menu::LIGHT),
-            egui::StrokeKind::Inside,
-        );
-        // The dark line under the title of the panel.
-        painter.rect_stroke(
-            egui::Rect::from_min_max(
-                egui::pos2(title.left(), title.bottom() - 1.0),
-                egui::pos2(title.right(), title.bottom()),
-            ),
-            0.0,
-            egui::Stroke::new(1.0, game_menu::DARK),
-            egui::StrokeKind::Inside,
-        );
         let language = self.language.clone();
         let label = i18n::t(&language, "game_options").to_string();
-        painter.text(
-            title.center(),
-            egui::Align2::CENTER_CENTER,
-            label,
-            game_menu::font_id(16.0),
-            game_menu::TEXT,
-        );
-        // The button that closes the panel.
-        let close = egui::Rect::from_min_size(
-            egui::pos2(panel.right() - 32.0, panel.top() + 4.0),
-            egui::vec2(28.0, 26.0),
-        );
-        painter.text(
-            close.center(),
-            egui::Align2::CENTER_CENTER,
-            "X",
-            game_menu::font_id(14.0),
-            game_menu::TEXT,
-        );
+        let (panel, close) = panel_frame(ctx, "trivarda-options-frame", &label);
+        let width = panel.width();
+        let height = panel.height();
         // The choices of the player, in a scroll area.
         let area = egui::Rect::from_min_size(
             egui::pos2(panel.left() + 8.0, panel.top() + 40.0),

@@ -6,20 +6,20 @@
 /// The notes of the release: the English words and the Italian ones.
 const NOTES: &[(&str, &str)] = &[
     (
-        "Typing works in the game: the player name and the serial field accept input. On Linux the guest reads the GOG copy's SingleNumber from regs.cmd, so Single Player no longer asks for the serial.",
-        "La digitazione funziona nel gioco: il nome del giocatore e il campo del seriale accettano input. Su Linux il guest legge SingleNumber dal regs.cmd della copia GOG, così il Giocatore Singolo non chiede più il seriale.",
+        "The launcher accepts a separate GOG patch with the setup, or the folder holding both, and writes its v3 metadata over the copy it laid out.",
+        "Il launcher accetta la patch GOG separata insieme al setup, o la cartella che contiene entrambi, e scrive i suoi metadati v3 sulla copia che ha preparato.",
     ),
     (
-        "The launcher log records the session (version, platform, game hash, folders) and says clearly whether the game closed normally or stopped, with its exit code.",
-        "Il log del launcher registra la sessione (versione, piattaforma, hash del gioco, cartelle) e dice chiaramente se il gioco si è chiuso normalmente o si è fermato, con il codice di uscita.",
+        "A new Guide (F12, or the Guide button) shows the keys, the zoom, the current bindings, the options, the files and the LAN steps while playing.",
+        "Una nuova Guida (F12, o il pulsante Guida) mostra tasti, zoom, comandi attuali, opzioni, file e passi per la LAN mentre si gioca.",
     ),
     (
-        "LAN multiplayer works between Trivarda instances: hosts are found on the local network, players join the lobby, mark ready and enter the map together.",
-        "Il multiplayer LAN funziona tra istanze Trivarda: gli host si trovano sulla rete locale, i giocatori entrano nella lobby, segnano pronto e partono insieme sulla mappa.",
+        "\"Bigger pictures\" now upscales on the graphics card with FSR 1 EASU: straight edges stay sharp, diagonals smooth, at any window size.",
+        "\"Immagini più grandi\" ora ingrandisce sulla scheda grafica con FSR 1 EASU: bordi nitidi, diagonali morbide, a qualsiasi dimensione della finestra.",
     ),
     (
-        "Still open: Internet multiplayer, the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
-        "Ancora aperto: il multiplayer Internet, il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
+        "LAN sessions can have a password. Still open: Internet multiplayer, the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
+        "Le sessioni LAN possono avere una password. Ancora aperto: il multiplayer Internet, il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
     ),
 ];
 

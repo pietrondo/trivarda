@@ -127,8 +127,8 @@ const WORDS: &[(&str, &str, &str)] = &[
     ("bigger_pictures", "Bigger pictures (upscaling)", "Immagini più grandi (upscaling)"),
     (
         "bigger_pictures_note",
-        "When the window is bigger than the picture of the game, the launcher doubles it with an edge-aware filter: straight edges stay sharp and diagonals become smooth. It applies at once.",
-        "Quando la finestra è più grande del quadro del gioco, il launcher lo raddoppia con un filtro che segue i contorni: i bordi restano nitidi e le diagonali morbide. Si vede subito.",
+        "When the window is bigger than the picture of the game, the graphics card upscales it with FSR 1 EASU (edge-adaptive spatial upsampling): straight edges stay sharp and diagonals stay smooth. It applies at once.",
+        "Quando la finestra è più grande del quadro del gioco, la scheda grafica lo ingrandisce con FSR 1 EASU (upsampling spaziale adattivo ai bordi): i bordi restano nitidi e le diagonali morbide. Si vede subito.",
     ),
     ("skip_intro", "Skip intro videos", "Salta video introduttivi"),
     ("alt_scroll_mode", "Alt scroll mode", "Scroll alternativo"),
@@ -265,6 +265,7 @@ const WORDS: &[(&str, &str, &str)] = &[
         "The game is starting...",
         "Il gioco sta partendo...",
     ),
+    ("game_guide", "Guide", "Guida"),
 ];
 
 /// The text for a key in the given language.

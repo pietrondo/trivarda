@@ -14,13 +14,17 @@ the game follows it unless the player gives the game another one.
 | `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768`, `16:9` | At the next launch; `16:9` uses the widest mode (1024x768) and the launcher stretches the picture to fill the screen |
 | `screen_scale` | `original`, `fit`, `stretch` (default `stretch`) | Live; `original` and `fit` preserve the aspect ratio, `stretch` fills the whole screen |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
-| `bigger_pictures` | off (default), on | Live; doubles the picture with an edge-aware upscale (Scale2x / EPX) when the window is larger than the game picture |
+| `bigger_pictures` | off (default), on | Live; upscales the picture on the graphics card with FSR 1 EASU when the window is larger than the game picture |
 | `widescreen` | off (default), on | Live; forces the stretched fill of the picture |
 
 In the game view, **Play** opens the game in borderless fullscreen.
 **F11** toggles fullscreen and windowed mode. **Stop the game**, **Back to
-the launcher** and **Options** stay reachable from the floating controls
-in fullscreen; Options also opens from the toolbar of the window. The menu
+the launcher**, **Options** and **Guide** stay reachable from the floating
+controls in fullscreen; Options and Guide also open from the toolbar of
+the window. The Guide (**F12**) lists the window keys, the game controls
+with the current bindings, the options, the save, backup, log and settings
+paths, the LAN multiplayer steps and troubleshooting; **Esc**, a click
+outside or the X closes it. The menu
 of the game has its own button of the options: the launcher finds the free
 place between the buttons of the column of the menu and draws there a
 button of the game, with the word of the language the game speaks. The

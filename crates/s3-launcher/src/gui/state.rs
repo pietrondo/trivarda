@@ -35,6 +35,7 @@ impl Launcher {
             settings,
             game: None,
             game_options: false,
+            game_guide: false,
             fullscreen: false,
             controls_open: false,
             controls_rect: egui::Rect::ZERO,
@@ -384,6 +385,7 @@ impl Launcher {
         self.busy = false;
         self.building_since = None;
         self.game_options = false;
+        self.game_guide = false;
         // The buttons of the launcher start closed again with the next
         // game: they open when the player puts the pointer on the tab.
         self.controls_open = false;

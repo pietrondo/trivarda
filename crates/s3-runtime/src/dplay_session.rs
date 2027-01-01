@@ -19,6 +19,7 @@ use super::{
 const DPERR_NOSESSIONS: u32 = 0x8877_00DC;
 const DPERR_CANTCREATESESSION: u32 = 0x8877_0046;
 const DPERR_INVALIDOBJECT: u32 = 0x8877_0082;
+const DPERR_INVALIDPASSWORD: u32 = 0x8877_0154;
 const DPSESSIONDESC2_SIZE: u32 = 80;
 const DPOPEN_JOIN: u32 = 1;
 const DPOPEN_CREATE: u32 = 2;
@@ -165,13 +166,22 @@ pub(super) fn open(cpu: &mut Cpu) -> u32 {
         } else {
             cpu.mem.read_cstr(name_pointer, 64)
         };
+        let password = read_password(cpu, lpsd);
+        let desc_flags = cpu.mem.read_u32(lpsd + 4);
         let max_players = cpu.mem.read_u32(lpsd + 40).max(2);
         let guid = random_guid();
         for (index, byte) in guid.iter().enumerate() {
             cpu.mem.write_u8(lpsd + 8 + index as u32, *byte);
         }
         cpu.mem.write_u32(lpsd + 44, 0);
-        match create_host(guid, app_guid, name.clone(), max_players) {
+        match create_host(
+            guid,
+            app_guid,
+            name.clone(),
+            max_players,
+            password.clone(),
+            desc_flags,
+        ) {
             Ok(net) => {
                 cpu.dplay.local_id = net.local_id();
                 cpu.dplay.net = Some(net);
@@ -180,6 +190,8 @@ pub(super) fn open(cpu: &mut Cpu) -> u32 {
                     app_guid,
                     name,
                     max_players,
+                    password,
+                    flags: desc_flags,
                 });
                 finish(cpu, S_OK, continuation)
             }
@@ -193,7 +205,8 @@ pub(super) fn open(cpu: &mut Cpu) -> u32 {
         let Some(advert) = cpu.dplay.sessions.map.get(&guid).cloned() else {
             return finish(cpu, DPERR_NOSESSIONS, continuation);
         };
-        match join(advert.addr, guid, advert.app_guid) {
+        let password = read_password(cpu, lpsd);
+        match join(advert.addr, guid, advert.app_guid, &password) {
             Ok(net) => {
                 cpu.dplay.local_id = net.local_id();
                 cpu.dplay.net = Some(net);
@@ -202,8 +215,13 @@ pub(super) fn open(cpu: &mut Cpu) -> u32 {
                     app_guid: advert.app_guid,
                     name: advert.name,
                     max_players: advert.max_players,
+                    password,
+                    flags: advert.flags,
                 });
                 finish(cpu, S_OK, continuation)
+            }
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                finish(cpu, DPERR_INVALIDPASSWORD, continuation)
             }
             Err(_) => finish(cpu, DPERR_NOSESSIONS, continuation),
         }
@@ -274,6 +292,7 @@ fn parse_advert(data: &[u8], from: SocketAddr) -> Option<Advert> {
     at += 4;
     let name_bytes = get_bytes(data, &mut at)?;
     let tcp_port = u16::from_le_bytes(data.get(at..at + 2)?.try_into().ok()?);
+    let flags = get_u32(data, at + 2).unwrap_or(0);
     Some(Advert {
         guid,
         app_guid,
@@ -281,7 +300,18 @@ fn parse_advert(data: &[u8], from: SocketAddr) -> Option<Advert> {
         max_players,
         current_players,
         addr: SocketAddr::new(from.ip(), tcp_port),
+        flags,
     })
+}
+
+/// Reads the password of a session descriptor, when it has one.
+fn read_password(cpu: &mut Cpu, lpsd: u32) -> String {
+    let pointer = cpu.mem.read_u32(lpsd + 52);
+    if pointer == 0 {
+        String::new()
+    } else {
+        cpu.mem.read_cstr(pointer, 64)
+    }
 }
 
 fn discover(timeout: Duration) -> Vec<Advert> {
@@ -324,6 +354,7 @@ fn write_session_desc(cpu: &mut Cpu, pointer: u32, info: &SessionInfo) {
         cpu.mem.write_u32(pointer + offset, 0);
     }
     cpu.mem.write_u32(pointer, DPSESSIONDESC2_SIZE);
+    cpu.mem.write_u32(pointer + 4, info.session_flags());
     for (index, byte) in info.guid.iter().enumerate() {
         cpu.mem.write_u8(pointer + 8 + index as u32, *byte);
     }
@@ -333,6 +364,10 @@ fn write_session_desc(cpu: &mut Cpu, pointer: u32, info: &SessionInfo) {
     cpu.mem.write_u32(pointer + 40, info.max_players);
     let name = cpu.mem.alloc_string(&info.name);
     cpu.mem.write_u32(pointer + 48, name);
+    if !info.password.is_empty() {
+        let password = cpu.mem.alloc_string(&info.password);
+        cpu.mem.write_u32(pointer + 52, password);
+    }
 }
 
 /// Reads the descriptor of the session.
@@ -385,13 +420,25 @@ pub(super) fn set_session_desc(cpu: &mut Cpu) -> u32 {
         } else {
             String::new()
         };
+        let desc_flags = cpu.mem.read_u32(args[1] + 4);
+        let password = read_password(cpu, args[1]);
+        let mut updated = None;
         if let Some(info) = info.as_mut() {
             info.max_players = max_players;
             if !name.is_empty() {
                 info.name = name;
             }
+            info.flags = desc_flags;
+            info.password = password;
+            updated = Some((info.password.clone(), info.flags));
         }
         cpu.dplay.session = info;
+        if let Some((password, flags)) = updated {
+            if let Some(net) = &cpu.dplay.net {
+                net.set_password(&password);
+                net.set_flags(flags);
+            }
+        }
     }
     finish(cpu, S_OK, continuation)
 }
@@ -417,6 +464,7 @@ pub(super) fn enum_sessions(cpu: &mut Cpu) -> u32 {
                 cpu.mem.write_u32(sd + offset, 0);
             }
             cpu.mem.write_u32(sd, DPSESSIONDESC2_SIZE);
+            cpu.mem.write_u32(sd + 4, advert.flags);
             for (index, byte) in advert.guid.iter().enumerate() {
                 cpu.mem.write_u8(sd + 8 + index as u32, *byte);
             }

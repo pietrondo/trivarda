@@ -1,4 +1,5 @@
 mod draw;
+mod frame;
 
 use super::*;
 
@@ -140,6 +141,77 @@ mod tests {
         });
         launcher.stop_game();
         assert_eq!(shown, Some(true));
+    }
+
+    #[test]
+    fn f12_toggles_the_guide_over_the_game() {
+        let ctx = egui::Context::default();
+        let mut settings = config::Settings::default();
+        settings.game_folder = "unused".into();
+        settings.ui_language = "it".into();
+        let mut launcher = Launcher::new(settings, std::env::temp_dir());
+        launcher.game = Some(Game {
+            child: sleeping_child(),
+            texture: None,
+            size: (640, 480),
+            frame_seen: None,
+            frame_shm: None,
+            frame_seq: 0,
+            frame_buf: Vec::new(),
+            menu_slot: None,
+            button_sent: None,
+            overlay: Vec::new(),
+            started: std::time::Instant::now(),
+            no_frame_warned: false,
+            applied_size: None,
+            zoom: 1.0,
+            mouse: (-1, -1),
+            mouse_down: [false; 3],
+            keys_down: [false; 256],
+        });
+        let run = |launcher: &mut Launcher, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(960.0, 680.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| launcher.draw_game(ctx),
+            )
+        };
+        fn has_text(shape: &egui::Shape, label: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text() == label,
+                egui::Shape::Vec(children) => children.iter().any(|x| has_text(x, label)),
+                _ => false,
+            }
+        }
+        let f12 = || egui::Event::Key {
+            key: egui::Key::F12,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(&mut launcher, vec![f12()]);
+        let opened = run(&mut launcher, Vec::new());
+        assert!(launcher.game_guide);
+        assert!(opened.shapes.iter().any(|x| has_text(&x.shape, "Guida")));
+        assert!(opened
+            .shapes
+            .iter()
+            .any(|x| has_text(&x.shape, "Finestra e vista")));
+        run(&mut launcher, vec![f12()]);
+        let closed = run(&mut launcher, Vec::new());
+        assert!(!launcher.game_guide);
+        assert!(!closed
+            .shapes
+            .iter()
+            .any(|x| has_text(&x.shape, "Finestra e vista")));
+        launcher.stop_game();
     }
 
     #[test]

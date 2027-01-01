@@ -13,6 +13,7 @@ mod config;
 mod copy;
 mod game_menu;
 mod gamepad;
+mod gpu_upscale;
 mod gui;
 mod home;
 mod i18n;
@@ -21,7 +22,6 @@ mod news;
 mod patch;
 mod setup;
 mod toolchain;
-mod upscale;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

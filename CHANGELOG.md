@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.29, 1 January 2027
+
+- The launcher recognises a separate GOG patch installer
+  (`patch_...exe`) by its content (its temporary `xdelta3.exe`, where the
+  setup header carries `S3.EXE`) and accepts the setup, the patch or the
+  folder holding both (`installer::installer_for`). The patch carries the
+  v3 metadata and no game file; the launcher writes its script, the
+  `.info` of the copy's language and the matching `.hashdb` over the copy
+  laid out from the setup (`crates/s3-launcher/src/patch.rs`).
+- The game view has a Guide: the "Guide" button of the toolbar or of the
+  corner tab, or `F12`, opens a panel with the window keys (fullscreen,
+  zoom, scroll), the game controls with the current bindings, the
+  options, the save, backup, log and settings paths, the LAN multiplayer
+  steps and troubleshooting. It closes with `Esc`, a click outside or the
+  X (`crates/s3-launcher/src/gui/guide.rs`, English and Italian).
+- "Bigger pictures" now upscales the frame on the graphics card with a
+  GLSL port of AMD FidelityFX FSR 1 EASU
+  (`crates/s3-launcher/src/gpu_upscale.rs`, MIT, credited in
+  `CREDITS.md`) instead of the CPU Scale2x filter: straight edges stay
+  sharp and diagonals stay smooth at any window size and with the camera
+  zoom. On the game menu the FSR frame measured 1.33x the edge energy
+  (Laplacian RMS) of the plain linear stretch. Drivers without the shader
+  interface keep the ordinary filtered picture.
+- DirectPlay LAN sessions support the password of `DPSESSIONDESC2`:
+  `Open` and `SetSessionDesc` carry it, `EnumSessions` and `GetSessionDesc`
+  report `DPSESSION_PASSWORDREQUIRED`, the join handshake checks it and a
+  wrong password returns `DPERR_INVALIDPASSWORD` (`dplay_net.rs`,
+  `dplay_net_session.rs`, `dplay_session.rs`). Sessions without a password
+  keep the old join flow. Internet multiplayer and `S3_multi.EXE` remain
+  open.
+- Translation audit of the GOG copy with this source: 29,838 candidate
+  function starts, 160,763 blocks, 11,220,937 instructions and 0
+  untranslated entries. The generated code contains 160,763 `bb_*`
+  functions (all of them) and no call to `s3_runtime::unsupported`; all
+  219 imports of `S3.EXE` have an entry in the runtime's `SUPPORTED` /
+  `ANSWERS` tables.
+
 ## 0.1.28, 1 January 2027
 
 - Fixed typing in the game: `TranslateMessage` now turns key-down messages

@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.28](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.29](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -44,7 +44,8 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
    setting and now uses the widest mode (1024x768) while keeping the 4:3
    aspect ratio and filling the side bars with the frame edge colour, so
    there is no black band and no distorted UI. The launcher option "Bigger
-   pictures" applies a live edge-aware upscale to the enlarged frame.
+   pictures" upscales the frame on the graphics card with AMD FidelityFX
+   FSR 1 EASU.
 
 The game is playable today; what is open is the last battle of the
 tutorial, the campaigns from the beginning to the end, and the graphics
@@ -62,35 +63,36 @@ work.
 
 The launcher says the same thing in the panel "What is new in this release".
 
-- Typing works in the game: the runtime translates key presses into
-  `WM_CHAR` (letters, digits, punctuation, Enter, Tab, Backspace, Escape)
-  and the launcher sends punctuation keys and Shift. The player name and
-  the serial field accept input.
-- On Linux, and for copies laid out from the installer, the guest reads
-  `SingleNumber` from the GOG copy's `regs.cmd` when the Windows registry
-  has no value; Single Player no longer asks for the serial there. No
-  serial is hardcoded or shipped.
-- The launcher log records a session header (version, platform, game
-  SHA-256, folders, guest), spawn errors, and a clear normal-close or
-  stopped line with the exit code.
-- LAN multiplayer works between Trivarda instances: the runtime exposes a
-  TCP/IP DirectPlay provider, discovers hosts with UDP broadcast on port
-  46460, joins/creates a TCP session, shows both players in the lobby and
-  relays player data and game messages (host + client verified entering the
-  map together). Internet lobby, `S3_multi.EXE` and password sessions are
-  not supported.
-- Still open: the native 16:9 layout, the battle at the enemy Guard
-  Tower and the first objective of the scenarios.
+- The launcher accepts a separate GOG patch with the setup, or the folder
+  holding both, and writes its v3 metadata over the copy it laid out from
+  the setup.
+- A new Guide (`F12`, or the Guide button of the toolbar and of the corner
+  tab) shows the keys, the zoom, the current bindings, the options, the
+  save, backup, log and settings paths, the LAN steps and troubleshooting
+  while playing.
+- "Bigger pictures" now upscales on the graphics card with a GLSL port of
+  AMD FidelityFX FSR 1 EASU instead of the CPU Scale2x filter: straight
+  edges stay sharp, diagonals stay smooth, at any window size and with the
+  camera zoom (on the game menu the frame has 1.33x the edge energy of the
+  plain linear stretch).
+- LAN sessions support the password of `DPSESSIONDESC2`: joining with the
+  wrong password returns `DPERR_INVALIDPASSWORD` and sessions without a
+  password keep the old flow.
+- Still open: Internet multiplayer and `S3_multi.EXE`, the native 16:9
+  layout, the battle at the enemy Guard Tower and the first objective of
+  the scenarios.
 
 ## Status
 
-The current release is 0.1.28; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.29; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
-11220937 instructions, in the build measured on 25 December 2026. The
+11220937 instructions, in the build measured on 1 January 2027. The
 numbers change with every change of the translator; the report of the
-last run is in `build/report.md`. 0 instructions are untranslated. The
-workspace has 296 tests: 54 of the launcher, 29 of the recompiler, 212
+last run is in `build/report.md`. 0 instructions are untranslated; the
+generated code has all 160763 blocks and none calls `unsupported`, and all
+219 imports of `S3.EXE` have an entry in the runtime tables. The
+workspace has 309 tests: 56 of the launcher, 29 of the recompiler, 223
 runtime unit tests and one integration test.
 
 **Where the game stands**, in the order the bench verified it:
@@ -163,7 +165,7 @@ server through `paplay` or `aplay`.
 The launcher finds the copy of the game, checks it, translates it, builds
 it and starts it. It speaks English and Italian, persists window mode
 (fullscreen or windowed), scaling (original, fit or stretched fill),
-filter (sharp/smooth) and edge-aware upscaling ("Bigger pictures"), the
+filter (sharp/smooth) and GPU upscaling with FSR 1 EASU ("Bigger pictures"), the
 language of the game (English, German, French, Italian, Spanish, Polish)
 and the resolution of the game (640x480, 800x600, 1024x768 and 16:9 as the
 widest mode stretched to fill the screen), live

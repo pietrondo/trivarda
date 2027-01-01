@@ -66,6 +66,8 @@ the player turns it on. From the command line the flag is
 | `crates/s3-recomp/src/codegen.rs` | The writing of the Rust |
 | `crates/s3-launcher/src/copy.rs` | The finding and the checking of the copy |
 | `crates/s3-launcher/src/gui.rs` | The window of the launcher |
+| `crates/s3-launcher/src/gui/guide.rs` | The guide opened in the game view (F12) |
+| `crates/s3-launcher/src/gpu_upscale.rs` | The GPU upscaler of the frame (FSR 1 EASU) |
 | `crates/s3-launcher/src/setup.rs` | The setup step |
 | `crates/s3-launcher/src/toolchain.rs` | The Rust toolchain, when the machine has none |
 | `crates/s3-launcher/src/config.rs` | The settings |

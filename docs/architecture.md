@@ -86,6 +86,16 @@ stopped. The list of them is in the translation report, in the data folder
 of the player. Nothing is guessed: an address is never guessed, and a
 missing import stops the game with the name of the import.
 
+The audit of 1 January 2027 (release 0.1.29, `docs/roadmap.md` entry 160)
+found the report with 29,838 candidate function starts, 160,763 basic
+blocks, 11,220,937 instructions and 0 untranslated entries. The generated
+`part_*` crates hold exactly 160,763 `bb_*` functions and no call to
+`s3_runtime::unsupported`, and every one of the 219 imports of `S3.EXE`
+has an entry in the runtime `SUPPORTED` / `ANSWERS` tables. A path that
+only runs when the game asks for a function at run time remains the
+moment-to-moment check: an unknown target stops the game and says its
+address.
+
 The rules of the translation:
 
 - Only 32 bit x86 is translated, the same as the game.

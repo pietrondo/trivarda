@@ -7,6 +7,7 @@
 mod brand;
 mod frame;
 mod game;
+mod guide;
 mod keys;
 mod palette;
 mod settings;
@@ -91,6 +92,7 @@ pub struct Launcher {
     /// The game that runs, when there is one.
     game: Option<Game>,
     game_options: bool,
+    game_guide: bool,
     fullscreen: bool,
     /// The buttons of the launcher are open: the pointer is on the tab of
     /// the corner or on the buttons themselves.

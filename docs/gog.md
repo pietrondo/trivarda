@@ -98,10 +98,14 @@ LAN multiplayer works through the `Multi-player Game: LAN` menu of
 `S3.EXE`: the runtime provides a TCP/IP DirectPlay service provider, finds
 hosts with a UDP query on port 46460, opens a TCP session, and relays
 players (including their ready data) and game messages between Trivarda
-instances. Host and client were verified entering the map together. The
-separate `S3_multi.EXE` shortcut with the serial check, Internet
-multiplayer and password-protected sessions are not supported; the LAN
-menu does not ask for a serial when `SingleNumber` comes from the copy.
+instances. Host and client were verified entering the map together.
+Password-protected LAN sessions are supported: `Open` and `SetSessionDesc`
+read the password of `DPSESSIONDESC2`, `EnumSessions` and `GetSessionDesc`
+report `DPSESSION_PASSWORDREQUIRED`, and a wrong password returns
+`DPERR_INVALIDPASSWORD` (covered by a host/join test). The separate
+`S3_multi.EXE` shortcut with the serial check and Internet multiplayer are
+not supported; the LAN menu does not ask for a serial when `SingleNumber`
+comes from the copy.
 
 The standalone scenario bench reproduced a stop before map selection.
 The GDI text measurement handler read the display context as the

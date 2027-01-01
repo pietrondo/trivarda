@@ -39,8 +39,8 @@ pub struct Settings {
     pub audio_muted: bool,
     /// Whether optional XInput gamepad translation is enabled.
     pub gamepad_enabled: bool,
-    /// Whether the enlarged picture of the game is upscaled with an
-    /// edge-aware filter in the window of the launcher.
+    /// Whether the picture of the game is upscaled on the graphics card
+    /// with FSR 1 EASU in the window of the launcher.
     pub bigger_pictures: bool,
     /// Whether the game skips startup intro videos (`Intro = 0`).
     pub skip_intro: bool,
