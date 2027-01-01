@@ -194,7 +194,17 @@ fn native_wide_enabled() -> bool {
 /// Optional switchable 1280x720 layout layered on Mode 3 (1024x768) so
 /// all 453 reads of DAT_00730F08 keep valid table indices.
 fn apply_native_wide(cpu: &mut Cpu, width: u32, height: u32) -> (u32, u32) {
-    if !native_wide_enabled() || width != 1024 || height != 768 {
+    apply_native_wide_with(cpu, width, height, native_wide_enabled())
+}
+
+/// The wide layout of a mode 3 request, when the switch is on.
+fn apply_native_wide_with(
+    cpu: &mut Cpu,
+    width: u32,
+    height: u32,
+    enabled: bool,
+) -> (u32, u32) {
+    if !enabled || width != 1024 || height != 768 {
         return (width, height);
     }
     const MODE_INDEX: u32 = 0x0073_0F08;
@@ -204,7 +214,6 @@ fn apply_native_wide(cpu: &mut Cpu, width: u32, height: u32) -> (u32, u32) {
     const WORLD_H: u32 = 0x0073_0F1C;
     const WORLD_BOTTOM: u32 = 0x0073_0F20;
     const PANEL_W: u32 = 216;
-    const BOTTOM_MARGIN: u32 = 71;
     if cpu.mem.is_readable(MODE_INDEX, 28)
         && cpu.mem.read_u32(MODE_INDEX) == 3
         && cpu.mem.read_u32(SCREEN_W) == 1024
@@ -213,7 +222,9 @@ fn apply_native_wide(cpu: &mut Cpu, width: u32, height: u32) -> (u32, u32) {
         cpu.mem.write_u32(SCREEN_H, 720);
         cpu.mem.write_u32(WORLD_W, 1280 - PANEL_W);
         cpu.mem.write_u32(WORLD_H, 720);
-        cpu.mem.write_u32(WORLD_BOTTOM, 720 - BOTTOM_MARGIN);
+        // The right edge of the centred box of the game (mode 3 keeps a
+        // box 370 pixels wide: 2 * 697 - 1024): keep it centred on 1280.
+        cpu.mem.write_u32(WORLD_BOTTOM, (1280 + 370) / 2);
         return (1280, 720);
     }
     (width, height)

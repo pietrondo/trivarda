@@ -143,12 +143,13 @@ the community and the other recomps do are in
 - [x] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window (`s3-launcher`, `screen_mode` / F11 toggle).
 - [x] The modes of the game: 640x480, 800x600 and 1024x768, and the
-      16:9 of the widescreen (bead pietr-3vub.25, `TRIVARDA_NATIVE_WIDE=1`
-      since 0.1.22).
-- [x] The widescreen modes: switchable native `1280x720` via
-      `TRIVARDA_NATIVE_WIDE=1` layered on Mode 3 in `ddraw_surface.rs`
-      (keeps `DAT_00730F08 = 3`, updates `0x00730F0C..0x00730F20`;
-      interactive side-panel visual review still open in `pietr-3vub.25`).
+      16:9 of the launcher (the widest mode stretched to fill the screen).
+- [ ] The native 16:9 layout: the experimental `TRIVARDA_NATIVE_WIDE=1`
+      (layered on Mode 3, keeps `DAT_00730F08 = 3`, updates
+      `0x00730F0C..0x00730F20`) fills the right strip with terrain, but
+      the tutorial message crashes at `0x005C1FCF` when the world area is
+      wider than 1048 pixels; the 16:9 setting no longer enables it
+      (bead pietr-3vub.25).
 - [ ] The side panel and the small map grow with the screen.
 - [ ] The images of the game, derived and enlarged on the machine of the
       player, never in the repository or in a release (bead
@@ -4193,3 +4194,22 @@ that is not translated: the report of the last run says `not translated:
      ordinary filtered picture stays underneath if the shader fails.
      Verified live on the game menu of the GOG copy: the picture is
      upright and sharp with the two-pass path.
+
+162. Release 0.1.31: native wide stays experimental; recruitment verified.
+     1 January 2027 review of `TRIVARDA_NATIVE_WIDE=1` in a live window
+     and in the bench: the tutorial message advances fine in mode 3
+     (1024x768) and at 1280x720 only while the world area width
+     (`DAT_00730F18`) is 1048 or less; at 1064 the arrow click crashes
+     the guest at 0x005C1FCF reading a pixel buffer as a vtable. The
+     launcher's 16:9 choice no longer enables the experimental switch;
+     `DAT_00730F20` is a centred-box right edge (fixed to 825 for 1280)
+     and `apply_native_wide_with` has a unit test. Details in
+     `docs/graphics.md`. The recruitment panel was verified on the fresh
+     tutorial run `tutorial-sem1-v41`: the captures show the orders and
+     the trained army around the barracks; the loaded `army57` save
+     accepts orders and Automatic but stays at 0 trained after 300 s
+     (25 game minutes at speed 5); the fresh tutorial builds the weapon
+     economy chain first (bead `pietr-3vub.3.2`).
+     Legal and privacy notes now cover locally derived enlarged pictures
+     kept in the player's data folder; the three quality levels are in
+     `docs/graphics.md` (levels 1 and 2 done, level 3 open).

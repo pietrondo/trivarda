@@ -320,4 +320,33 @@ use super::*;
         assert_eq!(cpu.mem.read_u32(free), VIDEO_MEMORY_BYTES);
     }
 
+    #[test]
+    fn the_native_wide_switch_turns_mode_three_into_1280x720() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        cpu.mem.write_u32(0x0073_0F08, 3);
+        cpu.mem.write_u32(0x0073_0F0C, 1024);
+        cpu.mem.write_u32(0x0073_0F10, 768);
+        // Off: the layout of mode 3 stays as it is.
+        assert_eq!(
+            apply_native_wide_with(&mut cpu, 1024, 768, false),
+            (1024, 768)
+        );
+        assert_eq!(cpu.mem.read_u32(0x0073_0F0C), 1024);
+        // On: only the 1024x768 request gets the wide layout.
+        assert_eq!(
+            apply_native_wide_with(&mut cpu, 800, 600, true),
+            (800, 600)
+        );
+        assert_eq!(
+            apply_native_wide_with(&mut cpu, 1024, 768, true),
+            (1280, 720)
+        );
+        assert_eq!(cpu.mem.read_u32(0x0073_0F08), 3);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F0C), 1280);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F10), 720);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F18), 1064);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F1C), 720);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F20), 825);
+    }
+
 

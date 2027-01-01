@@ -124,9 +124,6 @@ impl Settings {
             .env("RECOMP_AUDIO_VOLUME", self.effective_audio_volume().to_string())
             .env("TRIVARDA_SCROLL_SPEED", self.scroll_speed.clamp(1, 10).to_string())
             .env("TRIVARDA_FOG_SPEED", self.fog_speed.clamp(1, 5).to_string());
-        if self.game_resolution.eq_ignore_ascii_case("16:9") {
-            cmd.env("TRIVARDA_NATIVE_WIDE", "1");
-        }
         if self.skip_intro {
             cmd.env("TRIVARDA_SKIP_INTRO", "1");
         }
@@ -554,5 +551,19 @@ mod tests {
         let kept = std::fs::read_dir(&backups).unwrap().count();
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(kept, 3);
+    }
+
+    #[test]
+    fn the_16_9_choice_keeps_the_experimental_native_wide_off() {
+        // The native wide layout (TRIVARDA_NATIVE_WIDE) overruns an
+        // internal buffer of the tutorial when the world area is wider
+        // than 1048 pixels; 16:9 stays on the widest mode stretched.
+        let mut settings = Settings::default();
+        settings.game_resolution = "16:9".into();
+        let mut cmd = std::process::Command::new("echo");
+        settings.apply_guest_env(&mut cmd, Path::new("/tmp"));
+        assert!(!cmd
+            .get_envs()
+            .any(|(key, _)| key == "TRIVARDA_NATIVE_WIDE"));
     }
 }

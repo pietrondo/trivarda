@@ -18,6 +18,11 @@ must never be shared or put in a repository.
 The project does not need the copy to build itself: the code of the game is
 never part of it.
 
+The same rule covers any image, sound or other file that the player
+derives from the copy on their own machine, including enlarged pictures:
+it stays in the player's data folder, is never sent anywhere, and must
+never be shared or put in the repository or in a release.
+
 ## Not affiliated
 
 This project is not affiliated with or endorsed by Ubisoft, Blue Byte or

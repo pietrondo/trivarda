@@ -168,17 +168,22 @@ In the translated `S3.EXE` code, `0x00730F08` (the mode index) is
 referenced **459 times**, and `0x00730F0C..0x00730F28` are referenced
 **177 times**.
 
-### Switchable native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`)
+### Experimental native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`)
 
-`crates/s3-runtime/src/ddraw_surface.rs` now includes an opt-in
+The launcher does NOT enable this layout: the 16:9 setting uses the
+widest mode stretched, because the tutorial arrow crashes in the wide
+layout (measured below). The switch stays in the runtime as an
+experimental env switch only.
+
+`crates/s3-runtime/src/ddraw_surface.rs` includes an opt-in
 `TRIVARDA_NATIVE_WIDE=1` switch for Mode 3 (`1024x768`). It leaves
 `0x00730F08 = 3` untouched (so all 453 reads of the mode index remain
 within valid Mode 3 tables) and updates only the five dimension globals
 (`0x00730F0C = 1280`, `0x00730F10 = 720`, `0x00730F18 = 1064`,
-`0x00730F1C = 720`, `0x00730F20 = 649`), keeping the 216 px side panel
+`0x00730F1C = 720`, `0x00730F20 = 825`), keeping the 216 px side panel
 intact.
 
-Verified headless on `tools/bench/tutorial-start.txt` with
+Verified headless on the menu-to-game start (`tools/bench/tutorial-start.txt`) with
 `TRIVARDA_GAME_RESOLUTION=1024x768` and `TRIVARDA_NATIVE_WIDE=1`:
 `status: completed`, 47 frames, 10.24 s, screenshots `c.png`, `d.png`
 and `last.png` are **1280x720**. The extra right-hand strip
@@ -188,8 +193,21 @@ black bar (95.5% non-black at `1024..1088`, 88.2% at `1088..1152`,
 21.4)` matching the central world `(72.7, 95.3, 11.3)`). On the side
 panel (`x = 0..216`), rows `y = 708..719` remain filled (80-99.5%
 non-black) with the horizontal border line visible at `y = 713`.
-Interactive visual review of menus/dialogs and mouse clamping in a live
-window is still recommended.
+
+Interactive review and the tutorial message (1 January 2027): advancing
+the first tutorial message with the arrow button at 1280x720 crashes the
+guest at `0x005C1FCF` (`guest access out of range at 0x00071F04`): a
+smart-pointer field of the tutorial message object reads a pixel buffer
+instead of a vtable. The crash depends on `DAT_00730F18` (world area
+width): with `W=1280, H=720` it is clean while the world area width stays
+at `1048` or below (1040, 1041, 1044, 1048 OK; 1052, 1056, 1060, 1063,
+1064 crash), and with `W=1024, H=720` it is clean. At `WORLD_W=808` the
+right 256 columns stay a blank band, so the wide world is not usable yet.
+`DAT_00730F20` is the right edge of a centred UI box (`2*f20 - screen_w`
+is 234, 280 and 370 in the three modes): the wide branch keeps the 370
+pixel box centred (`f20=825` for 1280). The launcher no longer turns the
+native wide layout on for the 16:9 choice (that would crash the tutorial);
+`TRIVARDA_NATIVE_WIDE=1` remains an experimental env switch only.
 
 The switch to the screen of the game is FUN_0042ce90: it reads the
 current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the
@@ -256,6 +274,16 @@ copy. On the game menu the FSR frame measured 1.33x the edge energy
 interface show the ordinary filtered picture; the CPU Scale2x filter was
 removed with the GPU path. The old experiment that rewrote only one of the GFX containers
 was removed because it did not change the picture on the screen.
+
+The three levels of picture quality stay inside the rights and the
+machine of the player: (1) the bigger 2x pictures of the copy used by the
+game itself at 1024x768; (2) the FSR 1 pipeline of the launcher on the
+graphics card (both done); (3) per-image enlargement written to the
+player's data folder, which the runtime already prefers as an overlay
+(`{data}/GFX/...` in `win32_paths.rs`). Level 3 is still open: it needs a
+complete reader and writer for the GFX containers, and the images it
+produces stay on the player's machine, never in the repository or in a
+release.
 
 ### The build of the game
 

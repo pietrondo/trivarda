@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.31, 1 January 2027
+
+- The 16:9 setting no longer enables the experimental native wide layout:
+  at 1280x720 the tutorial message crashed the guest at `0x005C1FCF` when
+  the world area was wider than 1048 pixels. 16:9 keeps using the widest
+  mode (1024x768) stretched to fill the screen. The experimental
+  `TRIVARDA_NATIVE_WIDE=1` switch remains env-only, keeps the 370 px UI box
+  centred (`0x00730F20 = 825` for 1280) and has a unit test.
+- The recruitment panel was verified on the fresh tutorial run: the
+  captures show the recruit orders and the soldiers trained around the
+  barracks (bead `pietr-3vub.3.2`).
+- Legal and privacy notes now cover enlarged pictures derived locally by
+  the player from the copy, which stay in the player's data folder.
+
 ## 0.1.30, 1 January 2027
 
 - "Bigger pictures" now runs the whole FSR 1 pipeline on the graphics card
