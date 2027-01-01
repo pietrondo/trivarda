@@ -63,7 +63,9 @@ that is being worked on comes first.
 - [x] DirectPlay and its lobby: the runtime answers COM with the
       object of the class of DirectPlay and the one of the lobby, and
       the lobby gives the game the settings of a connection of DirectX
-      3. No address to play at, no other player.
+      3. The TCP/IP provider enumerates connections, discovers LAN hosts
+      on UDP 46460, hosts and joins TCP sessions and relays players,
+      ready data and game messages between Trivarda instances.
 - [ ] The loop of the network of the game: the player the game creates
       comes back to it as a system message and a click on Tutorial now
       wakes the thread of the messages, ends the menu threads, starts
@@ -95,7 +97,8 @@ that is being worked on comes first.
 - [ ] The campaigns of *The Settlers III* and of *Quest of the Amazons* from
       the beginning to the end.
 - [ ] The map editor.
-- [ ] The multiplayer.
+- [ ] Internet multiplayer and the `S3_multi.EXE` serial shortcut (LAN
+      multiplayer between Trivarda instances is implemented).
 
 ## The picture
 
@@ -4096,3 +4099,23 @@ that is not translated: the report of the last run says `not translated:
      `(201, 335)` as Romans with a Guard Tower, ~30 settlers, donkeys
      and soldiers, and selecting + right-click moving a Swordsman to
      `(486, 330)` works (`Strength: 42%`, `soldier-moved2.png`).
+
+158. Release 0.1.28 (`pietr-3vub.54`, `pietr-3vub.55`, `pietr-3vub.56`,
+     `pietr-3vub.57`): `TranslateMessage` is no longer a zero answer in
+     `ANSWERS`; it reads the `MSG` of `GetMessageA` and posts `WM_CHAR`
+     for printable keys and control characters, with punctuation and Shift
+     from the launcher. The guest carries the GOG `regs.cmd`
+     `SingleNumber` value into the emulated registry when the Windows
+     registry has none (Linux and installer copies), so Single Player no
+     longer prompts for the serial. Launcher logs now write a
+     version/platform/hash/paths header and a clear closed vs stopped line.
+     LAN multiplayer is implemented in `dplay_net.rs` and
+     `dplay_session.rs`: `EnumConnections` lists TCP/IP, `EnumSessions`
+     discovers hosts on UDP port 46460, `Open` creates or joins a TCP
+     session, and players, ready data (`SetPlayerData`/
+     `GetPlayerData` plus `DPSYS_SETPLAYERORGROUPDATA`) and game messages
+     are relayed between instances. Verified with two local guest
+     instances: discovery, join, lobby with two players, ready, host start
+     and both entering the 640x480 Random_384_None map (host 901 frames,
+     client 905 frames, no runtime stop). Internet lobby, `S3_multi.EXE`
+     and password sessions remain open.

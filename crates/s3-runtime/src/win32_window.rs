@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[path = "window_keys.rs"]
+mod window_keys;
+
 
 /// The letters of the game, one byte for each.
 pub(super) fn menu_label(text: &str) -> &str {
@@ -254,6 +257,29 @@ pub(crate) fn write_message(cpu: &mut Cpu, pointer: u32, message: window::Messag
     cpu.mem.write_u32(pointer + 24, cpu.window.mouse_y as u32);
 }
 
+/// Turns a key message into the character message Windows posts for it.
+pub(super) fn translate_message(cpu: &mut Cpu, pointer: u32) -> u32 {
+    if pointer == 0 {
+        return 0;
+    }
+    let hwnd = cpu.mem.read_u32(pointer);
+    let message = cpu.mem.read_u32(pointer + 4);
+    if message != 0x0100 && message != 0x0104 {
+        return 0;
+    }
+    let code = cpu.mem.read_u32(pointer + 8);
+    let Some(ch) = window_keys::key_char(code, cpu.window.shift_down()) else {
+        return 0;
+    };
+    cpu.window.push(window::Message {
+        hwnd,
+        message: 0x0102,
+        wparam: ch,
+        lparam: 1,
+    });
+    1
+}
+
 /// Gives a message to the procedure of the window.
 pub(super) fn dispatch_message(cpu: &mut Cpu, pointer: u32) -> u32 {
     if pointer == 0 {
@@ -319,6 +345,45 @@ mod tests {
         SAW.lock().unwrap().push(seen);
         cpu.sr(Reg::Eax, 1);
         0x7FFF_FF00
+    }
+
+    #[test]
+    fn translate_message_posts_the_typed_character() {
+        let mut cpu = Cpu::new(0x0040_0000, 0x0100_0000);
+        let hwnd = cpu.window.create_window("S3");
+        let msg = cpu.mem.alloc(32);
+        cpu.mem.write_u32(msg, hwnd);
+        cpu.mem.write_u32(msg + 4, 0x0100);
+        cpu.mem.write_u32(msg + 8, 0x41);
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "TranslateMessage", &[msg], 0x0050_0000),
+            1
+        );
+        let posted = cpu.window.take().expect("WM_CHAR");
+        assert_eq!((posted.hwnd, posted.message, posted.wparam), (hwnd, 0x0102, b'a' as u32));
+
+        cpu.window.key_event(0x10, true);
+        while cpu.window.take().is_some() {}
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "TranslateMessage", &[msg], 0x0050_0000),
+            1
+        );
+        assert_eq!(cpu.window.take().expect("shifted WM_CHAR").wparam, b'A' as u32);
+
+        cpu.window.key_event(0x10, false);
+        while cpu.window.take().is_some() {}
+        cpu.mem.write_u32(msg + 8, 0x31);
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "TranslateMessage", &[msg], 0x0050_0000),
+            1
+        );
+        assert_eq!(cpu.window.take().expect("digit WM_CHAR").wparam, b'1' as u32);
+
+        cpu.mem.write_u32(msg + 8, 0x70);
+        assert_eq!(
+            dispatch(&mut cpu, "user32.dll", "TranslateMessage", &[msg], 0x0050_0000),
+            0
+        );
     }
 
     #[test]

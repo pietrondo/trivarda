@@ -155,6 +155,11 @@ impl Window {
         self.messages.len()
     }
 
+    /// Says if a shift key is down.
+    pub fn shift_down(&self) -> bool {
+        self.keys.iter().any(|key| matches!(key, 0x10 | 0xA0 | 0xA1))
+    }
+
     /// Says a key went down or up.
     pub fn key(&mut self, code: u32, down: bool) {
         if down {

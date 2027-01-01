@@ -201,9 +201,10 @@ const WORDS: &[(&str, &str, &str)] = &[
     ),
     (
         "gui_stopped",
-        "The translated game stopped.",
-        "Il gioco tradotto si e fermato.",
+        "The translated game stopped ({}).",
+        "Il gioco tradotto si e fermato ({}).",
     ),
+    ("gui_closed", "The game closed.", "Il gioco si e chiuso."),
     (
         "gui_failed",
         "The work did not finish.",

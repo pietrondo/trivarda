@@ -21,6 +21,7 @@ pub(super) fn dispatch_user32(cpu: &mut Cpu, dll: &str, name: &str, args: &[u32]
         }
         ("user32.dll", "PeekMessageA") => peek_message(cpu, args),
         ("user32.dll", "GetMessageA") => get_message(cpu, args),
+        ("user32.dll", "TranslateMessage") => translate_message(cpu, args[0]),
         ("user32.dll", "DispatchMessageA") => dispatch_message(cpu, args[0]),
         ("user32.dll", "PostMessageA") => {
             cpu.window.push(window::Message {

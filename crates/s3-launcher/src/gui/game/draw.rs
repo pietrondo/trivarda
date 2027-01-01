@@ -57,9 +57,16 @@ impl Launcher {
         if let Some(status) = finished {
             // The code of the game says what happened: the player can
             // report it with the log.
-            let message = format!("the game stopped with {status}");
-            self.log(message.clone());
-            self.status = message;
+            if status.success() {
+                self.log(format!("the game closed: {status}"));
+                self.status = i18n::t(&self.language, "gui_closed").to_string();
+            } else {
+                self.log(format!("the game stopped: {status}"));
+                let code = status
+                    .code()
+                    .map_or_else(|| "signal".to_string(), |code| code.to_string());
+                self.status = i18n::t(&self.language, "gui_stopped").replace("{}", &code);
+            }
             self.stop_game();
             self.set_fullscreen(ctx, false);
             ctx.request_repaint();
@@ -516,6 +523,22 @@ impl Launcher {
         // Releases must still reach the guest for keys it saw pressed
         // before the options panel opened.
         if self.rebinding_target.is_none() {
+            let shift = ctx.input(|input| input.modifiers.shift);
+            let shift_change = if let Some(game) = self.game.as_mut() {
+                let slot = &mut game.keys_down[0x10];
+                if *slot != shift && !(shift && blocked) {
+                    *slot = shift;
+                    Some(shift)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            if let Some(down) = shift_change {
+                let code = 0x10u32;
+                self.write_input(&format!("k {code} {}\n", u8::from(down)));
+            }
             for event in ctx.input(|input| input.events.clone()) {
                 if let egui::Event::Key { key, pressed, .. } = event {
                     if key == egui::Key::F11 {

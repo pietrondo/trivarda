@@ -7,6 +7,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "registry_regs.rs"]
+mod registry_regs;
+
 /// The kinds of value the registry holds.
 pub const REG_SZ: u32 = 1;
 pub const REG_BINARY: u32 = 3;
@@ -300,13 +303,19 @@ impl Registry {
         registry
     }
 
-    /// On Windows, carry over the single-player setting from an installed copy.
-    /// This reads one value only; it does not write to the real registry.
-    pub fn load_installed_single_player_setting(&mut self) {
+    /// Carries over the single-player setting from an installed copy.
+    /// On Windows it reads the registry; elsewhere it reads the regs.cmd
+    /// that GOG puts next to the game. Nothing is written outside the guest.
+    pub fn load_installed_single_player_setting(&mut self, game_exe: &std::path::Path) {
         #[cfg(windows)]
         if let Some(value) = installed_single_player_setting() {
             let general = format!("{GAME_KEY}\\General").to_ascii_lowercase();
             self.set_value_at(&general, "SingleNumber", value);
+            return;
+        }
+        if let Some(value) = registry_regs::single_number_from_copy(game_exe) {
+            let general = format!("{GAME_KEY}\\General").to_ascii_lowercase();
+            self.set_value_at(&general, "SingleNumber", Value::text(&value));
         }
     }
 

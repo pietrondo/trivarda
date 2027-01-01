@@ -320,7 +320,6 @@ const ANSWERS: &[(&str, &str, u32)] = &[
     ("user32.dll", "ClipCursor", 1),
     ("user32.dll", "ReleaseDC", 1),
     ("user32.dll", "EndPaint", 1),
-    ("user32.dll", "TranslateMessage", 0),
     ("user32.dll", "DefWindowProcA", 0),
     ("user32.dll", "SetWindowLongA", 0),
     ("user32.dll", "GetWindowLongA", 0),

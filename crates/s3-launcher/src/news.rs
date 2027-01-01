@@ -6,24 +6,20 @@
 /// The notes of the release: the English words and the Italian ones.
 const NOTES: &[(&str, &str)] = &[
     (
-        "The picture of the game keeps its shape on a wide screen: it is not stretched any more, so the frame of the game and its interface are not bent, and the sides of the window take the colour of the frame of the game.",
-        "Il quadro del gioco mantiene la sua forma su uno schermo largo: non è più steso, così la cornice del gioco e la sua interfaccia non si deformano, e i lati della finestra prendono il colore della cornice del gioco.",
+        "Typing works in the game: the player name and the serial field accept input. On Linux the guest reads the GOG copy's SingleNumber from regs.cmd, so Single Player no longer asks for the serial.",
+        "La digitazione funziona nel gioco: il nome del giocatore e il campo del seriale accettano input. Su Linux il guest legge SingleNumber dal regs.cmd della copia GOG, così il Giocatore Singolo non chiede più il seriale.",
     ),
     (
-        "The speed of the game answers at once: the player changes it in the panel of the options and the time of the game follows, with no restart.",
-        "La velocità del gioco risponde subito: il giocatore la cambia nel pannello delle opzioni e il tempo del gioco segue, senza riavviare.",
+        "The launcher log records the session (version, platform, game hash, folders) and says clearly whether the game closed normally or stopped, with its exit code.",
+        "Il log del launcher registra la sessione (versione, piattaforma, hash del gioco, cartelle) e dice chiaramente se il gioco si è chiuso normalmente o si è fermato, con il codice di uscita.",
     ),
     (
-        "The button of the launcher goes away with the menu of the game: it stays no more on the screens that the game draws only once.",
-        "Il pulsante del launcher va via con il menu del gioco: non resta più sulle schermate che il gioco disegna una volta sola.",
+        "LAN multiplayer works between Trivarda instances: hosts are found on the local network, players join the lobby, mark ready and enter the map together.",
+        "Il multiplayer LAN funziona tra istanze Trivarda: gli host si trovano sulla rete locale, i giocatori entrano nella lobby, segnano pronto e partono insieme sulla mappa.",
     ),
     (
-        "The option \"Bigger pictures\" is now a live edge-aware upscaling of the enlarged picture: straight edges stay sharp and diagonals become smooth, with no restart.",
-        "L'opzione \"Immagini più grandi\" è ora un upscaling che segue i contorni del quadro ingrandito: i bordi restano nitidi e le diagonali morbide, senza riavviare.",
-    ),
-    (
-        "Still open: the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
-        "Ancora aperto: il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
+        "Still open: Internet multiplayer, the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
+        "Ancora aperto: il multiplayer Internet, il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
     ),
 ];
 

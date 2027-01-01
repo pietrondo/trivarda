@@ -273,6 +273,16 @@ impl Launcher {
             self.status = message;
             return;
         }
+        self.log(format!(
+            "Trivarda {} ({}/{}) | sha256 {} | game: {} | data: {} | guest: {}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            game.sha256,
+            game.root.display(),
+            self.data_dir.display(),
+            guest.display()
+        ));
         static SHM_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let shm_name = format!(
             "trivarda-frame-{}-{}",
@@ -299,7 +309,9 @@ impl Launcher {
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
-                self.status = error.to_string();
+                let message = format!("the game could not start: {error}");
+                self.status = message.clone();
+                self.log(message);
                 return;
             }
         };

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.28, 1 January 2027
+
+- Fixed typing in the game: `TranslateMessage` now turns key-down messages
+  into `WM_CHAR` for letters, digits, punctuation, Enter, Tab, Backspace and
+  Escape (`crates/s3-runtime/src/win32_window.rs`,
+  `crates/s3-runtime/src/window_keys.rs`), and the launcher sends punctuation
+  keys and Shift presses (`crates/s3-launcher/src/gui/keys.rs`,
+  `crates/s3-launcher/src/gui/game/draw.rs`). The serial and name fields now
+  accept input.
+- Carried over `SingleNumber` from the GOG copy's `regs.cmd` when the Windows
+  registry has no installed value (Linux and copies laid out from the
+  installer), so Single Player no longer shows the serial prompt on those
+  systems (`crates/s3-runtime/src/registry_regs.rs`). The Windows registry is
+  still read first when present; no serial is hardcoded or shipped.
+- Improved launcher logs: each start writes the launcher version, OS/arch,
+  SHA-256 of the game and paths; spawn failures are logged; normal close and
+  stopped status are distinguished and localized, with the exit code in the
+  log. The guest end line says "the guest ended".
+- Added LAN multiplayer through a TCP/IP DirectPlay provider
+  (`crates/s3-runtime/src/dplay_net.rs`,
+  `crates/s3-runtime/src/dplay_session.rs`): `EnumConnections` lists TCP/IP,
+  `EnumSessions` discovers hosts on UDP port 46460, `Open` creates or joins
+  a session over TCP, and players, player data (including ready), and game
+  messages are relayed between Trivarda instances. Verified with two local
+  guest instances: discovery, join, lobby with two players, ready, host
+  start and both instances entering the map. Internet lobby, the separate
+  `S3_multi.EXE` shortcut and encrypted/password sessions are not supported.
+
 ## 0.1.27, 1 January 2027
 
 - Added opt-in native `S3.EXE` registry toggles `fog_speed` (`1..=5`,

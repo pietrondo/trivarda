@@ -9,9 +9,16 @@
 
 use std::collections::VecDeque;
 
-use crate::ddraw::{build_vtable, finish, pop_frame, query_interface, simple_method};
+use crate::ddraw::{
+    build_vtable, call_back, finish, pop_frame, query_interface, simple_method,
+};
 use crate::dplay_table::{DIRECTPLAYLOBBY_METHODS, DIRECTPLAY_METHODS};
-use crate::Cpu;
+use crate::{Cpu, Reg};
+
+#[path = "dplay_net.rs"]
+mod dplay_net;
+#[path = "dplay_session.rs"]
+mod dplay_session;
 
 /// The result of a call that worked.
 const S_OK: u32 = 0;
@@ -42,7 +49,7 @@ const PLAYERTYPE: u32 = 1;
 const PLAYER_NAME: u32 = 16;
 
 /// The size of that message: `DPMSG_CREATEPLAYERORGROUP` of DirectX 3.
-const CREATEPLAYERORGROUP_SIZE: usize = 32;
+const CREATEPLAYERORGROUP_SIZE: usize = 48;
 
 /// The longest message that is kept: a longer one is not a message of
 /// the game.
@@ -54,18 +61,36 @@ const CAPS: u32 = 40;
 /// A standalone launch has no DirectPlay lobby session.
 const DPERR_NOTLOBBIED: u32 = 0x8877_042E;
 
+/// A player of the session.
+#[derive(Clone)]
+pub(super) struct Player {
+    pub id: u32,
+    pub name: String,
+    pub data: Vec<u8>,
+}
+
 /// The messages of the network that wait to be read, in the order they
-/// were sent: there is nobody else in the session, so a message the
-/// game sends comes back to it. With every message, the one who sent it:
-/// the system, for the ones that DirectPlay makes, or the player.
-#[derive(Default)]
+/// were sent. With every message, the one who sent it: the system, for
+/// the ones that DirectPlay makes, or the player.
 pub struct Dplay {
     queue: VecDeque<(u32, Vec<u8>)>,
+    players: Vec<Player>,
+    net: Option<dplay_net::Net>,
+    sessions: dplay_net::Sessions,
+    session: Option<dplay_net::SessionInfo>,
+    local_id: u32,
 }
 
 impl Dplay {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            queue: VecDeque::new(),
+            players: Vec::new(),
+            net: None,
+            sessions: dplay_net::Sessions::default(),
+            session: None,
+            local_id: PLAYER,
+        }
     }
 
     /// Puts a message at the end of those that wait.
@@ -99,15 +124,35 @@ fn make_object(cpu: &mut Cpu, kind: &str, methods: &[(&str, u32)]) -> u32 {
 
 /// The methods of the object of DirectPlay.
 pub fn dp_method(cpu: &mut Cpu, slot: u32) -> u32 {
+    if let Some((name, _)) = DIRECTPLAY_METHODS.get(slot as usize) {
+        if crate::win32::trace_wanted("dplay", name) {
+            let stack = cpu.r(Reg::Esp);
+            let mut line = format!("dplay IDirectPlay::{name} t{} args", cpu.thread_id);
+            for index in 0..6u32 {
+                line.push_str(&format!(" {:X}", cpu.mem.read_u32(stack + 4 * (index + 1))));
+            }
+            eprintln!("{line}");
+        }
+    }
     match slot {
         0 => query_interface(cpu),
         1 => references(cpu, 1),
         2 => references(cpu, 0),
+        4 => dplay_session::close(cpu),
         6 => create_player(cpu),
+        9 => dplay_session::destroy_player(cpu),
+        12 => dplay_session::enum_players(cpu),
+        13 => dplay_session::enum_sessions(cpu),
         14 => get_caps(cpu),
         17 => get_message_count(cpu),
+        20 => get_player_data(cpu),
+        21 => dplay_session::get_player_name(cpu),
+        22 => dplay_session::get_session_desc(cpu),
+        24 => dplay_session::open(cpu),
         25 => receive(cpu),
         26 => send(cpu),
+        29 => dplay_session::set_player_data(cpu),
+        31 => dplay_session::set_session_desc(cpu),
         35 => enum_connections(cpu),
         _ => simple_method(cpu, DIRECTPLAY_METHODS, slot),
     }
@@ -149,57 +194,120 @@ fn references(cpu: &mut Cpu, count: u32) -> u32 {
     finish(cpu, count, continuation)
 }
 
-/// What DirectPlay can do: no address to play at.
+/// What DirectPlay can do.
 fn get_caps(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 3);
     if args[1] != 0 {
         let caps = args[1];
-        cpu.mem.write_u32(caps, CAPS);
-        for offset in (4..CAPS).step_by(4) {
-            cpu.mem.write_u32(caps + offset, 0);
+        for (offset, value) in [
+            (0, CAPS),
+            (4, 0),
+            (8, LONGEST),
+            (12, 0),
+            (16, 8),
+            (20, 0),
+            (24, 0),
+            (28, 1),
+            (32, 0),
+            (36, 1000),
+        ] {
+            cpu.mem.write_u32(caps + offset, value);
         }
     }
     finish(cpu, S_OK, continuation)
 }
 
+/// Reads the name out of a DPNAME structure.
+fn player_name(cpu: &Cpu, pointer: u32) -> String {
+    if pointer == 0 {
+        return "Player".to_string();
+    }
+    let name_pointer = cpu.mem.read_u32(pointer + 8);
+    if name_pointer == 0 {
+        "Player".to_string()
+    } else {
+        cpu.mem.read_cstr(name_pointer, 64)
+    }
+}
+
 /// A player enters the session: DirectPlay gives it a number, and says
-/// with a system message that it is there. The game is the only player.
+/// with a system message that it is there.
 fn create_player(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 7);
+    let id = cpu.dplay.local_id;
     if args[1] != 0 {
-        cpu.mem.write_u32(args[1], PLAYER);
+        cpu.mem.write_u32(args[1], id);
     }
-    let name = cpu.mem.alloc_string("Player");
-    let mut message = vec![0u8; CREATEPLAYERORGROUP_SIZE];
-    message[0..4].copy_from_slice(&CREATEPLAYERORGROUP.to_le_bytes());
-    message[4..8].copy_from_slice(&PLAYERTYPE.to_le_bytes());
-    message[8..12].copy_from_slice(&PLAYER.to_le_bytes());
-    message[12..16].copy_from_slice(&1u32.to_le_bytes());
-    message[16..20].copy_from_slice(&PLAYER_NAME.to_le_bytes());
-    message[24..28].copy_from_slice(&name.to_le_bytes());
-    message[28..32].copy_from_slice(&name.to_le_bytes());
+    let name = player_name(cpu, args[2]);
+    let data = if args[4] != 0 && args[5] > 0 {
+        cpu.mem.read_bytes(args[4], args[5].min(1024) as usize)
+    } else {
+        Vec::new()
+    };
+    let player = Player {
+        id,
+        name: name.clone(),
+        data,
+    };
+    cpu.dplay.players.push(player.clone());
+    dplay_session::created(cpu, &player);
+    let current = cpu.dplay.players.len() as u32;
+    let message = dplay_session::player_message(
+        cpu,
+        player.id,
+        &player.name,
+        &player.data,
+        current,
+    );
     cpu.dplay.push(SYSTEM, message);
     finish(cpu, S_OK, continuation)
+}
+
+/// Gives the data a player carries.
+fn get_player_data(cpu: &mut Cpu) -> u32 {
+    let (args, continuation) = pop_frame(cpu, 5);
+    dplay_session::pump(cpu);
+    let Some(player) = cpu.dplay.players.iter().find(|player| player.id == args[1]) else {
+        return finish(cpu, DPERR_INVALIDPLAYER, continuation);
+    };
+    let data = player.data.clone();
+    let size_at = args[3];
+    let room = if size_at != 0 {
+        cpu.mem.read_u32(size_at)
+    } else {
+        0
+    };
+    if size_at != 0 {
+        cpu.mem.write_u32(size_at, data.len() as u32);
+    }
+    if args[2] != 0 && room >= data.len() as u32 {
+        cpu.mem.write_bytes(args[2], &data);
+        return finish(cpu, S_OK, continuation);
+    }
+    finish(cpu, DPERR_BUFFERTOOSMALL, continuation)
 }
 
 /// How many messages wait to be read: the game asks before it reads one.
 fn get_message_count(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 3);
+    dplay_session::pump(cpu);
     if args[2] != 0 {
         cpu.mem.write_u32(args[2], cpu.dplay.queue.len() as u32);
     }
     finish(cpu, S_OK, continuation)
 }
 
-/// A message goes out: there is nobody else in the session, so it waits
-/// to be read by the game itself.
+/// A message goes out to the other players and waits for the local one.
 fn send(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
     let data = args[4];
     let size = args[5];
     if data != 0 && size > 0 && size <= LONGEST {
         let message = cpu.mem.read_bytes(data, size as usize);
-        cpu.dplay.push(args[1], message);
+        let from = args[1];
+        let to = args[2];
+        let loop_back = cpu.dplay.net.is_none() || to == 0 || to == cpu.dplay.local_id;
+        dplay_session::sent(cpu, from, to, &message, loop_back);
     }
     finish(cpu, S_OK, continuation)
 }
@@ -212,6 +320,7 @@ fn send(cpu: &mut Cpu) -> u32 {
 /// taken, add it when the game peeks.
 fn receive(cpu: &mut Cpu) -> u32 {
     let (args, continuation) = pop_frame(cpu, 6);
+    dplay_session::pump(cpu);
     let buffer = args[4];
     let size = args[5];
     let room = if size != 0 { cpu.mem.read_u32(size) } else { 0 };
@@ -234,16 +343,38 @@ fn receive(cpu: &mut Cpu) -> u32 {
             cpu.mem.write_u32(args[1], from);
         }
         if args[2] != 0 {
-            cpu.mem.write_u32(args[2], PLAYER);
+            cpu.mem.write_u32(args[2], cpu.dplay.local_id);
         }
     }
     finish(cpu, S_OK, continuation)
 }
 
-/// The providers of a connection: there are none, so no callback is
-/// called and the enumeration is complete.
+/// A player id does not exist.
+const DPERR_INVALIDPLAYER: u32 = 0x8877_0096;
+/// The buffer of the caller is too small.
+const DPERR_BUFFERTOOSMALL: u32 = 0x8877_001E;
+
+/// The GUID of the TCP/IP service provider of DirectPlay.
+const DPSPGUID_TCPIP: [u8; 16] = [
+    0xE0, 0x5E, 0xE9, 0x36, 0x77, 0x85, 0xCF, 0x11, 0x96, 0x0C, 0x00, 0x80, 0xC7, 0x53, 0x4E, 0x82,
+];
+
+/// The providers of a connection: the TCP/IP provider of DirectPlay.
 fn enum_connections(cpu: &mut Cpu) -> u32 {
-    let (_, continuation) = pop_frame(cpu, 5);
+    let (args, continuation) = pop_frame(cpu, 5);
+    let callback = args[2];
+    if callback != 0 {
+        let guid = cpu.mem.alloc(16);
+        cpu.mem.write_bytes(guid, &DPSPGUID_TCPIP);
+        let name = cpu.mem.alloc_string("TCP/IP");
+        let dpname = cpu.mem.alloc(16);
+        cpu.mem.write_u32(dpname, 16);
+        cpu.mem.write_u32(dpname + 4, 0);
+        cpu.mem.write_u32(dpname + 8, name);
+        cpu.mem.write_u32(dpname + 12, name);
+        // DPCONNECTION_DIRECTPLAY = 0x1.
+        call_back(cpu, callback, &[guid, 0, 0, dpname, 1, args[3]]);
+    }
     finish(cpu, S_OK, continuation)
 }
 

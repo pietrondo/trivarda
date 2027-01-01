@@ -417,7 +417,7 @@ fn main() {
     // data.
     let game = std::fs::canonicalize(&exe).unwrap_or_else(|_| std::path::PathBuf::from(&exe));
     cpu.game_path = game.display().to_string();
-    cpu.registry.load_installed_single_player_setting();
+    cpu.registry.load_installed_single_player_setting(&game);
     let image = module.image(&data);
     cpu.mem.write_bytes(module.image_base, &image);
     // The import table of the file still holds the names of the functions
@@ -435,7 +435,7 @@ fn main() {
     s3_guest::bench::attach(&mut cpu);
     let end = s3_guest::threads::run(&mut cpu, module.entry_address());
     s3_guest::bench::finish_normal(&cpu, end);
-    println!("the guest stopped at 0x{end:08X}");
+    println!("the guest ended at 0x{end:08X}");
 }
 "#;
 

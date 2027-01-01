@@ -60,21 +60,27 @@ The two executables are the same program with seven bytes apart: one has
 the string `SingleNumber`, the other `SerialNumber`. GOG starts
 `S3.EXE`, the one without the serial number check.
 
-### Single player on Windows
+### Single player and the serial number
 
-A newly prepared Windows guest reads the installed game's `SingleNumber`
-setting from the 32-bit Windows registry. It does not write to the real
-registry, copy a serial number, or change the game's validation. If no
-setting is found, the guest keeps its previous default. An existing
-translated build needs to be prepared again from the GOG folder to pick
-up this change.
+The game reads the installed copy's `SingleNumber` value for single-player
+scenarios. On Windows the guest reads it from the 32-bit Windows registry;
+when the registry has no value (on Linux, or for a copy laid out from the
+installer) it reads the `regs.cmd` next to `S3.EXE`, the GOG installer
+script that writes the same registry value. It does not write to the real
+registry, hardcode or ship a serial, or change the game's validation. If
+neither source has the value, the game shows the serial prompt; the runtime
+now turns typed keys into `WM_CHAR` messages, so the field accepts input.
+An existing translated build needs to be prepared again from the GOG folder
+to pick up this change.
 
-In a local GOG smoke test, Single Player: Scenario stopped showing the
-serial prompt after this change, but did not reach a map. Tutorial
-previously stopped at `0x004A67D7` while loading data; its trace showed an
-eight-byte backward `SetFilePointer` call being treated as an unsigned
-offset. With the corrected seek, the test no longer crashed, but the
-menu remained on screen. This is not a verified playable build.
+LAN multiplayer works through the `Multi-player Game: LAN` menu of
+`S3.EXE`: the runtime provides a TCP/IP DirectPlay service provider, finds
+hosts with a UDP query on port 46460, opens a TCP session, and relays
+players (including their ready data) and game messages between Trivarda
+instances. Host and client were verified entering the map together. The
+separate `S3_multi.EXE` shortcut with the serial check, Internet
+multiplayer and password-protected sessions are not supported; the LAN
+menu does not ask for a serial when `SingleNumber` comes from the copy.
 
 The standalone scenario bench reproduced a stop before map selection.
 The GDI text measurement handler read the display context as the

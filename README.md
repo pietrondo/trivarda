@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.27](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.28](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -61,26 +61,29 @@ work.
 
 The launcher says the same thing in the panel "What is new in this release".
 
-- A click outside the options panel closes it and reaches the game:
-  clicking Campaign opens the campaign without closing the panel first.
-- The 16:9 choice no longer leaves a black band on the right: it uses
-  the widest mode of the game (1024x768), keeps its aspect ratio, and
-  fills the side bars with the frame edge colour.
-- "Bigger pictures" is now a live edge-aware upscale (Scale2x / EPX) of
-  the enlarged picture: straight edges stay sharp and diagonals become
-  smooth, with no restart.
-- The game language you choose is respected even when another launcher
-  or an old settings file wrote it; the game still follows the launcher
-  language by default.
-- RecompLauncher manifest updated: 16:9 in Display, explicit game
-  language choices set `game_language_follows = false`, and the new
-  settings defaults are written.
+- Typing works in the game: the runtime translates key presses into
+  `WM_CHAR` (letters, digits, punctuation, Enter, Tab, Backspace, Escape)
+  and the launcher sends punctuation keys and Shift. The player name and
+  the serial field accept input.
+- On Linux, and for copies laid out from the installer, the guest reads
+  `SingleNumber` from the GOG copy's `regs.cmd` when the Windows registry
+  has no value; Single Player no longer asks for the serial there. No
+  serial is hardcoded or shipped.
+- The launcher log records a session header (version, platform, game
+  SHA-256, folders, guest), spawn errors, and a clear normal-close or
+  stopped line with the exit code.
+- LAN multiplayer works between Trivarda instances: the runtime exposes a
+  TCP/IP DirectPlay provider, discovers hosts with UDP broadcast on port
+  46460, joins/creates a TCP session, shows both players in the lobby and
+  relays player data and game messages (host + client verified entering the
+  map together). Internet lobby, `S3_multi.EXE` and password sessions are
+  not supported.
 - Still open: the native 16:9 layout, the battle at the enemy Guard
   Tower and the first objective of the scenarios.
 
 ## Status
 
-The current release is 0.1.27; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.28; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 25 December 2026. The
@@ -190,8 +193,8 @@ What is still missing:
   `MUSIC/` that the launcher decodes into 301 MB of samples in the data
   folder, and on Linux the samples go to `paplay` or `aplay`), but the
   game has not been heard playing the tracks yet,
-- DirectPlay: the runtime answers with the object of the lobby, but there
-  is no address to play at and no other player,
+- Internet multiplayer and the `S3_multi.EXE` serial shortcut (LAN play
+  between Trivarda instances works through the TCP/IP DirectPlay provider),
 - DirectInput: the devices are built in the memory of the guest, but
   nothing is ever pressed by them yet,
 - the formats of the files of the game are written down and checked
@@ -200,7 +203,7 @@ What is still missing:
 - the campaigns of *The Settlers III* and of *Quest of the Amazons* from
   the beginning to the end,
 - the map editor,
-- the multiplayer,
+- Internet multiplayer and a lobby outside the LAN,
 - the widescreen: the three modes of the game (640x480, 800x600,
   1024x768) and the table of their layout are read and written down
   (`docs/graphics.md`), and the launcher sets the resolution of the game
