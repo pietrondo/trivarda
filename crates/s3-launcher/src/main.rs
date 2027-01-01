@@ -18,6 +18,7 @@ mod home;
 mod i18n;
 mod installer;
 mod news;
+mod patch;
 mod setup;
 mod toolchain;
 mod upscale;
@@ -76,11 +77,24 @@ fn main() {
         settings_dirty = true;
     }
     // The game may come from an installer: it is laid out first, and the
-    // folder of the game is then the folder it was laid out in.
-    let folder = match folder.as_deref() {
-        Some(path) if installer::is_installer(path) => {
-            let root = installer::folder_of(path, &data_dir);
-            match installer::extract(path, &root) {
+    // folder of the game is then the folder it was laid out in. The path may
+    // also be the setup folder or the separate patch of the setup.
+    let planned = folder.as_deref().and_then(|path| {
+        if copy::locate(Some(path)).is_ok() {
+            return None;
+        }
+        installer::installer_for(path)
+    });
+    let folder = match planned {
+        Some((setup, patch)) => {
+            let root = installer::folder_of(&setup, &data_dir);
+            let result = installer::extract(&setup, &root).and_then(|mut report| {
+                if let Some(patch) = &patch {
+                    report.patched = patch::apply(patch, &root)?;
+                }
+                Ok(report)
+            });
+            match result {
                 Ok(report) => {
                     println!(
                         "{} {} ({} MiB, {} named) {}",

@@ -4119,3 +4119,19 @@ that is not translated: the report of the last run says `not translated:
      and both entering the 640x480 Random_384_None map (host 901 frames,
      client 905 frames, no runtime stop). Internet lobby, `S3_multi.EXE`
      and password sessions remain open.
+
+159. The separate GOG patch of the setup (`pietr-3vub.58`): the launcher
+     recognises a GOG patch installer by content (its temporary
+     `xdelta3.exe`, where the setup header carries `S3.EXE`) and accepts
+     the setup, the patch or the folder holding both. The patch was
+     unpacked: it carries the GOG patcher tools and the v3 metadata
+     (`goggame-*.script`, per-language `.info`, three `.hashdb` zips),
+     with no `.diff` payload and no game file; `S3.EXE` keeps the known v3
+     build hash, so the setup already delivers the v3 game. The launcher
+     now writes the patch metadata over the copy laid out from the setup:
+     the script, the `.info` of the copy's language, and the `.hashdb`
+     whose listed files match the copy (`crates/s3-launcher/src/patch.rs`,
+     `installer::installer_for`). Verified on the real patch: detection
+     from the folder and from the patch path, and `apply` wrote all three
+     metadata files matching the installed v3 copy. The online support
+     actions (`scriptinterpreter`/`supportData`) are not run.

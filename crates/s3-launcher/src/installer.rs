@@ -29,6 +29,8 @@ pub struct Report {
     pub bytes: u64,
     /// How many files got the name the installer gives them.
     pub named: usize,
+    /// How many files of the separate patch were written over the copy.
+    pub patched: usize,
 }
 
 /// True when the path is an installer the launcher can read.
@@ -37,6 +39,54 @@ pub fn is_installer(path: &Path) -> bool {
         && path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+}
+
+/// The setup installer to read and the patch beside it, when there is one.
+///
+/// The path may name the setup installer, the separate patch installer, or
+/// the folder that holds them.
+pub fn installer_for(path: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
+    if path.is_dir() {
+        let setup = find_setup(path)?;
+        let patch = crate::patch::sibling_patch(&setup);
+        return Some((setup, patch));
+    }
+    if !is_installer(path) || inno::Inno::open(path).is_err() {
+        return None;
+    }
+    if crate::patch::is_patch(path) {
+        let setup = crate::patch::sibling_setup(path)?;
+        return Some((setup, Some(path.to_path_buf())));
+    }
+    let patch = crate::patch::sibling_patch(path);
+    Some((path.to_path_buf(), patch))
+}
+
+/// The setup installer of the game in a folder.
+fn find_setup(folder: &Path) -> Option<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| is_installer(path) && has_game(path))
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// True when the installer carries S3.EXE, so it is a setup of the game.
+pub(crate) fn has_game(installer: &Path) -> bool {
+    let Ok(inno) = inno::Inno::open(installer) else {
+        return false;
+    };
+    let offset = u64::try_from(inno.setup_loader().header_offset()).unwrap_or_default();
+    let Ok(header) = header_bytes(installer, offset, inno.version()) else {
+        return false;
+    };
+    let needle = wide("S3.EXE");
+    header
+        .windows(needle.len())
+        .any(|window| window == needle.as_slice())
 }
 
 /// The folder where the game of an installer is laid out.
@@ -63,6 +113,7 @@ pub fn extract(installer: &Path, root: &Path) -> Result<Report, String> {
         files: 0,
         bytes: 0,
         named: 0,
+        patched: 0,
     };
     for item in inno.files() {
         let (entry, data) =
@@ -241,7 +292,7 @@ fn fallback_of(destination: Option<&str>) -> String {
 ///
 /// GOG packs every file of its own, so the bytes come out of a stream of
 /// zlib. The size the installer gives tells whether the file was packed.
-fn content_of(data: &[u8], size: Option<u64>) -> Vec<u8> {
+pub(crate) fn content_of(data: &[u8], size: Option<u64>) -> Vec<u8> {
     let mut unpacked = Vec::new();
     let packed = flate2::read::ZlibDecoder::new(data)
         .read_to_end(&mut unpacked)

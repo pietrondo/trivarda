@@ -56,6 +56,27 @@ of the language the player chose (`docs/languages.md`).
 | `S3Editor\` | The map editor of the game |
 | `goggame-1207659185.info` | What GOG installed, with the languages |
 
+### The separate patch of the setup
+
+GOG ships the v3 build as a full setup and, for the copies of v2, a
+separate patch installer (`patch_...exe`). The launcher recognises the
+patch by its content: it is an Inno installer that carries `xdelta3.exe`
+in its temporary files, while a setup of the game carries `S3.EXE` in its
+header. The path given to the launcher may be the setup, the patch or the
+folder that holds both (`installer::installer_for`).
+
+The patch was unpacked to check it: it contains the GOG patcher tools and
+the new GOG metadata (`goggame-*.script`, per-language `.info`, and three
+`.hashdb` databases) and no game file or `.diff` payload. Its `xdelta3` and
+`VPatch` tools are part of the GOG patcher template and are not run. The
+game files of v2 and v3 are the same (`S3.EXE` has the known build hash),
+so the setup already gives the v3 game; the launcher writes the patch's
+metadata over the copy laid out from the setup: the new script, the `.info`
+of the copy's language and the `.hashdb` whose listed files match the copy
+(`crates/s3-launcher/src/patch.rs`). The online support actions of the
+patch (`supportData` of `goggame-*.script`) are not needed by Trivarda and
+are not run.
+
 The two executables are the same program with seven bytes apart: one has
 the string `SingleNumber`, the other `SerialNumber`. GOG starts
 `S3.EXE`, the one without the serial number check.

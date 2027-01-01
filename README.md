@@ -55,7 +55,8 @@ work.
 > Ultimate Collection* from GOG. The packages hold the launcher and the
 > recompiler; the launcher translates your copy on your machine. If you
 > have only the installer of GOG, the launcher can lay the game out from it
-> without installing anything.
+> without installing anything: give it the setup, the separate patch, or the
+> folder that holds them.
 
 ## What is new in this release
 

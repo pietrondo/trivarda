@@ -192,15 +192,15 @@ impl Launcher {
     /// Lays the game out of the installer the player gave.
     pub(super) fn install(&mut self) {
         let path = PathBuf::from(self.folder.trim());
-        if !installer::is_installer(&path) {
+        let Some((setup, patch)) = installer::installer_for(&path) else {
             let message = i18n::t(&self.language, "gui_no_installer").to_string();
             self.status = message.clone();
             self.log(message);
             return;
-        }
+        };
         // The game is laid out in the data folder of the launcher, and the
         // field of the folder points there from now on.
-        let root = installer::folder_of(&path, &self.data_dir);
+        let root = installer::folder_of(&setup, &self.data_dir);
         let language = self.language.clone();
         let sender = self.sender.clone();
         self.busy = true;
@@ -208,7 +208,13 @@ impl Launcher {
         self.save();
         self.status = i18n::t(&language, "gui_installing").to_string();
         std::thread::spawn(move || {
-            match installer::extract(&path, &root) {
+            let result = installer::extract(&setup, &root).and_then(|mut report| {
+                if let Some(patch) = &patch {
+                    report.patched = crate::patch::apply(patch, &root)?;
+                }
+                Ok(report)
+            });
+            match result {
                 Ok(report) => {
                     let _ = sender.send(Message::Log(
                         i18n::t(&language, "gui_installed")
