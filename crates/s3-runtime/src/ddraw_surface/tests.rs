@@ -344,9 +344,10 @@ use super::*;
         assert_eq!(cpu.mem.read_u32(0x0073_0F08), 3);
         assert_eq!(cpu.mem.read_u32(0x0073_0F0C), 1280);
         assert_eq!(cpu.mem.read_u32(0x0073_0F10), 720);
-        assert_eq!(cpu.mem.read_u32(0x0073_0F18), 1064);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F18), 1048);
         assert_eq!(cpu.mem.read_u32(0x0073_0F1C), 720);
         assert_eq!(cpu.mem.read_u32(0x0073_0F20), 825);
+        assert_eq!(cpu.mem.read_u32(0x0073_0F24), 232);
     }
 
 

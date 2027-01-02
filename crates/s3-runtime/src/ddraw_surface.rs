@@ -213,14 +213,21 @@ fn apply_native_wide_with(
     const WORLD_W: u32 = 0x0073_0F18;
     const WORLD_H: u32 = 0x0073_0F1C;
     const WORLD_BOTTOM: u32 = 0x0073_0F20;
-    const PANEL_W: u32 = 216;
+    const PANEL_W: u32 = 0x0073_0F24;
     if cpu.mem.is_readable(MODE_INDEX, 28)
         && cpu.mem.read_u32(MODE_INDEX) == 3
         && cpu.mem.read_u32(SCREEN_W) == 1024
     {
         cpu.mem.write_u32(SCREEN_W, 1280);
         cpu.mem.write_u32(SCREEN_H, 720);
-        cpu.mem.write_u32(WORLD_W, 1280 - PANEL_W);
+        // The tile cache of the game is 130 columns by 130 rows and the
+        // visible rows are ((WORLD_W + 23) >> 4) + 10; a world wider than
+        // 1048 writes row 130 into the next heap block (the sound buffer
+        // object) and crashes the tutorial at 0x005C1FCF. A 1048 world
+        // width is the largest safe one; widen the side panel to 232 so
+        // the world still fills 1280 (232 + 1048).
+        cpu.mem.write_u32(PANEL_W, 232);
+        cpu.mem.write_u32(WORLD_W, 1048);
         cpu.mem.write_u32(WORLD_H, 720);
         // The right edge of the centred box of the game (mode 3 keeps a
         // box 370 pixels wide: 2 * 697 - 1024): keep it centred on 1280.

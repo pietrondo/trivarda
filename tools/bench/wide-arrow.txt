@@ -1,0 +1,10 @@
+timeout 60s
+wait 2f
+wait 350ms
+click 166 34
+wait 8s
+screenshot t1
+click 246 597
+wait 3s
+screenshot t2
+quit

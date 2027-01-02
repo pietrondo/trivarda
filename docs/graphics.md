@@ -168,46 +168,38 @@ In the translated `S3.EXE` code, `0x00730F08` (the mode index) is
 referenced **459 times**, and `0x00730F0C..0x00730F28` are referenced
 **177 times**.
 
-### Experimental native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`)
+### Native 1280x720 (`TRIVARDA_NATIVE_WIDE=1`)
 
-The launcher does NOT enable this layout: the 16:9 setting uses the
-widest mode stretched, because the tutorial arrow crashes in the wide
-layout (measured below). The switch stays in the runtime as an
-experimental env switch only.
+The launcher turns this layout on for the `16:9` resolution choice.
+`crates/s3-runtime/src/ddraw_surface.rs` keeps `0x00730F08 = 3` (so all
+453 reads of the mode index stay within valid Mode 3 tables) and writes
+the layout globals `0x00730F0C = 1280`, `0x00730F10 = 720`,
+`0x00730F18 = 1048` (world width), `0x00730F1C = 720`,
+`0x00730F20 = 825`, `0x00730F24 = 232` (side panel width).
 
-`crates/s3-runtime/src/ddraw_surface.rs` includes an opt-in
-`TRIVARDA_NATIVE_WIDE=1` switch for Mode 3 (`1024x768`). It leaves
-`0x00730F08 = 3` untouched (so all 453 reads of the mode index remain
-within valid Mode 3 tables) and updates only the five dimension globals
-(`0x00730F0C = 1280`, `0x00730F10 = 720`, `0x00730F18 = 1064`,
-`0x00730F1C = 720`, `0x00730F20 = 825`), keeping the 216 px side panel
-intact.
+The crash found on 1 January 2027 at `0x005C1FCF`
+(`guest access out of range at 0x00071F04`) was a heap overflow in the
+game's world snapshot, not the message object: function `FUN_0051f110`
+allocates an 816,928-byte object (`0x0051F16B`, `operator new`), and at
+`WORLD_W = 1064` the write at `0x00522F60` lands 640 bytes past the end
+of that object. The next heap block is the DirectSound buffer COM
+object (`0x5A478820`), whose vtable is overwritten with tile bytes; the
+later read at `0x005C1FCF` treats the corrupted object as a pointer.
+Bench runs show the boundary directly: `WORLD_W` 1040, 1041, 1044 and
+1048 are clean, while 1052, 1056, 1060, 1063 and 1064 crash. A world
+width of 1048 is the largest safe one, so the side panel is widened
+from 216 to 232 px: 232 + 1048 = 1280 fills the screen with live world,
+no black strip. The exact index formula that crosses the buffer limit
+was not decoded further; the measured safe limit is what the layout
+uses.
 
-Verified headless on the menu-to-game start (`tools/bench/tutorial-start.txt`) with
-`TRIVARDA_GAME_RESOLUTION=1024x768` and `TRIVARDA_NATIVE_WIDE=1`:
-`status: completed`, 47 frames, 10.24 s, screenshots `c.png`, `d.png`
-and `last.png` are **1280x720**. The extra right-hand strip
-(`x = 1024..1280`) is filled with live terrain pixels rather than a
-black bar (95.5% non-black at `1024..1088`, 88.2% at `1088..1152`,
-76.6% at `1152..1216`, 54.1% at `1216..1280`; mean RGB `(77.2, 89.8,
-21.4)` matching the central world `(72.7, 95.3, 11.3)`). On the side
-panel (`x = 0..216`), rows `y = 708..719` remain filled (80-99.5%
-non-black) with the horizontal border line visible at `y = 713`.
-
-Interactive review and the tutorial message (1 January 2027): advancing
-the first tutorial message with the arrow button at 1280x720 crashes the
-guest at `0x005C1FCF` (`guest access out of range at 0x00071F04`): a
-smart-pointer field of the tutorial message object reads a pixel buffer
-instead of a vtable. The crash depends on `DAT_00730F18` (world area
-width): with `W=1280, H=720` it is clean while the world area width stays
-at `1048` or below (1040, 1041, 1044, 1048 OK; 1052, 1056, 1060, 1063,
-1064 crash), and with `W=1024, H=720` it is clean. At `WORLD_W=808` the
-right 256 columns stay a blank band, so the wide world is not usable yet.
-`DAT_00730F20` is the right edge of a centred UI box (`2*f20 - screen_w`
-is 234, 280 and 370 in the three modes): the wide branch keeps the 370
-pixel box centred (`f20=825` for 1280). The launcher no longer turns the
-native wide layout on for the 16:9 choice (that would crash the tutorial);
-`TRIVARDA_NATIVE_WIDE=1` remains an experimental env switch only.
+Verified headless with `TRIVARDA_GAME_RESOLUTION=16:9` and
+`TRIVARDA_NATIVE_WIDE=1` on `tools/bench/tutorial-start.txt` (screenshots
+`c.png`..`last.png` 1280x720) and on the tutorial arrow script
+(`tools/bench/wide-arrow.txt`, screenshots `t1.png` and `t2.png`
+1280x720, log `(none)`): the first tutorial message advances with the
+arrow and no crash. `DAT_00730F20 = 825` keeps the 370 px centred box of
+Mode 3 (`2 * 697 - 1024`) centred on 1280.
 
 The switch to the screen of the game is FUN_0042ce90: it reads the
 current mode, writes `GFX: Old display mode: %ux%ux%u` and, when the
@@ -244,10 +236,9 @@ The runtime tried to give the game the screen of 16:9: the setting of
 the launcher asked the game for its widest mode (1024x768) and the
 runtime put a screen of 1280x720 in its place. The game kept drawing its
 4:3 layout on the left of that surface, with a black bar on the right:
-the attempt was removed in 0.1.17. The choice 16:9 now asks the game for
-its widest mode (1024x768) and the launcher stretches the picture to fill
-the screen, so no black band appears until the fourth branch of the
-table of the layout is written.
+the attempt was removed in 0.1.17. Since 0.1.32 the choice 16:9 sets the
+native 1280x720 layout (described above: world 1048, panel 232, mode 3
+tables) so the world fills the screen without stretching.
 
 ### The resolution the player chooses
 

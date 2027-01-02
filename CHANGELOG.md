@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.32, 2 January 2027
+
+- 16:9 is now a native 1280x720 layout (world area 1048 px, side panel
+  232 px, mode 3 tables). The crash at `0x005C1FCF` was a heap overflow in
+  `FUN_0051f110`'s 816,928-byte object when the world width was over 1048
+  (the write at `0x00522F60` runs 640 bytes past the block at 1064 and
+  corrupts the next heap object). The launcher turns the native wide
+  layout on again for the 16:9 choice; menu-to-game start and the first
+  tutorial arrow were verified headless at 1280x720.
+
 ## 0.1.31, 1 January 2027
 
 - The 16:9 setting no longer enables the experimental native wide layout:

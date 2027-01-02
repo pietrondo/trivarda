@@ -11,7 +11,7 @@ the game follows it unless the player gives the game another one.
 | `ui_language` | `en`, `it` | Launcher and its in-game toolbar |
 | `game_language` | `auto` (default), `English`, `German`, `French`, `Italian`, `Spanish`, `Polish` (or `en`, `de`, `fr`, `it`, `es`, `pl`) | At the next launch; the menu, the briefings and the tutorial speak it |
 | `game_language_follows` | `true` (default), `false` | When `true` the game follows the launcher language unless an explicit non-English game language is set |
-| `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768`, `16:9` | At the next launch; `16:9` uses the widest mode (1024x768) and the launcher stretches the picture to fill the screen |
+| `game_resolution` | `auto` (default), `640x480`, `800x600`, `1024x768`, `16:9` | At the next launch; `16:9` uses the native 1280x720 wide layout |
 | `screen_scale` | `original`, `fit`, `stretch` (default `stretch`) | Live; `original` and `fit` preserve the aspect ratio, `stretch` fills the whole screen |
 | `screen_filter` | `sharp`, `smooth` | Live; sharp keeps pixel edges, smooth blends them |
 | `bigger_pictures` | off (default), on | Live; upscales and sharpens the picture on the graphics card with FSR 1 (EASU + RCAS) when the window is larger than the game picture |

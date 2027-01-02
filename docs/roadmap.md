@@ -126,10 +126,9 @@ the community and the other recomps do are in
       stay reachable. `screen_scale` defaults to `stretch` (the picture
       fills the screen without a black band); `original` and `fit`
       preserve the aspect ratio.
-- [x] The 16:9 choice uses the widest mode of the game (1024x768) and
-      the launcher stretches the picture to fill the screen: no black
-      band on the right. A native 16:9 layout is still open
-      (bead pietr-3vub.25).
+- [x] The 16:9 choice switches the game to the native 1280x720 layout
+      (world area 1048 px, panel 232 px): menu-to-game start and the
+      first tutorial arrow verified headless (bead pietr-3vub.25).
 - [x] The "Bigger pictures" option runs the AMD FidelityFX FSR 1
       pipeline on the graphics card (GLSL ports of EASU and RCAS,
       `crates/s3-launcher/src/gpu_upscale.rs`, MIT), live, without
@@ -143,13 +142,12 @@ the community and the other recomps do are in
 - [x] The sizes of the monitor, as fullscreen, as a borderless window or
       as a window (`s3-launcher`, `screen_mode` / F11 toggle).
 - [x] The modes of the game: 640x480, 800x600 and 1024x768, and the
-      16:9 of the launcher (the widest mode stretched to fill the screen).
-- [ ] The native 16:9 layout: the experimental `TRIVARDA_NATIVE_WIDE=1`
-      (layered on Mode 3, keeps `DAT_00730F08 = 3`, updates
-      `0x00730F0C..0x00730F20`) fills the right strip with terrain, but
-      the tutorial message crashes at `0x005C1FCF` when the world area is
-      wider than 1048 pixels; the 16:9 setting no longer enables it
-      (bead pietr-3vub.25).
+      native 16:9 1280x720 layout (bead pietr-3vub.25): world area 1048,
+      panel 232, keeps `DAT_00730F08 = 3` and updates
+      `0x00730F0C..0x00730F24`. The old crash at `0x005C1FCF` was a heap
+      overflow in the 130x130 tile cache of `FUN_0051f110` when the world
+      width exceeded 1048 (1048 safe, 1052+ overflows); 1048 + panel 232
+      fills 1280. Menu-to-game start and tutorial arrow verified headless.
 - [ ] The side panel and the small map grow with the screen.
 - [ ] The images of the game, derived and enlarged on the machine of the
       player, never in the repository or in a release (bead
@@ -4213,3 +4211,17 @@ that is not translated: the report of the last run says `not translated:
      Legal and privacy notes now cover locally derived enlarged pictures
      kept in the player's data folder; the three quality levels are in
      `docs/graphics.md` (levels 1 and 2 done, level 3 open).
+
+163. Release 0.1.32: native 1280x720 16:9 without the tutorial crash.
+     Root cause of the 0x005C1FCF crash: FUN_0051f110 allocates an
+     816,928-byte object (0x0051F16B), and at WORLD_W = 1064 the write
+     at 0x00522F60 lands 640 bytes past its end, overwriting the next
+     heap block (the DirectSound buffer COM object at 0x5A478820).
+     Bench runs show WORLD_W 1040..1048 clean and 1052..1064 crashing;
+     the exact index formula was not decoded further. The wide branch
+     now writes WORLD_W = 1048 and PANEL_W = 232 (232 + 1048 = 1280),
+     keeps WORLD_BOTTOM = 825 and lets the 16:9 launcher choice enable
+     `TRIVARDA_NATIVE_WIDE=1` again. Verified headless with
+     `tools/bench/tutorial-start.txt` and `tools/bench/wide-arrow.txt`
+     at 1280x720 (t1.png and t2.png, log none). Unit tests updated in
+     `ddraw_surface/tests.rs` and `config.rs`.

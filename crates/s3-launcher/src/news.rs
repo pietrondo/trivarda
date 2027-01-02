@@ -6,16 +6,16 @@
 /// The notes of the release: the English words and the Italian ones.
 const NOTES: &[(&str, &str)] = &[
     (
-        "The 16:9 setting keeps using the widest mode stretched: the experimental native wide layout is off again because it crashed the tutorial message.",
-        "L'opzione 16:9 continua a usare la modalità più larga stesa: il layout largo nativo sperimentale è di nuovo disattivato perché faceva crashare il messaggio del tutorial.",
+        "16:9 is now a native 1280x720 layout: the world area is 1048 px with a 232 px side panel, and the tutorial message no longer crashes.",
+        "L'opzione 16:9 ora usa un layout nativo 1280x720: area del mondo di 1048 px con pannello laterale di 232 px, e il messaggio del tutorial non va più in crash.",
     ),
     (
-        "The recruitment panel was verified on the fresh tutorial: orders and trained soldiers show up; local derived pictures stay in your data folder.",
-        "Il pannello del reclutamento è stato verificato sul tutorial fresco: ordini e soldati addestrati compaiono; le immagini derivate in locale restano nella tua cartella dati.",
+        "\"Bigger pictures\" runs the full FSR 1 pipeline on the graphics card: EASU upscales the picture and RCAS sharpens it in a second pass.",
+        "\"Immagini più grandi\" esegue l'intera pipeline FSR 1 sulla scheda grafica: EASU ingrandisce il quadro e RCAS lo nitidisce in un secondo passaggio.",
     ),
     (
-        "Still open: Internet multiplayer, the native 16:9 layout, the battle at the enemy Guard Tower and the first objective of the scenarios.",
-        "Ancora aperto: il multiplayer Internet, il layout nativo 16:9, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
+        "Still open: Internet multiplayer, the battle at the enemy Guard Tower and the first objective of the scenarios.",
+        "Ancora aperto: il multiplayer Internet, la battaglia alla Guard Tower nemica e il primo obiettivo degli scenari.",
     ),
 ];
 

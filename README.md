@@ -27,7 +27,7 @@ Rust on the player's machine and runs without Wine and without an emulator.
 
 ## Recompilation snapshot
 
-![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.31](assets/progress.svg)
+![Trivarda: 29,838 candidate function starts, 160,763 discovered basic blocks, 0 untranslated entries, release 0.1.32](assets/progress.svg)
 
 Local built translation report: **29,838 candidate function starts**, **160,763 discovered basic blocks**, **11,220,937 decoder visits**, and **0 untranslated report entries**. Decoder visits may include overlap. These are counts from this run, not unique recovered functions or a percentage of the original program. The native build reaches the original menu, lists the single-player scenarios, loads the tutorial map and runs the tutorial to message 57 (the battle instructions at the enemy Guard Tower), loads the Beginner scenario maps, and saves/reloads games in `{data}/saves`. The game is playable: the menu, the maps, the tutorial and the save games all work. The battle at the enemy Guard Tower is the last step of the tutorial that is not verified yet.
 
@@ -40,10 +40,10 @@ Local built translation report: **29,838 candidate function starts**, **160,763 
    clean setup + portable zip launch verified, and Linux clean setup +
    build + 800x600 first-frame launch verified on WSL Ubuntu x86-64.
 4. Write a true 16:9 mode of the game, with its own layout and the bigger
-   pictures derived from the copy of the player: the launcher has the 16:9
-   setting and now uses the widest mode (1024x768) while keeping the 4:3
-   aspect ratio and filling the side bars with the frame edge colour, so
-   there is no black band and no distorted UI. The launcher option "Bigger
+   pictures derived from the copy of the player: the 16:9 setting now
+   switches the translated game to a native 1280x720 layout (world area
+   1048 px, side panel 232 px, mode 3 tables), with the tutorial arrow and
+   menu-to-game start verified headless. The launcher option "Bigger
    pictures" upscales and sharpens the frame on the graphics card with the
    AMD FidelityFX FSR 1 pipeline (EASU + RCAS).
 
@@ -79,13 +79,13 @@ The launcher says the same thing in the panel "What is new in this release".
 - LAN sessions support the password of `DPSESSIONDESC2`: joining with the
   wrong password returns `DPERR_INVALIDPASSWORD` and sessions without a
   password keep the old flow.
-- Still open: Internet multiplayer and `S3_multi.EXE`, the native 16:9
-  layout, the battle at the enemy Guard Tower and the first objective of
+- Still open: Internet multiplayer and `S3_multi.EXE`, the full tutorial
+  in 16:9, the battle at the enemy Guard Tower and the first objective of
   the scenarios.
 
 ## Status
 
-The current release is 0.1.31; see [CHANGELOG.md](CHANGELOG.md).
+The current release is 0.1.32; see [CHANGELOG.md](CHANGELOG.md).
 
 The whole game is translated: 29838 functions, 160763 basic blocks and
 11220937 instructions, in the build measured on 1 January 2027. The
@@ -169,7 +169,7 @@ it and starts it. It speaks English and Italian, persists window mode
 filter (sharp/smooth) and GPU upscaling and sharpening with FSR 1 (EASU + RCAS, "Bigger pictures"), the
 language of the game (English, German, French, Italian, Spanish, Polish)
 and the resolution of the game (640x480, 800x600, 1024x768 and 16:9 as the
-widest mode stretched to fill the screen), live
+native 1280x720 wide layout), live
 sound volume/mute (`RECOMP_AUDIO_VOLUME` +
 live `input.txt` updates), remappable key bindings (with a WASD camera
 preset), and optional zero-dependency Windows XInput gamepad support in
@@ -211,8 +211,8 @@ What is still missing:
 - the widescreen: the three modes of the game (640x480, 800x600,
   1024x768) and the table of their layout are read and written down
   (`docs/graphics.md`), and the launcher sets the resolution of the game
-  with the pictures of the copy; the launcher fills the screen, stretched,
-  but a true 16:9, with pictures of its own, is not written yet.
+  with the pictures of the copy; 16:9 switches to the native 1280x720
+  layout (world 1048 px, panel 232 px), no longer stretched.
 
 The stack of the guest is watched: when it leaves the place where it
 belongs, the game stops there and says how it got there.
